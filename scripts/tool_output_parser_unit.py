@@ -305,11 +305,14 @@ def _served_responses(online_renderer, *, model_type="qwen3",
                       reasoning_parser=None, **launch):
     """The Responses route over *online_renderer* (``_served_chat()``'s) and a
     mocked engine, which is returned with it; ``launch`` gives its launch
-    options, and ``model_type`` and ``reasoning_parser`` another model's."""
+    options, and ``model_type`` and ``reasoning_parser`` another model's. The
+    route takes its tokenizer from its engine's renderer, so the engine holds
+    *online_renderer*'s: the route parses ids with the served vocabulary."""
     from vllm.entrypoints.openai.responses.serving import OpenAIServingResponses
 
     engine = MagicMock()
     engine.errored = False
+    engine.renderer = online_renderer.renderer
     engine.model_config.max_model_len = 10_000
     engine.model_config.hf_config.model_type = model_type
     engine.model_config.get_diff_sampling_param.return_value = {}
@@ -2706,8 +2709,11 @@ class ResponsesStateTest(unittest.TestCase):
             self._request(max_tool_calls=0, tools=[FUNCTION])))
         self.assertNotIsInstance(served, ErrorResponse)
         self.assertEqual(served.max_tool_calls, 0)
-        self.assertEqual([item.type for item in served.output
-                          if item.type != "reasoning"], ["function_call"])
+        # The call ends the reasoning the prompt opened before any of it was
+        # written: the response is the call alone, and no generated id counts
+        # as reasoning.
+        self.assertEqual([item.type for item in served.output], ["function_call"])
+        self.assertEqual(served.usage.output_tokens_details.reasoning_tokens, 0)
         with self.assertRaises(VLLMValidationError) as hosted:
             asyncio_run(responses.create_responses(self._request(
                 max_tool_calls=1, tools=[{"type": "web_search_preview"}])))
