@@ -1043,18 +1043,25 @@ readonly -a test_runner_wheels
 # exactly the context's reviewed runtime files overlaid -- the bytes the image
 # carries, as the units above run them -- with no GPU and no network.
 # release: every reviewed test, in the image the build made, on this host's GPU,
-# with the network; a gated Hugging Face repository is read with the HF_TOKEN of
-# the environment build runs in, and what the tests download is kept under this
-# run's export directory and removed with it.
+# with the network, one reviewed file after another, each in a pytest process
+# and a container of its own. Whatever a file's tests start -- a server a
+# session-scoped fixture keeps until its session ends, an engine -- ends with
+# that file's container, so nothing one file starts holds the card when the
+# next file starts, and a verdict depends on its own file alone, as in
+# upstream's CI, which runs these areas as separate steps. A gated Hugging Face
+# repository is read with the HF_TOKEN of the environment build runs in, and
+# what the tests download is kept under this run's export directory and removed
+# with it.
 # collection: every reviewed test file, imported whole and its tests built as
 # the release set collects them, and none run, on the offline machine. A release
-# run that meets a collection error runs nothing, so build could pin no image;
+# file that meets a collection error runs none of its tests, so build could pin
+# no image;
 # this is where such an error is found, and no module is excused: none may skip
 # itself at import, and every name the code of a reviewed module reads must be
 # one the module binds or a builtin, read from its source -- all that check
 # holds of the code a module runs at import only on a GPU platform. In every
-# set, a test that would run in a fork of the pytest process fails the run: the
-# release set is one process, on the GPU.
+# set, a test that would run in a fork of the pytest process fails the run: a
+# release file's tests run in one process, on the GPU.
 # Both read the served model's tokenizer files, checked against the model manifest
 # above, where a test asks for the pinned local tokenizer (QWEN_TOKENIZER_PATH).
 # The tree's own vllm/ is masked, so a test imports the installed package, and a
@@ -1078,21 +1085,27 @@ readonly OFFLINE_REVIEWED_TEST_SHARDS=12
 # legitimately does and ends a hung build within the hour.
 readonly REVIEWED_TEST_TIMEOUT_SECONDS=1800
 run_reviewed_tests() {
-  local reviewed_set="$1" image="$2" shards="$3" image_note="" shard failed=false
+  local reviewed_set="$1" image="$2" image_note="" shard shards failed=false
   local log_dir="${BUILD_EXPORT_DIR}/reviewed-tests-${reviewed_set}"
   local -a machine pids=() logs=() verbosity=(-q)
+  # Each set names its shards, by sorted file, and how they run: the offline
+  # set's at once, the collection in one, and the release set's one file at a
+  # time on the one card.
   case "${reviewed_set}" in
     offline)
+      shards="${OFFLINE_REVIEWED_TEST_SHARDS}"
       machine=(--network none --env CUDA_VISIBLE_DEVICES= --env HF_HUB_OFFLINE=1
         "${parser_unit_mounts[@]}")
       ;;
     collection)
+      shards=1
       machine=(--network none --env CUDA_VISIBLE_DEVICES= --env HF_HUB_OFFLINE=1
         "${parser_unit_mounts[@]}")
       # Collected, not run: pytest names each file's count, not each test.
       verbosity=(-qq)
       ;;
     release)
+      shards="${#reviewed_test_files[@]}"
       image_note="; ${image} was not pinned"
       install -d -m 0700 "${BUILD_EXPORT_DIR}/reviewed-tests-cache"
       machine=(--gpus all --network bridge --env HF_TOKEN
@@ -1149,12 +1162,21 @@ run_reviewed_tests() {
       run-reviewed-tests "${reviewed_set}" "$1" "${REVIEWED_TEST_TIMEOUT_SECONDS}" \
       "${verbosity[@]}" "${test_runner_wheels[@]}"
   }
-  if ((shards == 1)); then
+  if [[ "${reviewed_set}" == collection ]]; then
     logs=("${log_dir}/shard-1.log")
     # A collection names each file's count; the merge below says what they add up to.
     reviewed_tests_shard 1/1 2>&1 | tee "${logs[0]}" |
       sed -e '/^REVIEWED_TESTS_JSON /d' -e '/^tests\/[^ ]*\.py: [0-9][0-9]*$/d' ||
       failed=true
+  elif [[ "${reviewed_set}" == release ]]; then
+    # One file at a time, each shown as it runs; a file that fails stops none
+    # after it, and the merge below says what every one did.
+    for ((shard = 1; shard <= shards; shard++)); do
+      logs+=("${log_dir}/shard-${shard}.log")
+      printf 'Reviewed tests, release set, file %d of %d:\n' "${shard}" "${shards}"
+      reviewed_tests_shard "${shard}/${shards}" 2>&1 | tee "${logs[-1]}" |
+        sed -e '/^REVIEWED_TESTS_JSON /d' -e 's/^/  /' || failed=true
+    done
   else
     # The shards run at once, each its own pytest process in its own container,
     # and are reported in order once all have ended.
@@ -1193,9 +1215,9 @@ readonly upstream_test_file_count
 if [[ "${MODE}" == "serve-check" ]]; then
   reviewed_tests_summary="serve-check does not run the reviewed tests; check runs every one that needs neither a GPU nor the network, and build runs them all before it pins an image."
 else
-  run_reviewed_tests collection "${BASE_IMAGE_TAG}" 1
+  run_reviewed_tests collection "${BASE_IMAGE_TAG}"
   reviewed_tests_collection="${reviewed_tests_summary}"
-  run_reviewed_tests offline "${BASE_IMAGE_TAG}" "${OFFLINE_REVIEWED_TEST_SHARDS}"
+  run_reviewed_tests offline "${BASE_IMAGE_TAG}"
   reviewed_tests_summary="${reviewed_tests_collection}"$'\n'"${reviewed_tests_summary}"
 fi
 
@@ -1673,7 +1695,7 @@ run_gpu_release_units "${actual_image_id}"
 # Every reviewed test, in this image, on this host's GPU and with the network,
 # beside the units above and on the same terms: the image is pinned only once
 # they pass.
-run_reviewed_tests release "${actual_image_id}" 1
+run_reviewed_tests release "${actual_image_id}"
 echo "${reviewed_tests_summary}"
 remove_reconstruction
 

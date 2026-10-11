@@ -40,8 +40,9 @@ Every reviewed module is imported whole in every set: one that skips itself at
 import fails the run, since nothing after its skip would be collected anywhere
 it skips; a condition on the machine is a skipif mark, on the module's
 pytestmark or on the test. No reviewed test runs in a fork of the pytest
-process: the release set is one process, on a GPU, and a process forked once
-CUDA is initialised cannot use it, so in every set an item that runs through
+process: the release set runs each reviewed file in a process of its own, on a
+GPU, and a process forked once CUDA is initialised cannot use it, so in every
+set an item that runs through
 the tree's fork wrapper (tests/utils.py fork_new_process_for_each_test, which
 create_new_process_for_each_test() and multi_gpu_test give on every platform
 but ROCm and XPU) fails the run, naming the spawn form that serves it. A reviewed file that runs no test and declares no
@@ -183,8 +184,8 @@ _FORK_WRAPPER = ("tests/utils.py", "fork_new_process_for_each_test.<locals>.wrap
 _FORKS = (
     "runs in a fork of the pytest process (tests/utils.py "
     "fork_new_process_for_each_test, which create_new_process_for_each_test() "
-    "and multi_gpu_test give on CUDA), and the release set runs every reviewed "
-    "test in one process on the GPU, which a process forked once CUDA is "
+    "and multi_gpu_test give on CUDA), and the release set runs each reviewed "
+    "file's tests in one process on the GPU, which a process forked once CUDA is "
     "initialised cannot use. Next: decorate it with "
     'create_new_process_for_each_test("spawn"), or run it in the process'
 )

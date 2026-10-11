@@ -156,8 +156,9 @@ platform; of it, `check` holds what can be read without running it -- every
 name the code of a reviewed module or support module reads, there and in every
 test body, must be one the module binds or a builtin -- and only `build` finds
 any other error there. No reviewed test runs in a fork of the pytest process:
-the release set is one process on the GPU, and a process forked once CUDA is
-initialised cannot use it, so a test that needs a process of its own takes
+the release set runs each reviewed file's tests in one process on the GPU, and
+a process forked once CUDA is initialised cannot use it, so a test that needs a
+process of its own takes
 upstream's spawn form, `create_new_process_for_each_test("spawn")`, and one
 that runs through the fork wrapper fails every set, `check` included.
 `check` then runs every reviewed test that carries neither mark, on the base image
@@ -165,7 +166,12 @@ with exactly the reviewed runtime files the image carries and the runtime files
 the patch set deletes made unimportable, with no GPU and no network, so a test
 that needs either and does not say so fails there. `build` runs every reviewed
 test in the image it has built, on the host's GPU and with the network, beside
-the two GPU units, and pins the image only if they pass. That run needs the card
+the two GPU units, and pins the image only if they pass. It runs one reviewed
+file after another, each in a pytest process and a container of its own, so
+whatever one file's tests start -- a server a session-scoped fixture keeps until
+its session ends, an engine -- has ended with its container before the next file
+starts, and a verdict depends on its own file alone, as in upstream's CI, which
+runs these areas as separate steps. That run needs the card
 free enough for the vLLM servers the tests start, access to the Hugging Face hub,
 and `HF_TOKEN` in the environment for the gated repositories some tests read;
 what it downloads is kept under the run's export directory and removed with it,
@@ -540,7 +546,7 @@ Pinned build inputs and products:
 | Immutable base tag | qwen38-vllm:main-9df9b0b |
 | Immutable base ID | sha256:fa4a002a88b7043a1a89966dea8a500fe9696f84e75730d9da916f916048d401 |
 | Runtime Dockerfile SHA-256 | 9de0f573b4cb9a1c8fffceb2697bbc254b5ba949dd6e54d9403e3c43f3d36b8c |
-| Build verifier SHA-256 | b6accda2fbbfb41bd6499d0b7ae76d086adc6aa4afbc03b0a0fcafc8ef729e53 |
+| Build verifier SHA-256 | f9312c4e77d078e9ee58d23d2c7865cf73e6ddfff2298b700e7599447cd751eb |
 | Runtime validator SHA-256 | 8aa3ccab31fe3b24f23a006c940bdb7b5c0f91f51f0cc1c0e689d0bc87c1fdba |
 
 The runtime image's profile, tag and archive name, which every release advances
