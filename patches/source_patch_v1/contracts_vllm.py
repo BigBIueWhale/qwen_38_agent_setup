@@ -5376,6 +5376,47 @@ def _validate_test_declarations_after(state: State) -> None:
                  '            suffix, marks=() if suffix == ".png" else '
                  "IMAGE_CONTRACT_REFUSES\n",
                  label=label)
+    # The chat parser's tests: every test that sends a part the contract
+    # refuses is marked with the refusal its first such part meets -- a uuid,
+    # a part type other than text or an inline PNG image, or no type at all.
+    chat_utils = "tests/entrypoints/unit_tests/test_chat_utils.py"
+    require_text(state, chat_utils,
+                 "    return pytest.mark.xfail(\n        strict=True,\n"
+                 "        raises=VLLMValidationError,\n",
+                 label=label)
+    require_text(state, chat_utils, "\n@CALLER_UUID_REFUSED\n", count=29, label=label)
+    require_text(state, chat_utils, '\n@part_type_refused("', count=13, label=label)
+    require_text(state, chat_utils, "\n@TYPELESS_PART_REFUSED\n", label=label)
+    # The fixture that decodes and encodes audio needs soundfile, which the
+    # image does not carry, and says so where it is needed.
+    _require_in_symbol(state, chat_utils, "audio_url", (
+        'pytest.importorskip("soundfile")',
+    ), label=label)
+    # The chat vision tests: an image sent by URL and a uuid are refused, each
+    # with the error the client raises; the inline PNG images run, their assets
+    # read from the asset store rather than fetched.
+    vision = "tests/entrypoints/multimodal/openai/chat_completion/test_vision.py"
+    require_text(state, vision,
+                 "IMAGE_URL_REFUSED = pytest.mark.xfail(\n    strict=True,\n"
+                 "    raises=openai.UnprocessableEntityError,\n",
+                 label=label)
+    require_text(state, vision,
+                 "CALLER_UUID_REFUSED = pytest.mark.xfail(\n    strict=True,\n"
+                 "    raises=openai.BadRequestError,\n",
+                 label=label)
+    require_text(state, vision, "\n@IMAGE_URL_REFUSED\n", count=4, label=label)
+    require_text(state, vision, "\n@CALLER_UUID_REFUSED\n", label=label)
+    require_text(state, vision,
+                 "            marks=() if i > MAXIMUM_IMAGES else IMAGE_URL_REFUSED,\n",
+                 label=label)
+    _require_in_symbol(state, vision, "url_encoded_image", (
+        "asset_image(image_asset)",
+    ), label=label)
+    _require_in_symbol(state, vision, "asset_image", (
+        "ImageAsset(base).read_bytes(ext)",
+    ), label=label)
+    forbid_text(state, vision, "fetch_image(", label=label)
+    forbid_text(state, vision, "get_image_asset(", label=label)
     # A module that needs a GPU says so where the runner reads it without
     # importing it: its module-level pytestmark.
     require_text(state, "tests/distributed/test_rocm_quick_reduce.py",

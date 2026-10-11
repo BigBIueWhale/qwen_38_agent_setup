@@ -200,9 +200,13 @@ holding `check` or `build` forever: the pytest process dumps every thread's
 stack, which locates the hang, and exits, the rest of its tests unrun and its
 report unwritten, and the run is refused as failed. A test
 that fails for a cause this tree keeps by design says so with a strict `xfail`
-naming the cause and the exception it raises: the upstream image-fetching tests
-the Qwen3.8 image contract refuses, and each non-PNG case of the base64 round
-trip, whose PNG cases -- the form the contract admits -- run and must pass.
+naming the cause and the exception it raises. So do the upstream tests the
+Qwen3.8 image contract refuses: an image fetched or sent by URL, each non-PNG
+case of the base64 round trip, and every chat content part that carries a uuid,
+names no type, or is anything but text or an inline PNG image -- each marked with
+the refusal its first such part meets. The form the contract admits runs and
+must pass: the round trip's PNG cases, and the chat vision tests' inline PNG
+images, whose assets are read from the asset store rather than fetched.
 `check`'s summary names what ran, what was skipped by its own condition and what
 no gate runs: the reviewed shell scripts under `tests/`, which start prefill and
 decode servers that exchange KV through NIXL or the P2P tier; the test files the
@@ -461,11 +465,11 @@ It is intentionally reconstructed by the ordered, reviewed semantic transformati
 | patches/vllm-chat-stream-carries-every-token-logprob.patch | 9cd91385900057736146a83351f6c625f4983701bf8d3982c0c056bc6df6af62 |
 | patches/vllm-chat-messages-read-by-one-rule.patch | 5b8648ba48900da0cffc9b57c34cf723f9829d4ee79111fa5f1145528afa6f3a |
 | patches/vllm-responses-refuses-what-it-cannot-honour.patch | eb7495a9eae9ad46cd5466d5f61354619012feba5b4bf79bcff6956b19af0cff |
-| patches/vllm-reviewed-tests-declare-what-they-need.patch | 8f5806269e83e6ec4747518497379f8e67ef1fd27b803e815f593a8815385f6f |
+| patches/vllm-reviewed-tests-declare-what-they-need.patch | 9f7cb94daddda4763f12271d8800475d0551bcc3ef3d43c50555ba30d03e0b76 |
 | patches/vllm-priority-is-refused-where-nothing-orders-by-it.patch | 96346e5bf71726008f4449389d91a18531fd57fe63f930b2400e059ab168571a |
 | patches/vllm-forced-tool-choice-is-held-through-reasoning.patch | 3316ee1758c01e36f478b7ec7bf810b82e13ba11ee686b22a3ec521deb451852 |
 | patches/vllm-qwen-format-is-served-as-one-engine.patch | 56bc4387db6a732ee7deecf89edcc60c8e7d20f46eae88e4f1a6d0deb6020644 |
-| patches/vllm-reviewed-tests-declare-their-kv-pool-and-line-of-work.patch | e195f26f41aea3503d4761bb9633ea40efa7d51d3c9e40e260c39a384ecd22c6 |
+| patches/vllm-reviewed-tests-declare-their-kv-pool-and-line-of-work.patch | dc8ad86f5aacc52a145cc9c5a041db46503164f5d66e0117cac050b2ac871f52 |
 
 The reconstructed tree's runtime-source and test changes, new files and
 deletions are counted by ./scripts/build-vllm.sh check, which derives and prints

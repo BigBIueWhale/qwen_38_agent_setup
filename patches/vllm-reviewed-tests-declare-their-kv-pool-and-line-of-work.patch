@@ -269,7 +269,7 @@ index fc373939a3c86e35fd1aeee031a7cde18b9119d0..755defce22c5ffe6b048679d37b08042
          message = chat_completion.choices[0].message
          assert message.content is not None and len(message.content) >= 0
 diff --git a/tests/entrypoints/multimodal/openai/chat_completion/test_vision.py b/tests/entrypoints/multimodal/openai/chat_completion/test_vision.py
-index 86347a7e2ef12fb36e3984af1a87ccb4b69a7ff3..31886908191a72f3e9b814a868805ba43445c065 100644
+index 5a560595c50562f24c72ce561c690493b8aff081..d81914f8ba9054c6fdbcde7ea53650bcb7b460c8 100644
 --- a/tests/entrypoints/multimodal/openai/chat_completion/test_vision.py
 +++ b/tests/entrypoints/multimodal/openai/chat_completion/test_vision.py
 @@ -2,6 +2,7 @@
@@ -277,10 +277,10 @@ index 86347a7e2ef12fb36e3984af1a87ccb4b69a7ff3..31886908191a72f3e9b814a868805ba4
  
  import json
 +import uuid
+ from io import BytesIO
  
  import openai
- import pytest
-@@ -55,6 +56,8 @@ def server():
+@@ -93,6 +94,8 @@ def server():
          "generate",
          "--max-model-len",
          "2048",
@@ -289,7 +289,7 @@ index 86347a7e2ef12fb36e3984af1a87ccb4b69a7ff3..31886908191a72f3e9b814a868805ba4
          "--max-num-seqs",
          "5",
          "--enforce-eager",
-@@ -147,16 +150,18 @@ async def complete_and_check(
+@@ -185,16 +188,18 @@ async def complete_and_check(
      messages: list[dict],
      *,
      context: str,
@@ -310,7 +310,7 @@ index 86347a7e2ef12fb36e3984af1a87ccb4b69a7ff3..31886908191a72f3e9b814a868805ba4
      )
      return assert_non_empty_content(chat_completion, context=context)
  
-@@ -193,6 +198,9 @@ def get_hf_prompt_tokens(model_name, content, image_url):
+@@ -229,6 +234,9 @@ def get_hf_prompt_tokens(model_name, content, image_url):
  async def test_single_chat_session_image(
      client: openai.AsyncOpenAI, model_name: str, image_url: str
  ):
@@ -320,7 +320,7 @@ index 86347a7e2ef12fb36e3984af1a87ccb4b69a7ff3..31886908191a72f3e9b814a868805ba4
      content_text = "What's in this image?"
      messages = dummy_messages_from_image_url(image_url, content_text)
  
-@@ -204,6 +212,7 @@ async def test_single_chat_session_image(
+@@ -240,6 +248,7 @@ async def test_single_chat_session_image(
          logprobs=True,
          temperature=0.0,
          top_logprobs=5,
@@ -328,7 +328,7 @@ index 86347a7e2ef12fb36e3984af1a87ccb4b69a7ff3..31886908191a72f3e9b814a868805ba4
      )
      assert len(chat_completion.choices) == 1, (
          f"Expected 1 choice, got {len(chat_completion.choices)}"
-@@ -244,6 +253,7 @@ async def test_single_chat_session_image(
+@@ -280,6 +289,7 @@ async def test_single_chat_session_image(
          messages,
          context=f"multi-turn follow-up for {image_url}",
          max_completion_tokens=10,
@@ -336,7 +336,7 @@ index 86347a7e2ef12fb36e3984af1a87ccb4b69a7ff3..31886908191a72f3e9b814a868805ba4
      )
  
  
-@@ -271,6 +281,7 @@ async def test_error_on_invalid_image_url_type(
+@@ -307,6 +317,7 @@ async def test_error_on_invalid_image_url_type(
              messages=messages,
              max_completion_tokens=10,
              temperature=0.0,
@@ -344,7 +344,7 @@ index 86347a7e2ef12fb36e3984af1a87ccb4b69a7ff3..31886908191a72f3e9b814a868805ba4
          )
  
  
-@@ -285,6 +296,9 @@ async def test_single_chat_session_image_base64encoded(
+@@ -321,6 +332,9 @@ async def test_single_chat_session_image_base64encoded(
      image_url: str,
      url_encoded_image: dict[str, str],
  ):
@@ -354,7 +354,7 @@ index 86347a7e2ef12fb36e3984af1a87ccb4b69a7ff3..31886908191a72f3e9b814a868805ba4
      content_text = "What's in this image?"
      messages = dummy_messages_from_image_url(
          url_encoded_image[raw_image_url],
-@@ -300,6 +314,7 @@ async def test_single_chat_session_image_base64encoded(
+@@ -336,6 +350,7 @@ async def test_single_chat_session_image_base64encoded(
          logprobs=True,
          temperature=0.0,
          top_logprobs=5,
@@ -362,7 +362,7 @@ index 86347a7e2ef12fb36e3984af1a87ccb4b69a7ff3..31886908191a72f3e9b814a868805ba4
      )
      assert len(chat_completion.choices) == 1, (
          f"Expected 1 choice, got {len(chat_completion.choices)}"
-@@ -340,6 +355,7 @@ async def test_single_chat_session_image_base64encoded(
+@@ -376,6 +391,7 @@ async def test_single_chat_session_image_base64encoded(
          context=f"multi-turn base64 follow-up for {raw_image_url}",
          max_completion_tokens=10,
          temperature=0.0,
@@ -370,7 +370,7 @@ index 86347a7e2ef12fb36e3984af1a87ccb4b69a7ff3..31886908191a72f3e9b814a868805ba4
      )
  
  
-@@ -357,6 +373,7 @@ async def test_chat_streaming_image(
+@@ -394,6 +410,7 @@ async def test_chat_streaming_image(
          messages=messages,
          max_completion_tokens=10,
          temperature=0.0,
@@ -378,7 +378,7 @@ index 86347a7e2ef12fb36e3984af1a87ccb4b69a7ff3..31886908191a72f3e9b814a868805ba4
      )
      output = chat_completion.choices[0].message.content
      stop_reason = chat_completion.choices[0].finish_reason
-@@ -368,6 +385,7 @@ async def test_chat_streaming_image(
+@@ -405,6 +422,7 @@ async def test_chat_streaming_image(
          max_completion_tokens=10,
          temperature=0.0,
          stream=True,
@@ -386,7 +386,7 @@ index 86347a7e2ef12fb36e3984af1a87ccb4b69a7ff3..31886908191a72f3e9b814a868805ba4
      )
      chunks: list[str] = []
      finish_reason_count = 0
-@@ -418,6 +436,7 @@ async def test_multi_image_input(
+@@ -461,6 +479,7 @@ async def test_multi_image_input(
                  messages=messages,
                  max_completion_tokens=10,
                  temperature=0.0,
@@ -394,7 +394,7 @@ index 86347a7e2ef12fb36e3984af1a87ccb4b69a7ff3..31886908191a72f3e9b814a868805ba4
              )
  
          # the server should still work afterwards
-@@ -426,6 +445,7 @@ async def test_multi_image_input(
+@@ -469,6 +488,7 @@ async def test_multi_image_input(
              prompt=[0, 0, 0, 0, 0],
              max_tokens=5,
              temperature=0.0,
@@ -402,7 +402,7 @@ index 86347a7e2ef12fb36e3984af1a87ccb4b69a7ff3..31886908191a72f3e9b814a868805ba4
          )
          assert completion.choices[0].text is not None, (
              "Server failed to produce output after rejecting over-limit "
-@@ -439,6 +459,7 @@ async def test_multi_image_input(
+@@ -482,6 +502,7 @@ async def test_multi_image_input(
              context=f"multi-image input ({len(image_urls)} images)",
              max_completion_tokens=10,
              temperature=0.0,
@@ -410,7 +410,7 @@ index 86347a7e2ef12fb36e3984af1a87ccb4b69a7ff3..31886908191a72f3e9b814a868805ba4
          )
  
  
-@@ -461,6 +482,7 @@ async def test_completions_with_image(
+@@ -505,6 +526,7 @@ async def test_completions_with_image(
              model_name,
              messages,
              context=f"completions_with_image url={image_url}",
@@ -418,7 +418,7 @@ index 86347a7e2ef12fb36e3984af1a87ccb4b69a7ff3..31886908191a72f3e9b814a868805ba4
          )
  
  
-@@ -486,6 +508,7 @@ async def test_completions_with_image_with_uuid(
+@@ -531,6 +553,7 @@ async def test_completions_with_image_with_uuid(
              model_name,
              messages,
              context=f"uuid first request url={image_url}",
@@ -426,7 +426,7 @@ index 86347a7e2ef12fb36e3984af1a87ccb4b69a7ff3..31886908191a72f3e9b814a868805ba4
          )
  
          cached_messages: list[dict] = [
-@@ -503,6 +526,7 @@ async def test_completions_with_image_with_uuid(
+@@ -548,6 +571,7 @@ async def test_completions_with_image_with_uuid(
              model_name,
              cached_messages,
              context=f"uuid cached (empty image) uuid={image_url}",
@@ -434,7 +434,7 @@ index 86347a7e2ef12fb36e3984af1a87ccb4b69a7ff3..31886908191a72f3e9b814a868805ba4
          )
  
  
-@@ -529,6 +553,7 @@ async def test_completions_with_empty_image_with_uuid_without_cache_hit(
+@@ -574,6 +598,7 @@ async def test_completions_with_empty_image_with_uuid_without_cache_hit(
                  },
              ],
              model=model_name,
@@ -442,7 +442,7 @@ index 86347a7e2ef12fb36e3984af1a87ccb4b69a7ff3..31886908191a72f3e9b814a868805ba4
          )
  
  
-@@ -559,4 +584,5 @@ async def test_completions_with_image_with_incorrect_uuid_format(
+@@ -605,4 +630,5 @@ async def test_completions_with_image_with_incorrect_uuid_format(
              model_name,
              messages,
              context=f"incorrect uuid format url={image_url}",
