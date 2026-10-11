@@ -917,3 +917,61 @@ index 7884480feeeaeb6e374902da4c8527b6e6b2f430..eef2b2bb4e43b2005563f73447069eb4
          self._streamed_reasoning: list[str] = []
  
      def _reset(self, initial_state=None) -> None:
+diff --git a/tests/parser/mistral/test_tool_calls.py b/tests/parser/mistral/test_tool_calls.py
+index 99f99008d11d736333d751b894554c8b89a1cb44..cd9ba90c2f568aa8cf0611a5752db1bc8dd82d51 100644
+--- a/tests/parser/mistral/test_tool_calls.py
++++ b/tests/parser/mistral/test_tool_calls.py
+@@ -1199,12 +1199,15 @@ def test_extract_tool_calls_streaming_v11_no_tools(
+     assert collected_content == model_output
+ 
+ 
+-def test_mistral_parser_drops_eos_from_output(mistral_tokenizer):
+-    """EOS token must never surface as content/reasoning; literal EOS string
+-    must be preserved when the EOS token id is absent.
+-
+-    The engine drops special tokens by id, so:
+-    Case A: the real EOS token id causes the text to be dropped.
++def test_mistral_parser_keeps_eos_text_as_given(mistral_tokenizer):
++    """EOS never surfaces as text the parser invents, and text it is given is
++    never deleted.
++
++    The detokenizer gives the stop token that ended a generation no text, so
++    its id arrives alone; the stop token's text reaches the parser only when
++    the caller asked to see the stop text, and is the model's output then:
++    Case A: the real EOS token id with no text surfaces nothing.
++    Case A2: the real EOS token id with its text keeps the text.
+     Case B: the same EOS string with a non-EOS token id is preserved.
+     """
+     if not isinstance(mistral_tokenizer, MistralTokenizer):
+@@ -1214,16 +1217,27 @@ def test_mistral_parser_drops_eos_from_output(mistral_tokenizer):
+     eos_text: str = mistral_tokenizer.decode([eos_id])
+     assert eos_text
+ 
+-    # Case A: real EOS token — text must be dropped.
++    # Case A: the stop token as serving delivers it -- its id, and no text.
+     parser_a = MistralParser(mistral_tokenizer)
+     parser_a.initialize_streaming()
+-    events_a = parser_a._feed(eos_text, [eos_id])
++    events_a = parser_a._feed("", [eos_id])
+     events_a.extend(parser_a._engine.finish())
+     delta_a = parser_a._events_to_delta(events_a, finished=True)
+     content_a = (delta_a.content if delta_a else None) or ""
+     reasoning_a = (delta_a.reasoning if delta_a else None) or ""
+-    assert eos_text not in content_a
+-    assert eos_text not in reasoning_a
++    assert content_a == ""
++    assert reasoning_a == ""
++
++    # Case A2: the stop token with its text, as a caller who asked to see the
++    # stop text receives it -- the text is kept.
++    parser_a2 = MistralParser(mistral_tokenizer)
++    parser_a2.initialize_streaming()
++    events_a2 = parser_a2._feed(eos_text, [eos_id])
++    events_a2.extend(parser_a2._engine.finish())
++    delta_a2 = parser_a2._events_to_delta(events_a2, finished=True)
++    content_a2 = (delta_a2.content if delta_a2 else None) or ""
++    reasoning_a2 = (delta_a2.reasoning if delta_a2 else None) or ""
++    assert content_a2 + reasoning_a2 == eos_text
+ 
+     # Case B: EOS text with a non-EOS token id — text must be preserved.
+     # This proves content equal to the EOS string is not silently dropped

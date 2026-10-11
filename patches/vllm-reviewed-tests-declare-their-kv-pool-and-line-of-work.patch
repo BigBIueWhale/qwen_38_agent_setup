@@ -563,7 +563,7 @@ index 46741c14efb261e5447b3f60ceedf6dfc07b0da6..994dcd19c7545791e74467509c2bf5a4
          entries = _logprob_entries(resp)
          assert len(entries) == 5
 diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
-index e24eaefc95081ceb7e09991553824206236d8a6c..d6c17d806c929eb75cfeed79ff54e89abe2903b9 100644
+index 3665637c480c64cfd75efd742d2b827f8acbc676..8a46f90e623a70b394737853fc8c8d9a563e2110 100644
 --- a/tests/entrypoints/openai/chat_completion/test_serving_chat.py
 +++ b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
 @@ -2,6 +2,7 @@

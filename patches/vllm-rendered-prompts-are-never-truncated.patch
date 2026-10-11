@@ -1,5 +1,5 @@
 diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
-index 3b8155e47e6d1819084a67d94c708082d7fe32c4..6c7ba0779c03f88d014fce0f196920641cca877d 100644
+index 2661fb8595be6a0b9a4c527bf1cbff73a18fe0ee..61a846a1faa8e65528f0b8537987b27d242b4860 100644
 --- a/tests/entrypoints/openai/chat_completion/test_serving_chat.py
 +++ b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
 @@ -1059,101 +1059,6 @@ async def test_serving_chat_should_set_correct_max_tokens():

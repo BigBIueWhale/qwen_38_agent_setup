@@ -209,7 +209,7 @@ index 0000000000000000000000000000000000000000..e1134f80a7004ec43b6b34f93a201f7c
 +        assert calls == []
 +        assert content == "\n\n" + CALL
 diff --git a/tests/parser/mistral/test_tool_calls.py b/tests/parser/mistral/test_tool_calls.py
-index 99f99008d11d736333d751b894554c8b89a1cb44..8de5facfb3a6b8fed2ac85678c7f5e17771af394 100644
+index cd9ba90c2f568aa8cf0611a5752db1bc8dd82d51..83a42ba6d50bc611298baca869724c350095b4ec 100644
 --- a/tests/parser/mistral/test_tool_calls.py
 +++ b/tests/parser/mistral/test_tool_calls.py
 @@ -46,9 +46,6 @@ from vllm.tokenizers.mistral import MistralTokenizer
@@ -237,7 +237,7 @@ index 99f99008d11d736333d751b894554c8b89a1cb44..8de5facfb3a6b8fed2ac85678c7f5e17
  
      previous_text = ""
      previous_tokens = None
-@@ -1700,7 +1703,7 @@ def _make_request(**kwargs) -> ChatCompletionRequest:
+@@ -1714,7 +1717,7 @@ def _make_request(**kwargs) -> ChatCompletionRequest:
          ({"tool_choice": "auto"}, MistralToolChoiceEnum.auto, True),
          ({"tool_choice": "none"}, MistralToolChoiceEnum.none, True),
          ({"tool_choice": "required"}, MistralToolChoiceEnum.required, True),

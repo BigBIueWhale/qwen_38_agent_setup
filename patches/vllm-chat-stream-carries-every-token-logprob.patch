@@ -1,5 +1,5 @@
 diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
-index 6c7ba0779c03f88d014fce0f196920641cca877d..a2a3ca052c6d9b6773ee799e836bf0f71721061b 100644
+index 61a846a1faa8e65528f0b8537987b27d242b4860..8aa78549b99dd867b008c8caeec75e410d5f7bd2 100644
 --- a/tests/entrypoints/openai/chat_completion/test_serving_chat.py
 +++ b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
 @@ -31,6 +31,7 @@ from vllm.entrypoints.openai.chat_completion.serving import (

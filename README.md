@@ -206,7 +206,12 @@ case of the base64 round trip, and every chat content part that carries a uuid,
 names no type, or is anything but text or an inline PNG image -- each marked with
 the refusal its first such part meets. The form the contract admits runs and
 must pass: the round trip's PNG cases, and the chat vision tests' inline PNG
-images, whose assets are read from the asset store rather than fetched.
+images, whose assets are read from the asset store rather than fetched. The
+upstream Mistral `adjust_request` tests that build an output constraint beside
+a callable tool are refused as the request is built, each marked with what
+upstream's `adjust_request` does with the pair: the constraint kept as the
+output's one grammar, which knows nothing of the calls; the schema unioned with
+free text; or the constraint dropped.
 `check`'s summary names what ran, what was skipped by its own condition and what
 no gate runs: the reviewed shell scripts under `tests/`, which start prefill and
 decode servers that exchange KV through NIXL or the P2P tier; the test files the
@@ -449,27 +454,27 @@ It is intentionally reconstructed by the ordered, reviewed semantic transformati
 | patches/vllm-startup-plan-admission-bound.patch | 1d84af83471624421b048587487d40675e87a4ecdc14c24d084518a0d21a5ff0 |
 | patches/vllm-template-refusals-name-their-parameter.patch | 1f428332be39e4fb7f3c7f7eb5d6e3297f5dc70638fcd7f81d69b32f69d1fa26 |
 | patches/vllm-qwen-repeated-parameter-refusal.patch | c33acb95bc8e9954695a101afb44b944782b6d7461a1176ad7c9a1b1323fdd03 |
-| patches/vllm-generated-tokens-survive-parsing.patch | 31bfc370708c4daee966b43f9bd28b98c9a9b0ace33886a70bc85da70ebf9844 |
+| patches/vllm-generated-tokens-survive-parsing.patch | ab6849c64ceb2f51879c9a6a8d8ce806f8e9b765035efff75ec8faa261dcbaab |
 | patches/vllm-include-reasoning-shapes-the-response.patch | 00d15da5d2e028a036f98427b149148f535f5a87282dc80801802c0bf31518c0 |
-| patches/vllm-unspecified-tool-choice-is-the-default.patch | 117d04e45cadbf603df42e7a791a7dbf17e18bc70fe09e651d8d327dbe8ea77f |
+| patches/vllm-unspecified-tool-choice-is-the-default.patch | cc4008880d52c5d01292252b237bdb1a1260b59ee2e68e023b7429dd9ae0ab50 |
 | patches/vllm-call-only-answer-keeps-the-blank-line.patch | ee0a60323a8369fd240d876d8a9cdb3028123e5e944bdfa2a75d485284d7b2c8 |
-| patches/vllm-responses-tools-are-one-function-list.patch | 4dfbcc6e6a98665509ecaf2c62ef6ef588888b1322bbc7cd66c0dee555fee1ba |
+| patches/vllm-responses-tools-are-one-function-list.patch | 2959a058baee008951b971b97d8a0349501c2bbc7abf27eec1368f8e0c65d216 |
 | patches/vllm-batch-parse-starts-where-the-prompt-leaves.patch | 406967661cca86d463589a924a68420606de9401f775c632028d86d89a994efd |
 | patches/vllm-derender-text-is-the-detokenizers.patch | a64bc4a8b753f1f3f563f92e4742e14f81d9a89a7ee5966368ad065bea6ef73f |
 | patches/vllm-output-constraints-refused-beside-tool-calls.patch | 63c51d73a14b6e26114ce09f634833fa3a5f7663c6b5b4c746559ceb6d4ad3f2 |
 | patches/vllm-batch-invariance-substitutes-no-nvfp4-kernel.patch | c79baaee0a51275f5f522d266fe6b315c200e6951920c2454d5c80cadbb92f44 |
 | patches/vllm-render-carries-every-image-chat-renders.patch | fffaffa0ad8a75f44fd701347c33325eab00e33e4e3aff1e4d004ad6305c20db |
-| patches/vllm-rendered-prompts-are-never-truncated.patch | 863da8f15c8fe43a96d5d74e3a683066b318e13b65c44deb57cd2a181c2b0eb6 |
+| patches/vllm-rendered-prompts-are-never-truncated.patch | a62aea0bab292cc0b6bd6ead81470ba5417d3cd2ff5d8c03d4ae9241ec08986a |
 | patches/vllm-kv-transfer-params-are-declared.patch | 79fdec1387802c9fcd952c1b0094598f5d0853bc75401e5040701feab4ea4f14 |
 | patches/vllm-responses-refuses-tools-the-template-is-never-given.patch | 5c3106c820032060101e732329f2d234c9c3c84bcd5e21c4e05ebf55679aecd2 |
-| patches/vllm-chat-stream-carries-every-token-logprob.patch | 9cd91385900057736146a83351f6c625f4983701bf8d3982c0c056bc6df6af62 |
+| patches/vllm-chat-stream-carries-every-token-logprob.patch | 4109946906aa1db81f3df76b9ddc2a611756d71f0dda41cfff430ee5bbd7a86b |
 | patches/vllm-chat-messages-read-by-one-rule.patch | 5b8648ba48900da0cffc9b57c34cf723f9829d4ee79111fa5f1145528afa6f3a |
 | patches/vllm-responses-refuses-what-it-cannot-honour.patch | eb7495a9eae9ad46cd5466d5f61354619012feba5b4bf79bcff6956b19af0cff |
-| patches/vllm-reviewed-tests-declare-what-they-need.patch | 9f7cb94daddda4763f12271d8800475d0551bcc3ef3d43c50555ba30d03e0b76 |
+| patches/vllm-reviewed-tests-declare-what-they-need.patch | 3b9337ccac0e377b4694d82f2732d8bd4f68f8f59f03c0a0d8a1ea0e3eb04a41 |
 | patches/vllm-priority-is-refused-where-nothing-orders-by-it.patch | 96346e5bf71726008f4449389d91a18531fd57fe63f930b2400e059ab168571a |
 | patches/vllm-forced-tool-choice-is-held-through-reasoning.patch | 3316ee1758c01e36f478b7ec7bf810b82e13ba11ee686b22a3ec521deb451852 |
 | patches/vllm-qwen-format-is-served-as-one-engine.patch | 56bc4387db6a732ee7deecf89edcc60c8e7d20f46eae88e4f1a6d0deb6020644 |
-| patches/vllm-reviewed-tests-declare-their-kv-pool-and-line-of-work.patch | dc8ad86f5aacc52a145cc9c5a041db46503164f5d66e0117cac050b2ac871f52 |
+| patches/vllm-reviewed-tests-declare-their-kv-pool-and-line-of-work.patch | c867113765a39ebf3abcc2c189db32569ebdba6ba93a17fc0f236916e05227ff |
 
 The reconstructed tree's runtime-source and test changes, new files and
 deletions are counted by ./scripts/build-vllm.sh check, which derives and prints
@@ -1699,8 +1704,12 @@ convention of the APIs these routes implement, and refusing one would break a
 caller over a key that is the caller's to remove. What Responses refuses is a
 parameter the API defines and this server does not apply (above).
 
-An output constraint cannot hold beside a callable tool, because the call grammar
-covers the whole output. A request that could call a tool and also constrains its
+An output constraint cannot hold beside a callable tool: one generation is decoded
+under one grammar, and no grammar that lets the model call also holds its answer
+to the constraint -- Qwen's call grammar covers the whole output, and the one
+mistral-common builds for a schema beside tools admits the schema as an
+alternative to free text, which every output matches. A request that could call
+a tool and also constrains its
 output -- `response_format` or `structured_outputs` on chat, `text.format` or
 `structured_outputs` on Responses, `output_config.format` on Anthropic -- is
 refused with a 400 naming that parameter: `tool_choice` `none` keeps the

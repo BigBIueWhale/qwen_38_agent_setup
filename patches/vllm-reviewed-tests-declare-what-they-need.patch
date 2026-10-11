@@ -508,7 +508,7 @@ index 4418be27896135a53ac14e0a005abf2f65d475d7..46741c14efb261e5447b3f60ceedf6df
  async def test_logprob_token_ids_default_behavior_unchanged(server):
      """Without `logprob_token_ids`, the response carries the natural top-k
 diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
-index a2a3ca052c6d9b6773ee799e836bf0f71721061b..e24eaefc95081ceb7e09991553824206236d8a6c 100644
+index 8aa78549b99dd867b008c8caeec75e410d5f7bd2..3665637c480c64cfd75efd742d2b827f8acbc676 100644
 --- a/tests/entrypoints/openai/chat_completion/test_serving_chat.py
 +++ b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
 @@ -166,6 +166,8 @@ async def gptoss_speculative_client(gptoss_speculative_server):
@@ -675,9 +675,9 @@ index a2a3ca052c6d9b6773ee799e836bf0f71721061b..e24eaefc95081ceb7e09991553824206
 +@pytest.mark.network
  @pytest.mark.asyncio
  async def test_tool_choice_validation_without_parser():
-     """Test that tool_choice='required' or named tool without tool_parser
-@@ -2108,6 +2133,7 @@ async def test_tool_choice_validation_without_parser():
-     assert "ChatCompletionNamedToolChoiceParam" not in response_named.error.message
+     """Test that tool_choice='required' or a named tool without a tool parser
+@@ -2115,6 +2140,7 @@ async def test_tool_choice_validation_without_parser():
+     assert "ChatCompletionNamedToolChoiceParam" not in named_message
  
  
 +@pytest.mark.network
@@ -1426,10 +1426,18 @@ index 6ec76022bf05d3ebe2594bd26e6b4ba260067683..9f86261a228d17c289d2a911cf3e6a69
  @pytest.mark.parametrize("fourcc, ext", [("mp4v", "mp4"), ("XVID", "avi")])
  def test_opencv_video_io_colorspace(tmp_path, is_color: bool, fourcc: str, ext: str):
 diff --git a/tests/parser/mistral/test_tool_calls.py b/tests/parser/mistral/test_tool_calls.py
-index 8de5facfb3a6b8fed2ac85678c7f5e17771af394..bb64d96db725db4eb7628fd4461a6a65c0ba233c 100644
+index 83a42ba6d50bc611298baca869724c350095b4ec..773baf765498db8cfcbbceb8728b81e0cb308ae3 100644
 --- a/tests/parser/mistral/test_tool_calls.py
 +++ b/tests/parser/mistral/test_tool_calls.py
-@@ -45,6 +45,8 @@ from vllm.tokenizers.detokenizer_utils import detokenize_incrementally
+@@ -35,6 +35,7 @@ from vllm.entrypoints.openai.engine.protocol import (
+     ExtractedToolCallInformation,
+     StructuralTagResponseFormat,
+ )
++from vllm.exceptions import VLLMValidationError
+ from vllm.parser.engine.events import EventType
+ from vllm.parser.engine.streaming_parser_engine import StreamingParserEngine
+ from vllm.parser.mistral import _DEFAULT_JSON_SCHEMA, MistralParser, mistral_config
+@@ -45,6 +46,8 @@ from vllm.tokenizers.detokenizer_utils import detokenize_incrementally
  from vllm.tokenizers.mistral import MistralTokenizer
  from vllm.tool_parsers.mistral_tool_parser import MistralToolParser
  
@@ -1438,6 +1446,110 @@ index 8de5facfb3a6b8fed2ac85678c7f5e17771af394..bb64d96db725db4eb7628fd4461a6a65
  _DUMMY_REQUEST = ChatCompletionRequest(messages=[], model="test")
  
  
+@@ -1711,6 +1714,41 @@ def _make_request(**kwargs) -> ChatCompletionRequest:
+     return ChatCompletionRequest(**defaults)
+ 
+ 
++# Stage output-constraints-refused-beside-tool-calls, which this fork applies
++# to every model it serves, refuses an output constraint in a request whose
++# tool choice lets the model call a tool, as the request is built. A test that
++# builds such a request, to assert what upstream's adjust_request makes of it,
++# is refused before it gets there, and says so strictly: a change that lets it
++# pass fails until the mark goes. Each reason names what upstream does there,
++# which is why the pair is refused: one generation is decoded under one
++# grammar, and upstream's adjust_request holds at most one of the two.
++def _output_constraint_refused(upstream: str) -> pytest.MarkDecorator:
++    return pytest.mark.xfail(
++        strict=True,
++        raises=VLLMValidationError,
++        reason=(
++            "Refused by stage output-constraints-refused-beside-tool-calls, "
++            "which this fork applies to every model it serves: a request whose "
++            "tool choice lets the model call a tool carries no output "
++            "constraint, and this test builds one to assert that upstream's "
++            f"adjust_request {upstream}"
++        ),
++    )
++
++
++CONSTRAINT_KEPT_ALONE = _output_constraint_refused(
++    "keeps the caller's constraint as the one grammar the output is decoded "
++    "under, a grammar that knows nothing of the calls the tool choice allows."
++)
++SCHEMA_UNIONED_WITH_TEXT = _output_constraint_refused(
++    "arms mistral-common's grammar, which unions the schema with free text and "
++    "calls, so that no output is held to the schema."
++)
++CONSTRAINT_DROPPED = _output_constraint_refused(
++    "drops the caller's response_format for the tool schema."
++)
++
++
+ @pytest.mark.parametrize(
+     "request_kwargs,expected_mode,expected_parallel",
+     [
+@@ -1811,6 +1849,7 @@ def test_adjust_request_non_mistral_tokenizer(
+     assert result.skip_special_tokens is expected_skip
+ 
+ 
++@CONSTRAINT_KEPT_ALONE
+ @pytest.mark.parametrize(
+     "so_kwargs",
+     [
+@@ -1846,6 +1885,7 @@ def test_adjust_request_unsupported_structured_outputs(
+     assert result.structured_outputs == request.structured_outputs
+ 
+ 
++@CONSTRAINT_KEPT_ALONE
+ def test_adjust_request_unsupported_response_format(
+     mistral_tool_parser: MistralToolParser,
+ ) -> None:
+@@ -1870,6 +1910,7 @@ def test_adjust_request_unsupported_response_format(
+     assert result.response_format == request.response_format
+ 
+ 
++@SCHEMA_UNIONED_WITH_TEXT
+ @pytest.mark.parametrize(
+     "so_kwargs,expected_json_schema",
+     [
+@@ -1907,6 +1948,7 @@ def test_adjust_request_structured_outputs_generates_grammar(
+     assert len(result.structured_outputs.grammar) > 0
+ 
+ 
++@SCHEMA_UNIONED_WITH_TEXT
+ @pytest.mark.parametrize(
+     "response_format_kwargs,expected_json_schema",
+     [
+@@ -1954,7 +1996,12 @@ def test_adjust_request_response_format_generates_grammar(
+     "tool_choice, expected_method, not_called_method",
+     [
+         ("none", "get_lark_for_json_schema", None),
+-        ("auto", "get_lark_from_jinja", "get_lark_for_json_schema"),
++        pytest.param(
++            "auto",
++            "get_lark_from_jinja",
++            "get_lark_for_json_schema",
++            marks=SCHEMA_UNIONED_WITH_TEXT,
++        ),
+     ],
+     ids=["none_uses_json_schema_factory", "auto_uses_jinja_factory"],
+ )
+@@ -2227,6 +2274,7 @@ def test_adjust_request_pre_v11_guided_schema_injected(
+         assert "arguments" in props
+ 
+ 
++@CONSTRAINT_DROPPED
+ @pytest.mark.parametrize(
+     "response_format",
+     [{"type": "json_object"}, {"type": "json_schema", "json_schema": {"name": "s"}}],
+@@ -2252,6 +2300,7 @@ def test_adjust_request_pre_v11_required_clears_response_format(
+     assert schema["type"] == "array"
+ 
+ 
++@CONSTRAINT_DROPPED
+ def test_adjust_request_non_mistral_tokenizer_required_injects_schema(
+     non_mistral_parser: MistralToolParser,
+ ) -> None:
 diff --git a/tests/reasoning/test_base_thinking_reasoning_parser.py b/tests/reasoning/test_base_thinking_reasoning_parser.py
 index a34641ac6fe155d039bc009172fe7e2772334d6a..b99646b1747017f3817430c1994e6c0ab41f59a9 100644
 --- a/tests/reasoning/test_base_thinking_reasoning_parser.py

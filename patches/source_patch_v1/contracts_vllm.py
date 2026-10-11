@@ -4186,6 +4186,15 @@ def _validate_generated_tokens_after(state: State) -> None:
         "TestNonStreaming.test_second_think_end_is_content": None,
         "TestStreaming.test_streaming_second_think_end_is_content": None,
     }, label=label)
+    # Mistral's EOS test feeds the stop token as serving does, with no text, and
+    # keeps the text it is given under the EOS id and under any other.
+    _require_in_symbol(state, "tests/parser/mistral/test_tool_calls.py",
+                       "test_mistral_parser_keeps_eos_text_as_given", (
+                           'events_a = parser_a._feed("", [eos_id])',
+                           "assert content_a2 + reasoning_a2 == eos_text",
+                       ), label=label)
+    forbid_text(state, "tests/parser/mistral/test_tool_calls.py",
+                "def test_mistral_parser_drops_eos_from_output(", label=label)
 
 
 _CHAT_SERVING = "vllm/entrypoints/openai/chat_completion/serving.py"
@@ -4368,6 +4377,15 @@ def _validate_responses_function_list_after(state: State) -> None:
         "test_qwen3_admits_the_names_the_responses_prompt_offers": None,
         "test_qwen3_required_refuses_tools_that_offer_no_function": None,
     }, label=label)
+    # The chat route refuses a tool choice no parser serves by raising, as every
+    # route that renders tools does, and its test asserts the raise.
+    _require_in_symbol(state,
+        "tests/entrypoints/openai/chat_completion/test_serving_chat.py",
+        "test_tool_choice_validation_without_parser", (
+            "with pytest.raises(VLLMValidationError) as required_refusal:",
+            "with pytest.raises(VLLMValidationError) as named_refusal:",
+            'assert named_refusal.value.parameter == "tool_choice"',
+        ), label=label)
     # _make_request asks the renderer's tool-choice check, so the tests that
     # drive it give their renderer OnlineRenderer's own.
     require_text(state, "tests/entrypoints/openai/responses/test_responses_utils.py",
@@ -5409,6 +5427,19 @@ def _validate_test_declarations_after(state: State) -> None:
     require_text(state, vision,
                  "            marks=() if i > MAXIMUM_IMAGES else IMAGE_URL_REFUSED,\n",
                  label=label)
+    # The Mistral adjust_request tests that build an output constraint beside a
+    # callable tool are refused as the request is built, each mark naming what
+    # upstream's adjust_request does with the pair.
+    mistral = "tests/parser/mistral/test_tool_calls.py"
+    require_text(state, mistral,
+                 "    return pytest.mark.xfail(\n        strict=True,\n"
+                 "        raises=VLLMValidationError,\n",
+                 label=label)
+    require_text(state, mistral, "\n@CONSTRAINT_KEPT_ALONE\n", count=2, label=label)
+    require_text(state, mistral, "\n@SCHEMA_UNIONED_WITH_TEXT\n", count=2, label=label)
+    require_text(state, mistral, "            marks=SCHEMA_UNIONED_WITH_TEXT,\n",
+                 label=label)
+    require_text(state, mistral, "\n@CONSTRAINT_DROPPED\n", count=2, label=label)
     _require_in_symbol(state, vision, "url_encoded_image", (
         "asset_image(image_asset)",
     ), label=label)

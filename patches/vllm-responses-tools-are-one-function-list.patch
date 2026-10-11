@@ -931,3 +931,65 @@ index ecb07446c0be893b4f6bf781843b546840d106a7..ce3ca0afd1437903d6fbfa688717b66e
      serving = object.__new__(OpenAIServingResponses)
      serving.online_renderer = renderer
      serving.chat_template = None
+diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
+index 3b8155e47e6d1819084a67d94c708082d7fe32c4..2661fb8595be6a0b9a4c527bf1cbff73a18fe0ee 100644
+--- a/tests/entrypoints/openai/chat_completion/test_serving_chat.py
++++ b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
+@@ -2097,8 +2097,12 @@ class TestServingChatWithHarmony:
+ 
+ @pytest.mark.asyncio
+ async def test_tool_choice_validation_without_parser():
+-    """Test that tool_choice='required' or named tool without tool_parser
+-    returns an appropriate error message."""
++    """Test that tool_choice='required' or a named tool without a tool parser
++    is refused, naming the parameter and the --tool-call-parser it needs.
++
++    Every route that renders a request with tools refuses it the same way,
++    raising the refusal for the server's exception handler to answer (400).
++    """
+     mock_engine = MagicMock(spec=AsyncLLM)
+     mock_engine.errored = False
+     mock_engine.model_config = MockModelConfig()
+@@ -2145,10 +2149,11 @@ async def test_tool_choice_validation_without_parser():
+         tools=tools,
+         tool_choice="required",
+     )
+-    response_required = await serving_chat.create_chat_completion(req_required)
+-    assert isinstance(response_required, ErrorResponse)
+-    assert "tool_choice" in response_required.error.message
+-    assert "--tool-call-parser" in response_required.error.message
++    with pytest.raises(VLLMValidationError) as required_refusal:
++        await serving_chat.create_chat_completion(req_required)
++    assert required_refusal.value.parameter == "tool_choice"
++    assert "tool_choice" in str(required_refusal.value)
++    assert "--tool-call-parser" in str(required_refusal.value)
+ 
+     # Test named tool_choice without tool_parser
+     req_named = ChatCompletionRequest(
+@@ -2157,17 +2162,19 @@ async def test_tool_choice_validation_without_parser():
+         tools=tools,
+         tool_choice={"type": "function", "function": {"name": "get_weather"}},
+     )
+-    response_named = await serving_chat.create_chat_completion(req_named)
+-    assert isinstance(response_named, ErrorResponse)
+-    assert "tool_choice" in response_named.error.message
+-    assert "--tool-call-parser" in response_named.error.message
++    with pytest.raises(VLLMValidationError) as named_refusal:
++        await serving_chat.create_chat_completion(req_named)
++    named_message = str(named_refusal.value)
++    assert named_refusal.value.parameter == "tool_choice"
++    assert "tool_choice" in named_message
++    assert "--tool-call-parser" in named_message
+     # The function name should appear in a clean, readable form -
+     # guards against leaking Pydantic's internal repr of the
+     # ChatCompletionNamedToolChoiceParam/ChatCompletionNamedFunction
+     # objects directly into the client-facing error message.
+-    assert "get_weather" in response_named.error.message
+-    assert "ChatCompletionNamedFunction" not in response_named.error.message
+-    assert "ChatCompletionNamedToolChoiceParam" not in response_named.error.message
++    assert "get_weather" in named_message
++    assert "ChatCompletionNamedFunction" not in named_message
++    assert "ChatCompletionNamedToolChoiceParam" not in named_message
+ 
+ 
+ @pytest.mark.asyncio

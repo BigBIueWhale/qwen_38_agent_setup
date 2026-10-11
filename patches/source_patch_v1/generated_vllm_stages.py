@@ -135944,7 +135944,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              'int:\n'})},
  {'name': 'generated-tokens-survive-parsing',
   'review_patch': 'patches/vllm-generated-tokens-survive-parsing.patch',
-  'review_sha256': '31bfc370708c4daee966b43f9bd28b98c9a9b0ace33886a70bc85da70ebf9844',
+  'review_sha256': 'ab6849c64ceb2f51879c9a6a8d8ce806f8e9b765035efff75ec8faa261dcbaab',
   'files': ({'path': 'tests/parser/engine/test_deepseek_v4.py',
              'before_sha256': '6de6f7aaa3e8ff7fb058ac933cbf9ab2467a78bbe63659763729cbaa0bb488b4',
              'after_sha256': 'c4b1aad15dbaef851b7c76cd4e6a97e90df3316629dcb3fbf89da7473ec2953c'},
@@ -135986,7 +135986,10 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'after_sha256': '929160563db76367ed29643459be0da5e7c85ca723ce0e9627c8a6e51b7f3377'},
             {'path': 'vllm/parser/nemotron_v3.py',
              'before_sha256': '9d77b45debb4fb820cc448dfbeeccb53b384f8124b0ef6627ddba9777dcfa6df',
-             'after_sha256': '544d2dcece372db535614d77ca6e4e276b8d1814df7ac47461192cd5737a0518'}),
+             'after_sha256': '544d2dcece372db535614d77ca6e4e276b8d1814df7ac47461192cd5737a0518'},
+            {'path': 'tests/parser/mistral/test_tool_calls.py',
+             'before_sha256': '658ba086e5883517a477bd81eb2cf94b55dc1aeefe8a2a1b7e74353f7eeb1cb7',
+             'after_sha256': '46669b2e73e1ba56f74088998ecd6b96e21dbc19b323cdbe8c030fabcd7c4e30'}),
   'edits': ({'name': 'tests/parser/engine/test_deepseek_v4.py:landmark-1',
              'path': 'tests/parser/engine/test_deepseek_v4.py',
              'before': '        ids=lambda c: f"chunk={c}",\n'
@@ -138885,7 +138888,205 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '        super().__init__(tokenizer, tools, **kwargs)\n'
                              '        self._streamed_reasoning: list[str] = []\n'
                              '\n'
-                             '    def _reset(self, initial_state=None) -> None:\n'})},
+                             '    def _reset(self, initial_state=None) -> None:\n'},
+            {'name': 'tests/parser/mistral/test_tool_calls.py:landmark-1',
+             'path': 'tests/parser/mistral/test_tool_calls.py',
+             'before': '    assert collected_content == model_output\n'
+                       '\n'
+                       '\n'
+                       'def '
+                       'test_mistral_parser_drops_eos_from_output(mistral_tokenizer):\n'
+                       '    """EOS token must never surface as content/reasoning; '
+                       'literal EOS string\n'
+                       '    must be preserved when the EOS token id is absent.\n'
+                       '\n'
+                       '    The engine drops special tokens by id, so:\n'
+                       '    Case A: the real EOS token id causes the text to be '
+                       'dropped.\n'
+                       '    Case B: the same EOS string with a non-EOS token id is '
+                       'preserved.\n'
+                       '    """\n'
+                       '    if not isinstance(mistral_tokenizer, MistralTokenizer):\n',
+             'after': '    assert collected_content == model_output\n'
+                      '\n'
+                      '\n'
+                      'def '
+                      'test_mistral_parser_keeps_eos_text_as_given(mistral_tokenizer):\n'
+                      '    """EOS never surfaces as text the parser invents, and text '
+                      'it is given is\n'
+                      '    never deleted.\n'
+                      '\n'
+                      '    The detokenizer gives the stop token that ended a '
+                      'generation no text, so\n'
+                      "    its id arrives alone; the stop token's text reaches the "
+                      'parser only when\n'
+                      "    the caller asked to see the stop text, and is the model's "
+                      'output then:\n'
+                      '    Case A: the real EOS token id with no text surfaces '
+                      'nothing.\n'
+                      '    Case A2: the real EOS token id with its text keeps the '
+                      'text.\n'
+                      '    Case B: the same EOS string with a non-EOS token id is '
+                      'preserved.\n'
+                      '    """\n'
+                      '    if not isinstance(mistral_tokenizer, MistralTokenizer):\n',
+             'review_before': '    assert collected_content == model_output\n'
+                              '\n'
+                              '\n'
+                              'def '
+                              'test_mistral_parser_drops_eos_from_output(mistral_tokenizer):\n'
+                              '    """EOS token must never surface as '
+                              'content/reasoning; literal EOS string\n'
+                              '    must be preserved when the EOS token id is absent.\n'
+                              '\n'
+                              '    The engine drops special tokens by id, so:\n'
+                              '    Case A: the real EOS token id causes the text to be '
+                              'dropped.\n'
+                              '    Case B: the same EOS string with a non-EOS token id '
+                              'is preserved.\n'
+                              '    """\n'
+                              '    if not isinstance(mistral_tokenizer, '
+                              'MistralTokenizer):\n',
+             'review_after': '    assert collected_content == model_output\n'
+                             '\n'
+                             '\n'
+                             'def '
+                             'test_mistral_parser_keeps_eos_text_as_given(mistral_tokenizer):\n'
+                             '    """EOS never surfaces as text the parser invents, '
+                             'and text it is given is\n'
+                             '    never deleted.\n'
+                             '\n'
+                             '    The detokenizer gives the stop token that ended a '
+                             'generation no text, so\n'
+                             "    its id arrives alone; the stop token's text reaches "
+                             'the parser only when\n'
+                             '    the caller asked to see the stop text, and is the '
+                             "model's output then:\n"
+                             '    Case A: the real EOS token id with no text surfaces '
+                             'nothing.\n'
+                             '    Case A2: the real EOS token id with its text keeps '
+                             'the text.\n'
+                             '    Case B: the same EOS string with a non-EOS token id '
+                             'is preserved.\n'
+                             '    """\n'
+                             '    if not isinstance(mistral_tokenizer, '
+                             'MistralTokenizer):\n'},
+            {'name': 'tests/parser/mistral/test_tool_calls.py:landmark-2',
+             'path': 'tests/parser/mistral/test_tool_calls.py',
+             'before': '    eos_text: str = mistral_tokenizer.decode([eos_id])\n'
+                       '    assert eos_text\n'
+                       '\n'
+                       '    # Case A: real EOS token — text must be dropped.\n'
+                       '    parser_a = MistralParser(mistral_tokenizer)\n'
+                       '    parser_a.initialize_streaming()\n'
+                       '    events_a = parser_a._feed(eos_text, [eos_id])\n'
+                       '    events_a.extend(parser_a._engine.finish())\n'
+                       '    delta_a = parser_a._events_to_delta(events_a, '
+                       'finished=True)\n'
+                       '    content_a = (delta_a.content if delta_a else None) or ""\n'
+                       '    reasoning_a = (delta_a.reasoning if delta_a else None) or '
+                       '""\n'
+                       '    assert eos_text not in content_a\n'
+                       '    assert eos_text not in reasoning_a\n'
+                       '\n'
+                       '    # Case B: EOS text with a non-EOS token id — text must be '
+                       'preserved.\n'
+                       '    # This proves content equal to the EOS string is not '
+                       'silently dropped\n',
+             'after': '    eos_text: str = mistral_tokenizer.decode([eos_id])\n'
+                      '    assert eos_text\n'
+                      '\n'
+                      '    # Case A: the stop token as serving delivers it -- its id, '
+                      'and no text.\n'
+                      '    parser_a = MistralParser(mistral_tokenizer)\n'
+                      '    parser_a.initialize_streaming()\n'
+                      '    events_a = parser_a._feed("", [eos_id])\n'
+                      '    events_a.extend(parser_a._engine.finish())\n'
+                      '    delta_a = parser_a._events_to_delta(events_a, '
+                      'finished=True)\n'
+                      '    content_a = (delta_a.content if delta_a else None) or ""\n'
+                      '    reasoning_a = (delta_a.reasoning if delta_a else None) or '
+                      '""\n'
+                      '    assert content_a == ""\n'
+                      '    assert reasoning_a == ""\n'
+                      '\n'
+                      '    # Case A2: the stop token with its text, as a caller who '
+                      'asked to see the\n'
+                      '    # stop text receives it -- the text is kept.\n'
+                      '    parser_a2 = MistralParser(mistral_tokenizer)\n'
+                      '    parser_a2.initialize_streaming()\n'
+                      '    events_a2 = parser_a2._feed(eos_text, [eos_id])\n'
+                      '    events_a2.extend(parser_a2._engine.finish())\n'
+                      '    delta_a2 = parser_a2._events_to_delta(events_a2, '
+                      'finished=True)\n'
+                      '    content_a2 = (delta_a2.content if delta_a2 else None) or '
+                      '""\n'
+                      '    reasoning_a2 = (delta_a2.reasoning if delta_a2 else None) '
+                      'or ""\n'
+                      '    assert content_a2 + reasoning_a2 == eos_text\n'
+                      '\n'
+                      '    # Case B: EOS text with a non-EOS token id — text must be '
+                      'preserved.\n'
+                      '    # This proves content equal to the EOS string is not '
+                      'silently dropped\n',
+             'review_before': '    eos_text: str = mistral_tokenizer.decode([eos_id])\n'
+                              '    assert eos_text\n'
+                              '\n'
+                              '    # Case A: real EOS token — text must be dropped.\n'
+                              '    parser_a = MistralParser(mistral_tokenizer)\n'
+                              '    parser_a.initialize_streaming()\n'
+                              '    events_a = parser_a._feed(eos_text, [eos_id])\n'
+                              '    events_a.extend(parser_a._engine.finish())\n'
+                              '    delta_a = parser_a._events_to_delta(events_a, '
+                              'finished=True)\n'
+                              '    content_a = (delta_a.content if delta_a else None) '
+                              'or ""\n'
+                              '    reasoning_a = (delta_a.reasoning if delta_a else '
+                              'None) or ""\n'
+                              '    assert eos_text not in content_a\n'
+                              '    assert eos_text not in reasoning_a\n'
+                              '\n'
+                              '    # Case B: EOS text with a non-EOS token id — text '
+                              'must be preserved.\n'
+                              '    # This proves content equal to the EOS string is '
+                              'not silently dropped\n',
+             'review_after': '    eos_text: str = mistral_tokenizer.decode([eos_id])\n'
+                             '    assert eos_text\n'
+                             '\n'
+                             '    # Case A: the stop token as serving delivers it -- '
+                             'its id, and no text.\n'
+                             '    parser_a = MistralParser(mistral_tokenizer)\n'
+                             '    parser_a.initialize_streaming()\n'
+                             '    events_a = parser_a._feed("", [eos_id])\n'
+                             '    events_a.extend(parser_a._engine.finish())\n'
+                             '    delta_a = parser_a._events_to_delta(events_a, '
+                             'finished=True)\n'
+                             '    content_a = (delta_a.content if delta_a else None) '
+                             'or ""\n'
+                             '    reasoning_a = (delta_a.reasoning if delta_a else '
+                             'None) or ""\n'
+                             '    assert content_a == ""\n'
+                             '    assert reasoning_a == ""\n'
+                             '\n'
+                             '    # Case A2: the stop token with its text, as a caller '
+                             'who asked to see the\n'
+                             '    # stop text receives it -- the text is kept.\n'
+                             '    parser_a2 = MistralParser(mistral_tokenizer)\n'
+                             '    parser_a2.initialize_streaming()\n'
+                             '    events_a2 = parser_a2._feed(eos_text, [eos_id])\n'
+                             '    events_a2.extend(parser_a2._engine.finish())\n'
+                             '    delta_a2 = parser_a2._events_to_delta(events_a2, '
+                             'finished=True)\n'
+                             '    content_a2 = (delta_a2.content if delta_a2 else '
+                             'None) or ""\n'
+                             '    reasoning_a2 = (delta_a2.reasoning if delta_a2 else '
+                             'None) or ""\n'
+                             '    assert content_a2 + reasoning_a2 == eos_text\n'
+                             '\n'
+                             '    # Case B: EOS text with a non-EOS token id — text '
+                             'must be preserved.\n'
+                             '    # This proves content equal to the EOS string is not '
+                             'silently dropped\n'})},
  {'name': 'include-reasoning-shapes-the-response',
   'review_patch': 'patches/vllm-include-reasoning-shapes-the-response.patch',
   'review_sha256': '00d15da5d2e028a036f98427b149148f535f5a87282dc80801802c0bf31518c0',
@@ -139055,7 +139256,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '                # non-reasoning outputs.\n'})},
  {'name': 'unspecified-tool-choice-is-the-default',
   'review_patch': 'patches/vllm-unspecified-tool-choice-is-the-default.patch',
-  'review_sha256': '117d04e45cadbf603df42e7a791a7dbf17e18bc70fe09e651d8d327dbe8ea77f',
+  'review_sha256': 'cc4008880d52c5d01292252b237bdb1a1260b59ee2e68e023b7429dd9ae0ab50',
   'files': ({'path': 'tests/entrypoints/anthropic/test_anthropic_messages_conversion.py',
              'before_sha256': 'c9e0ceeaea3ef19464f1d0f16c86bfb40b96747a336a7c7ee6430b7c25d60243',
              'after_sha256': '30e03a0608325ec676971d1a02a04512004a3d61cb07875cbb36458162a94007'},
@@ -139063,8 +139264,8 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'before_sha256': None,
              'after_sha256': 'd8e14d07b3c11672fd6aa08beb861e780b4296ca114a0cc3e1a6fb80489711a7'},
             {'path': 'tests/parser/mistral/test_tool_calls.py',
-             'before_sha256': '658ba086e5883517a477bd81eb2cf94b55dc1aeefe8a2a1b7e74353f7eeb1cb7',
-             'after_sha256': 'ef7698e44d4c71dc803773a515d0c12e81c66751108bc5d304e9f3bc8bd9d907'},
+             'before_sha256': '46669b2e73e1ba56f74088998ecd6b96e21dbc19b323cdbe8c030fabcd7c4e30',
+             'after_sha256': '509cf61456472c94a3602655be02920b4d463c188b081468b7f25bfcef929fb7'},
             {'path': 'vllm/entrypoints/anthropic/serving.py',
              'before_sha256': '146368b4867e5a538e216fbbe4bf17525703e89a6a04e6febde1df8a94fd0233',
              'after_sha256': 'e6f1e2257df53672a5d2bd434eb6b0f9025a10ad8bda80f08af8924f241679a8'},
@@ -140924,7 +141125,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '    ]))\n'})},
  {'name': 'responses-tools-are-one-function-list',
   'review_patch': 'patches/vllm-responses-tools-are-one-function-list.patch',
-  'review_sha256': '4dfbcc6e6a98665509ecaf2c62ef6ef588888b1322bbc7cd66c0dee555fee1ba',
+  'review_sha256': '2959a058baee008951b971b97d8a0349501c2bbc7abf27eec1368f8e0c65d216',
   'files': ({'path': 'tests/tool_parsers/test_structural_tag_registry.py',
              'before_sha256': '57d7d1e7bb5df1d4218952ed1e0008407403709eccab72dfbaa0668ff4c71d4f',
              'after_sha256': 'ad1bac3f0ead59ff5485e7cc19e89ead1219ada03bfae0aad9671c3466a1a7df'},
@@ -140954,7 +141155,10 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'after_sha256': '7651dc682374c8e4caa9cd6e86ddf22e9abfe401ed1aa7877b8e5306755404eb'},
             {'path': 'tests/entrypoints/openai/responses/test_responses_utils.py',
              'before_sha256': 'f8bbcaa1c34d6a5ce237ccf92181695075cf23ac2825644c20b1b134d8da1ef1',
-             'after_sha256': '3a254460482cf1d020a27bfa482fb8256527ff8094de05deae148b3e51a8df1f'}),
+             'after_sha256': '3a254460482cf1d020a27bfa482fb8256527ff8094de05deae148b3e51a8df1f'},
+            {'path': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py',
+             'before_sha256': '82a3f7dad3c315ce9fa205613f8ab817a879d1a3ddb9a8c3fa72d43af51412c9',
+             'after_sha256': '975b71aaa649c3dc4dd6e063eccfc10da70255f64186a8af817ced10c40aad16'}),
   'edits': ({'name': 'tests/tool_parsers/test_structural_tag_registry.py:landmark-1',
              'path': 'tests/tool_parsers/test_structural_tag_registry.py',
              'before': '    response_only = _k3_response("no call here")\n'
@@ -143861,7 +144065,222 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '    renderer = _online_renderer_rendering_nothing()\n'
                              '    serving = object.__new__(OpenAIServingResponses)\n'
                              '    serving.online_renderer = renderer\n'
-                             '    serving.chat_template = None\n'})},
+                             '    serving.chat_template = None\n'},
+            {'name': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py:landmark-1',
+             'path': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py',
+             'before': '\n'
+                       '@pytest.mark.asyncio\n'
+                       'async def test_tool_choice_validation_without_parser():\n'
+                       '    """Test that tool_choice=\'required\' or named tool '
+                       'without tool_parser\n'
+                       '    returns an appropriate error message."""\n'
+                       '    mock_engine = MagicMock(spec=AsyncLLM)\n'
+                       '    mock_engine.errored = False\n'
+                       '    mock_engine.model_config = MockModelConfig()\n',
+             'after': '\n'
+                      '@pytest.mark.asyncio\n'
+                      'async def test_tool_choice_validation_without_parser():\n'
+                      '    """Test that tool_choice=\'required\' or a named tool '
+                      'without a tool parser\n'
+                      '    is refused, naming the parameter and the --tool-call-parser '
+                      'it needs.\n'
+                      '\n'
+                      '    Every route that renders a request with tools refuses it '
+                      'the same way,\n'
+                      "    raising the refusal for the server's exception handler to "
+                      'answer (400).\n'
+                      '    """\n'
+                      '    mock_engine = MagicMock(spec=AsyncLLM)\n'
+                      '    mock_engine.errored = False\n'
+                      '    mock_engine.model_config = MockModelConfig()\n',
+             'review_before': '\n'
+                              '@pytest.mark.asyncio\n'
+                              'async def '
+                              'test_tool_choice_validation_without_parser():\n'
+                              '    """Test that tool_choice=\'required\' or named tool '
+                              'without tool_parser\n'
+                              '    returns an appropriate error message."""\n'
+                              '    mock_engine = MagicMock(spec=AsyncLLM)\n'
+                              '    mock_engine.errored = False\n'
+                              '    mock_engine.model_config = MockModelConfig()\n',
+             'review_after': '\n'
+                             '@pytest.mark.asyncio\n'
+                             'async def test_tool_choice_validation_without_parser():\n'
+                             '    """Test that tool_choice=\'required\' or a named '
+                             'tool without a tool parser\n'
+                             '    is refused, naming the parameter and the '
+                             '--tool-call-parser it needs.\n'
+                             '\n'
+                             '    Every route that renders a request with tools '
+                             'refuses it the same way,\n'
+                             "    raising the refusal for the server's exception "
+                             'handler to answer (400).\n'
+                             '    """\n'
+                             '    mock_engine = MagicMock(spec=AsyncLLM)\n'
+                             '    mock_engine.errored = False\n'
+                             '    mock_engine.model_config = MockModelConfig()\n'},
+            {'name': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py:landmark-2',
+             'path': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py',
+             'before': '        tools=tools,\n'
+                       '        tool_choice="required",\n'
+                       '    )\n'
+                       '    response_required = await '
+                       'serving_chat.create_chat_completion(req_required)\n'
+                       '    assert isinstance(response_required, ErrorResponse)\n'
+                       '    assert "tool_choice" in response_required.error.message\n'
+                       '    assert "--tool-call-parser" in '
+                       'response_required.error.message\n'
+                       '\n'
+                       '    # Test named tool_choice without tool_parser\n'
+                       '    req_named = ChatCompletionRequest(\n',
+             'after': '        tools=tools,\n'
+                      '        tool_choice="required",\n'
+                      '    )\n'
+                      '    with pytest.raises(VLLMValidationError) as '
+                      'required_refusal:\n'
+                      '        await '
+                      'serving_chat.create_chat_completion(req_required)\n'
+                      '    assert required_refusal.value.parameter == "tool_choice"\n'
+                      '    assert "tool_choice" in str(required_refusal.value)\n'
+                      '    assert "--tool-call-parser" in str(required_refusal.value)\n'
+                      '\n'
+                      '    # Test named tool_choice without tool_parser\n'
+                      '    req_named = ChatCompletionRequest(\n',
+             'review_before': '        tools=tools,\n'
+                              '        tool_choice="required",\n'
+                              '    )\n'
+                              '    response_required = await '
+                              'serving_chat.create_chat_completion(req_required)\n'
+                              '    assert isinstance(response_required, '
+                              'ErrorResponse)\n'
+                              '    assert "tool_choice" in '
+                              'response_required.error.message\n'
+                              '    assert "--tool-call-parser" in '
+                              'response_required.error.message\n'
+                              '\n'
+                              '    # Test named tool_choice without tool_parser\n'
+                              '    req_named = ChatCompletionRequest(\n',
+             'review_after': '        tools=tools,\n'
+                             '        tool_choice="required",\n'
+                             '    )\n'
+                             '    with pytest.raises(VLLMValidationError) as '
+                             'required_refusal:\n'
+                             '        await '
+                             'serving_chat.create_chat_completion(req_required)\n'
+                             '    assert required_refusal.value.parameter == '
+                             '"tool_choice"\n'
+                             '    assert "tool_choice" in str(required_refusal.value)\n'
+                             '    assert "--tool-call-parser" in '
+                             'str(required_refusal.value)\n'
+                             '\n'
+                             '    # Test named tool_choice without tool_parser\n'
+                             '    req_named = ChatCompletionRequest(\n'},
+            {'name': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py:landmark-3',
+             'path': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py',
+             'before': '        tools=tools,\n'
+                       '        tool_choice={"type": "function", "function": {"name": '
+                       '"get_weather"}},\n'
+                       '    )\n'
+                       '    response_named = await '
+                       'serving_chat.create_chat_completion(req_named)\n'
+                       '    assert isinstance(response_named, ErrorResponse)\n'
+                       '    assert "tool_choice" in response_named.error.message\n'
+                       '    assert "--tool-call-parser" in '
+                       'response_named.error.message\n'
+                       '    # The function name should appear in a clean, readable '
+                       'form -\n'
+                       "    # guards against leaking Pydantic's internal repr of the\n"
+                       '    # '
+                       'ChatCompletionNamedToolChoiceParam/ChatCompletionNamedFunction\n'
+                       '    # objects directly into the client-facing error message.\n'
+                       '    assert "get_weather" in response_named.error.message\n'
+                       '    assert "ChatCompletionNamedFunction" not in '
+                       'response_named.error.message\n'
+                       '    assert "ChatCompletionNamedToolChoiceParam" not in '
+                       'response_named.error.message\n'
+                       '\n'
+                       '\n'
+                       '@pytest.mark.asyncio\n',
+             'after': '        tools=tools,\n'
+                      '        tool_choice={"type": "function", "function": {"name": '
+                      '"get_weather"}},\n'
+                      '    )\n'
+                      '    with pytest.raises(VLLMValidationError) as named_refusal:\n'
+                      '        await serving_chat.create_chat_completion(req_named)\n'
+                      '    named_message = str(named_refusal.value)\n'
+                      '    assert named_refusal.value.parameter == "tool_choice"\n'
+                      '    assert "tool_choice" in named_message\n'
+                      '    assert "--tool-call-parser" in named_message\n'
+                      '    # The function name should appear in a clean, readable form '
+                      '-\n'
+                      "    # guards against leaking Pydantic's internal repr of the\n"
+                      '    # '
+                      'ChatCompletionNamedToolChoiceParam/ChatCompletionNamedFunction\n'
+                      '    # objects directly into the client-facing error message.\n'
+                      '    assert "get_weather" in named_message\n'
+                      '    assert "ChatCompletionNamedFunction" not in named_message\n'
+                      '    assert "ChatCompletionNamedToolChoiceParam" not in '
+                      'named_message\n'
+                      '\n'
+                      '\n'
+                      '@pytest.mark.asyncio\n',
+             'review_before': '        tools=tools,\n'
+                              '        tool_choice={"type": "function", "function": '
+                              '{"name": "get_weather"}},\n'
+                              '    )\n'
+                              '    response_named = await '
+                              'serving_chat.create_chat_completion(req_named)\n'
+                              '    assert isinstance(response_named, ErrorResponse)\n'
+                              '    assert "tool_choice" in '
+                              'response_named.error.message\n'
+                              '    assert "--tool-call-parser" in '
+                              'response_named.error.message\n'
+                              '    # The function name should appear in a clean, '
+                              'readable form -\n'
+                              "    # guards against leaking Pydantic's internal repr "
+                              'of the\n'
+                              '    # '
+                              'ChatCompletionNamedToolChoiceParam/ChatCompletionNamedFunction\n'
+                              '    # objects directly into the client-facing error '
+                              'message.\n'
+                              '    assert "get_weather" in '
+                              'response_named.error.message\n'
+                              '    assert "ChatCompletionNamedFunction" not in '
+                              'response_named.error.message\n'
+                              '    assert "ChatCompletionNamedToolChoiceParam" not in '
+                              'response_named.error.message\n'
+                              '\n'
+                              '\n'
+                              '@pytest.mark.asyncio\n',
+             'review_after': '        tools=tools,\n'
+                             '        tool_choice={"type": "function", "function": '
+                             '{"name": "get_weather"}},\n'
+                             '    )\n'
+                             '    with pytest.raises(VLLMValidationError) as '
+                             'named_refusal:\n'
+                             '        await '
+                             'serving_chat.create_chat_completion(req_named)\n'
+                             '    named_message = str(named_refusal.value)\n'
+                             '    assert named_refusal.value.parameter == '
+                             '"tool_choice"\n'
+                             '    assert "tool_choice" in named_message\n'
+                             '    assert "--tool-call-parser" in named_message\n'
+                             '    # The function name should appear in a clean, '
+                             'readable form -\n'
+                             "    # guards against leaking Pydantic's internal repr of "
+                             'the\n'
+                             '    # '
+                             'ChatCompletionNamedToolChoiceParam/ChatCompletionNamedFunction\n'
+                             '    # objects directly into the client-facing error '
+                             'message.\n'
+                             '    assert "get_weather" in named_message\n'
+                             '    assert "ChatCompletionNamedFunction" not in '
+                             'named_message\n'
+                             '    assert "ChatCompletionNamedToolChoiceParam" not in '
+                             'named_message\n'
+                             '\n'
+                             '\n'
+                             '@pytest.mark.asyncio\n'})},
  {'name': 'batch-parse-starts-where-the-prompt-leaves',
   'review_patch': 'patches/vllm-batch-parse-starts-where-the-prompt-leaves.patch',
   'review_sha256': '406967661cca86d463589a924a68420606de9401f775c632028d86d89a994efd',
@@ -155553,10 +155972,10 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '@dataclass\n'})},
  {'name': 'rendered-prompts-are-never-truncated',
   'review_patch': 'patches/vllm-rendered-prompts-are-never-truncated.patch',
-  'review_sha256': '863da8f15c8fe43a96d5d74e3a683066b318e13b65c44deb57cd2a181c2b0eb6',
+  'review_sha256': 'a62aea0bab292cc0b6bd6ead81470ba5417d3cd2ff5d8c03d4ae9241ec08986a',
   'files': ({'path': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py',
-             'before_sha256': '82a3f7dad3c315ce9fa205613f8ab817a879d1a3ddb9a8c3fa72d43af51412c9',
-             'after_sha256': '3a452a168070dbbbd75c879507ab7f0126290db385c44fd94776b144922d4795'},
+             'before_sha256': '975b71aaa649c3dc4dd6e063eccfc10da70255f64186a8af817ced10c40aad16',
+             'after_sha256': '44c970c46d0c638655a4f20a6ef1a92a13390cdb52fe126ef04eb285a6cfbe66'},
             {'path': 'tests/entrypoints/openai/test_prompt_truncation_refused.py',
              'before_sha256': None,
              'after_sha256': 'db436cb68152f60985f802cb63ecaaaca47e6e857a82056751ed730566e3aa86'},
@@ -164756,10 +165175,10 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              'convert_tool_responses_to_completions_format(tool).model_dump()\n'})},
  {'name': 'chat-stream-carries-every-token-logprob',
   'review_patch': 'patches/vllm-chat-stream-carries-every-token-logprob.patch',
-  'review_sha256': '9cd91385900057736146a83351f6c625f4983701bf8d3982c0c056bc6df6af62',
+  'review_sha256': '4109946906aa1db81f3df76b9ddc2a611756d71f0dda41cfff430ee5bbd7a86b',
   'files': ({'path': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py',
-             'before_sha256': '3a452a168070dbbbd75c879507ab7f0126290db385c44fd94776b144922d4795',
-             'after_sha256': 'a0cbc29d88eca544f8f5d29ed10c0ffc7bb379d40d2b0b93bdee12d086deda78'},
+             'before_sha256': '44c970c46d0c638655a4f20a6ef1a92a13390cdb52fe126ef04eb285a6cfbe66',
+             'after_sha256': '18ede600e60e4405e92c48a619af972c97165c5bc28fda831cbba6b3154f1e25'},
             {'path': 'vllm/entrypoints/openai/chat_completion/serving.py',
              'before_sha256': '715a0dc12045d03b58c1dd0546c13dfd5b61ab582981e4a69a846225da1ece90',
              'after_sha256': '9bba2696aa2f0e057c1b87b1d4bbd4484a5f1822789dbe63b2f29178b49cdaf6'},
@@ -167560,7 +167979,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '    async def _process_simple_streaming_events(\n'})},
  {'name': 'reviewed-tests-declare-what-they-need',
   'review_patch': 'patches/vllm-reviewed-tests-declare-what-they-need.patch',
-  'review_sha256': '9f7cb94daddda4763f12271d8800475d0551bcc3ef3d43c50555ba30d03e0b76',
+  'review_sha256': '3b9337ccac0e377b4694d82f2732d8bd4f68f8f59f03c0a0d8a1ea0e3eb04a41',
   'files': ({'path': 'tests/conftest.py',
              'before_sha256': '9bd103ee369ded600a0cad2a5414a2337bcbc00ec86d66d039a8c14032deee42',
              'after_sha256': '6aa1c39d3d977ac381290eb00adb9a3c33fd34733c95623a07fd6c171d7840f4'},
@@ -167589,8 +168008,8 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'before_sha256': '3a208425a3acec91a63a0d66fd29a0edc6ddbeadb42c92b3b86afbfbf2e1363a',
              'after_sha256': 'b8621e47bb2e2a05d4125c0840dc242c278bb989e27a7664c6ba04757b4c8ca6'},
             {'path': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py',
-             'before_sha256': 'a0cbc29d88eca544f8f5d29ed10c0ffc7bb379d40d2b0b93bdee12d086deda78',
-             'after_sha256': 'fa5420056b13b83e6dccbc78ecbf1d537d1d4a429adeeb22140abf70b1a0e1a5'},
+             'before_sha256': '18ede600e60e4405e92c48a619af972c97165c5bc28fda831cbba6b3154f1e25',
+             'after_sha256': '9a3a19d59e00725a74862b1814d3b26791956c889fd87b2651af3e2b9953dc67'},
             {'path': 'tests/entrypoints/openai/completion/test_completion.py',
              'before_sha256': 'd9a783cc90cb99dc9c280cbe0e6fe043d116189b5ba61c05de13856ea7808c3f',
              'after_sha256': '5b4991347df09cfc302379508d1608694272944d57951a96fd481f02ddf4f0dd'},
@@ -167643,8 +168062,8 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'before_sha256': '5209e06ba71fb2d8dd2ef4c5d445322a1387df52b30cd1beb472bd8b9fd8e49f',
              'after_sha256': '3bf69e8799d687f4f8dcc28b0fbe6dd2d2a2434ac2bd492faebb9c805b9ed367'},
             {'path': 'tests/parser/mistral/test_tool_calls.py',
-             'before_sha256': 'ef7698e44d4c71dc803773a515d0c12e81c66751108bc5d304e9f3bc8bd9d907',
-             'after_sha256': '60ca9b0eab438c35b4dde48419aedaa937dd25087cb509c60de4771065070e98'},
+             'before_sha256': '509cf61456472c94a3602655be02920b4d463c188b081468b7f25bfcef929fb7',
+             'after_sha256': '80505612ed911c11f73d03c74f156fc051303f51ab4f6b050b0386fcbc57fb35'},
             {'path': 'tests/reasoning/test_base_thinking_reasoning_parser.py',
              'before_sha256': 'e983590bfa89d22c2c6f6bb834061eb5117f405cd26e9a03c6904c992f6f1c5e',
              'after_sha256': 'e9ae77d9386675d17d34039903d84d010bb9e5386236a72e2304deba635dda1b'},
@@ -170191,43 +170610,43 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                        '\n'
                        '@pytest.mark.asyncio\n'
                        'async def test_tool_choice_validation_without_parser():\n'
-                       '    """Test that tool_choice=\'required\' or named tool '
-                       'without tool_parser\n',
+                       '    """Test that tool_choice=\'required\' or a named tool '
+                       'without a tool parser\n',
              'after': '        )\n'
                       '\n'
                       '\n'
                       '@pytest.mark.network\n'
                       '@pytest.mark.asyncio\n'
                       'async def test_tool_choice_validation_without_parser():\n'
-                      '    """Test that tool_choice=\'required\' or named tool without '
-                      'tool_parser\n',
+                      '    """Test that tool_choice=\'required\' or a named tool '
+                      'without a tool parser\n',
              'review_before': '        )\n'
                               '\n'
                               '\n'
                               '@pytest.mark.asyncio\n'
                               'async def '
                               'test_tool_choice_validation_without_parser():\n'
-                              '    """Test that tool_choice=\'required\' or named tool '
-                              'without tool_parser\n',
+                              '    """Test that tool_choice=\'required\' or a named '
+                              'tool without a tool parser\n',
              'review_after': '        )\n'
                              '\n'
                              '\n'
                              '@pytest.mark.network\n'
                              '@pytest.mark.asyncio\n'
                              'async def test_tool_choice_validation_without_parser():\n'
-                             '    """Test that tool_choice=\'required\' or named tool '
-                             'without tool_parser\n'},
+                             '    """Test that tool_choice=\'required\' or a named '
+                             'tool without a tool parser\n'},
             {'name': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py:landmark-21',
              'path': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py',
              'before': '    assert "ChatCompletionNamedToolChoiceParam" not in '
-                       'response_named.error.message\n'
+                       'named_message\n'
                        '\n'
                        '\n'
                        '@pytest.mark.asyncio\n'
                        'async def test_streaming_n_gt1_independent_tool_parsers():\n'
                        '    """n>1 streaming must use independent parser instances\n',
              'after': '    assert "ChatCompletionNamedToolChoiceParam" not in '
-                      'response_named.error.message\n'
+                      'named_message\n'
                       '\n'
                       '\n'
                       '@pytest.mark.network\n'
@@ -170235,7 +170654,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                       'async def test_streaming_n_gt1_independent_tool_parsers():\n'
                       '    """n>1 streaming must use independent parser instances\n',
              'review_before': '    assert "ChatCompletionNamedToolChoiceParam" not in '
-                              'response_named.error.message\n'
+                              'named_message\n'
                               '\n'
                               '\n'
                               '@pytest.mark.asyncio\n'
@@ -170244,7 +170663,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                               '    """n>1 streaming must use independent parser '
                               'instances\n',
              'review_after': '    assert "ChatCompletionNamedToolChoiceParam" not in '
-                             'response_named.error.message\n'
+                             'named_message\n'
                              '\n'
                              '\n'
                              '@pytest.mark.network\n'
@@ -172869,6 +173288,42 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              'bool, fourcc: str, ext: str):\n'},
             {'name': 'tests/parser/mistral/test_tool_calls.py:landmark-1',
              'path': 'tests/parser/mistral/test_tool_calls.py',
+             'before': '    ExtractedToolCallInformation,\n'
+                       '    StructuralTagResponseFormat,\n'
+                       ')\n'
+                       'from vllm.parser.engine.events import EventType\n'
+                       'from vllm.parser.engine.streaming_parser_engine import '
+                       'StreamingParserEngine\n'
+                       'from vllm.parser.mistral import _DEFAULT_JSON_SCHEMA, '
+                       'MistralParser, mistral_config\n',
+             'after': '    ExtractedToolCallInformation,\n'
+                      '    StructuralTagResponseFormat,\n'
+                      ')\n'
+                      'from vllm.exceptions import VLLMValidationError\n'
+                      'from vllm.parser.engine.events import EventType\n'
+                      'from vllm.parser.engine.streaming_parser_engine import '
+                      'StreamingParserEngine\n'
+                      'from vllm.parser.mistral import _DEFAULT_JSON_SCHEMA, '
+                      'MistralParser, mistral_config\n',
+             'review_before': '    ExtractedToolCallInformation,\n'
+                              '    StructuralTagResponseFormat,\n'
+                              ')\n'
+                              'from vllm.parser.engine.events import EventType\n'
+                              'from vllm.parser.engine.streaming_parser_engine import '
+                              'StreamingParserEngine\n'
+                              'from vllm.parser.mistral import _DEFAULT_JSON_SCHEMA, '
+                              'MistralParser, mistral_config\n',
+             'review_after': '    ExtractedToolCallInformation,\n'
+                             '    StructuralTagResponseFormat,\n'
+                             ')\n'
+                             'from vllm.exceptions import VLLMValidationError\n'
+                             'from vllm.parser.engine.events import EventType\n'
+                             'from vllm.parser.engine.streaming_parser_engine import '
+                             'StreamingParserEngine\n'
+                             'from vllm.parser.mistral import _DEFAULT_JSON_SCHEMA, '
+                             'MistralParser, mistral_config\n'},
+            {'name': 'tests/parser/mistral/test_tool_calls.py:landmark-2',
+             'path': 'tests/parser/mistral/test_tool_calls.py',
              'before': 'from vllm.tokenizers.mistral import MistralTokenizer\n'
                        'from vllm.tool_parsers.mistral_tool_parser import '
                        'MistralToolParser\n'
@@ -172905,6 +173360,363 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              'model="test")\n'
                              '\n'
                              '\n'},
+            {'name': 'tests/parser/mistral/test_tool_calls.py:landmark-3',
+             'path': 'tests/parser/mistral/test_tool_calls.py',
+             'before': '    return ChatCompletionRequest(**defaults)\n'
+                       '\n'
+                       '\n'
+                       '@pytest.mark.parametrize(\n'
+                       '    "request_kwargs,expected_mode,expected_parallel",\n'
+                       '    [\n',
+             'after': '    return ChatCompletionRequest(**defaults)\n'
+                      '\n'
+                      '\n'
+                      '# Stage output-constraints-refused-beside-tool-calls, which '
+                      'this fork applies\n'
+                      '# to every model it serves, refuses an output constraint in a '
+                      'request whose\n'
+                      '# tool choice lets the model call a tool, as the request is '
+                      'built. A test that\n'
+                      "# builds such a request, to assert what upstream's "
+                      'adjust_request makes of it,\n'
+                      '# is refused before it gets there, and says so strictly: a '
+                      'change that lets it\n'
+                      '# pass fails until the mark goes. Each reason names what '
+                      'upstream does there,\n'
+                      '# which is why the pair is refused: one generation is decoded '
+                      'under one\n'
+                      "# grammar, and upstream's adjust_request holds at most one of "
+                      'the two.\n'
+                      'def _output_constraint_refused(upstream: str) -> '
+                      'pytest.MarkDecorator:\n'
+                      '    return pytest.mark.xfail(\n'
+                      '        strict=True,\n'
+                      '        raises=VLLMValidationError,\n'
+                      '        reason=(\n'
+                      '            "Refused by stage '
+                      'output-constraints-refused-beside-tool-calls, "\n'
+                      '            "which this fork applies to every model it serves: '
+                      'a request whose "\n'
+                      '            "tool choice lets the model call a tool carries no '
+                      'output "\n'
+                      '            "constraint, and this test builds one to assert '
+                      'that upstream\'s "\n'
+                      '            f"adjust_request {upstream}"\n'
+                      '        ),\n'
+                      '    )\n'
+                      '\n'
+                      '\n'
+                      'CONSTRAINT_KEPT_ALONE = _output_constraint_refused(\n'
+                      '    "keeps the caller\'s constraint as the one grammar the '
+                      'output is decoded "\n'
+                      '    "under, a grammar that knows nothing of the calls the tool '
+                      'choice allows."\n'
+                      ')\n'
+                      'SCHEMA_UNIONED_WITH_TEXT = _output_constraint_refused(\n'
+                      '    "arms mistral-common\'s grammar, which unions the schema '
+                      'with free text and "\n'
+                      '    "calls, so that no output is held to the schema."\n'
+                      ')\n'
+                      'CONSTRAINT_DROPPED = _output_constraint_refused(\n'
+                      '    "drops the caller\'s response_format for the tool schema."\n'
+                      ')\n'
+                      '\n'
+                      '\n'
+                      '@pytest.mark.parametrize(\n'
+                      '    "request_kwargs,expected_mode,expected_parallel",\n'
+                      '    [\n',
+             'review_before': '    return ChatCompletionRequest(**defaults)\n'
+                              '\n'
+                              '\n'
+                              '@pytest.mark.parametrize(\n'
+                              '    "request_kwargs,expected_mode,expected_parallel",\n'
+                              '    [\n',
+             'review_after': '    return ChatCompletionRequest(**defaults)\n'
+                             '\n'
+                             '\n'
+                             '# Stage output-constraints-refused-beside-tool-calls, '
+                             'which this fork applies\n'
+                             '# to every model it serves, refuses an output constraint '
+                             'in a request whose\n'
+                             '# tool choice lets the model call a tool, as the request '
+                             'is built. A test that\n'
+                             "# builds such a request, to assert what upstream's "
+                             'adjust_request makes of it,\n'
+                             '# is refused before it gets there, and says so strictly: '
+                             'a change that lets it\n'
+                             '# pass fails until the mark goes. Each reason names what '
+                             'upstream does there,\n'
+                             '# which is why the pair is refused: one generation is '
+                             'decoded under one\n'
+                             "# grammar, and upstream's adjust_request holds at most "
+                             'one of the two.\n'
+                             'def _output_constraint_refused(upstream: str) -> '
+                             'pytest.MarkDecorator:\n'
+                             '    return pytest.mark.xfail(\n'
+                             '        strict=True,\n'
+                             '        raises=VLLMValidationError,\n'
+                             '        reason=(\n'
+                             '            "Refused by stage '
+                             'output-constraints-refused-beside-tool-calls, "\n'
+                             '            "which this fork applies to every model it '
+                             'serves: a request whose "\n'
+                             '            "tool choice lets the model call a tool '
+                             'carries no output "\n'
+                             '            "constraint, and this test builds one to '
+                             'assert that upstream\'s "\n'
+                             '            f"adjust_request {upstream}"\n'
+                             '        ),\n'
+                             '    )\n'
+                             '\n'
+                             '\n'
+                             'CONSTRAINT_KEPT_ALONE = _output_constraint_refused(\n'
+                             '    "keeps the caller\'s constraint as the one grammar '
+                             'the output is decoded "\n'
+                             '    "under, a grammar that knows nothing of the calls '
+                             'the tool choice allows."\n'
+                             ')\n'
+                             'SCHEMA_UNIONED_WITH_TEXT = _output_constraint_refused(\n'
+                             '    "arms mistral-common\'s grammar, which unions the '
+                             'schema with free text and "\n'
+                             '    "calls, so that no output is held to the schema."\n'
+                             ')\n'
+                             'CONSTRAINT_DROPPED = _output_constraint_refused(\n'
+                             '    "drops the caller\'s response_format for the tool '
+                             'schema."\n'
+                             ')\n'
+                             '\n'
+                             '\n'
+                             '@pytest.mark.parametrize(\n'
+                             '    "request_kwargs,expected_mode,expected_parallel",\n'
+                             '    [\n'},
+            {'name': 'tests/parser/mistral/test_tool_calls.py:landmark-4',
+             'path': 'tests/parser/mistral/test_tool_calls.py',
+             'before': '    assert result.skip_special_tokens is expected_skip\n'
+                       '\n'
+                       '\n'
+                       '@pytest.mark.parametrize(\n'
+                       '    "so_kwargs",\n'
+                       '    [\n',
+             'after': '    assert result.skip_special_tokens is expected_skip\n'
+                      '\n'
+                      '\n'
+                      '@CONSTRAINT_KEPT_ALONE\n'
+                      '@pytest.mark.parametrize(\n'
+                      '    "so_kwargs",\n'
+                      '    [\n',
+             'review_before': '    assert result.skip_special_tokens is expected_skip\n'
+                              '\n'
+                              '\n'
+                              '@pytest.mark.parametrize(\n'
+                              '    "so_kwargs",\n'
+                              '    [\n',
+             'review_after': '    assert result.skip_special_tokens is expected_skip\n'
+                             '\n'
+                             '\n'
+                             '@CONSTRAINT_KEPT_ALONE\n'
+                             '@pytest.mark.parametrize(\n'
+                             '    "so_kwargs",\n'
+                             '    [\n'},
+            {'name': 'tests/parser/mistral/test_tool_calls.py:landmark-5',
+             'path': 'tests/parser/mistral/test_tool_calls.py',
+             'before': '    assert result.structured_outputs == '
+                       'request.structured_outputs\n'
+                       '\n'
+                       '\n'
+                       'def test_adjust_request_unsupported_response_format(\n'
+                       '    mistral_tool_parser: MistralToolParser,\n'
+                       ') -> None:\n',
+             'after': '    assert result.structured_outputs == '
+                      'request.structured_outputs\n'
+                      '\n'
+                      '\n'
+                      '@CONSTRAINT_KEPT_ALONE\n'
+                      'def test_adjust_request_unsupported_response_format(\n'
+                      '    mistral_tool_parser: MistralToolParser,\n'
+                      ') -> None:\n',
+             'review_before': '    assert result.structured_outputs == '
+                              'request.structured_outputs\n'
+                              '\n'
+                              '\n'
+                              'def test_adjust_request_unsupported_response_format(\n'
+                              '    mistral_tool_parser: MistralToolParser,\n'
+                              ') -> None:\n',
+             'review_after': '    assert result.structured_outputs == '
+                             'request.structured_outputs\n'
+                             '\n'
+                             '\n'
+                             '@CONSTRAINT_KEPT_ALONE\n'
+                             'def test_adjust_request_unsupported_response_format(\n'
+                             '    mistral_tool_parser: MistralToolParser,\n'
+                             ') -> None:\n'},
+            {'name': 'tests/parser/mistral/test_tool_calls.py:landmark-6',
+             'path': 'tests/parser/mistral/test_tool_calls.py',
+             'before': '    assert result.response_format == request.response_format\n'
+                       '\n'
+                       '\n'
+                       '@pytest.mark.parametrize(\n'
+                       '    "so_kwargs,expected_json_schema",\n'
+                       '    [\n',
+             'after': '    assert result.response_format == request.response_format\n'
+                      '\n'
+                      '\n'
+                      '@SCHEMA_UNIONED_WITH_TEXT\n'
+                      '@pytest.mark.parametrize(\n'
+                      '    "so_kwargs,expected_json_schema",\n'
+                      '    [\n',
+             'review_before': '    assert result.response_format == '
+                              'request.response_format\n'
+                              '\n'
+                              '\n'
+                              '@pytest.mark.parametrize(\n'
+                              '    "so_kwargs,expected_json_schema",\n'
+                              '    [\n',
+             'review_after': '    assert result.response_format == '
+                             'request.response_format\n'
+                             '\n'
+                             '\n'
+                             '@SCHEMA_UNIONED_WITH_TEXT\n'
+                             '@pytest.mark.parametrize(\n'
+                             '    "so_kwargs,expected_json_schema",\n'
+                             '    [\n'},
+            {'name': 'tests/parser/mistral/test_tool_calls.py:landmark-7',
+             'path': 'tests/parser/mistral/test_tool_calls.py',
+             'before': '    assert len(result.structured_outputs.grammar) > 0\n'
+                       '\n'
+                       '\n'
+                       '@pytest.mark.parametrize(\n'
+                       '    "response_format_kwargs,expected_json_schema",\n'
+                       '    [\n',
+             'after': '    assert len(result.structured_outputs.grammar) > 0\n'
+                      '\n'
+                      '\n'
+                      '@SCHEMA_UNIONED_WITH_TEXT\n'
+                      '@pytest.mark.parametrize(\n'
+                      '    "response_format_kwargs,expected_json_schema",\n'
+                      '    [\n',
+             'review_before': '    assert len(result.structured_outputs.grammar) > 0\n'
+                              '\n'
+                              '\n'
+                              '@pytest.mark.parametrize(\n'
+                              '    "response_format_kwargs,expected_json_schema",\n'
+                              '    [\n',
+             'review_after': '    assert len(result.structured_outputs.grammar) > 0\n'
+                             '\n'
+                             '\n'
+                             '@SCHEMA_UNIONED_WITH_TEXT\n'
+                             '@pytest.mark.parametrize(\n'
+                             '    "response_format_kwargs,expected_json_schema",\n'
+                             '    [\n'},
+            {'name': 'tests/parser/mistral/test_tool_calls.py:landmark-8',
+             'path': 'tests/parser/mistral/test_tool_calls.py',
+             'before': '    "tool_choice, expected_method, not_called_method",\n'
+                       '    [\n'
+                       '        ("none", "get_lark_for_json_schema", None),\n'
+                       '        ("auto", "get_lark_from_jinja", '
+                       '"get_lark_for_json_schema"),\n'
+                       '    ],\n'
+                       '    ids=["none_uses_json_schema_factory", '
+                       '"auto_uses_jinja_factory"],\n'
+                       ')\n',
+             'after': '    "tool_choice, expected_method, not_called_method",\n'
+                      '    [\n'
+                      '        ("none", "get_lark_for_json_schema", None),\n'
+                      '        pytest.param(\n'
+                      '            "auto",\n'
+                      '            "get_lark_from_jinja",\n'
+                      '            "get_lark_for_json_schema",\n'
+                      '            marks=SCHEMA_UNIONED_WITH_TEXT,\n'
+                      '        ),\n'
+                      '    ],\n'
+                      '    ids=["none_uses_json_schema_factory", '
+                      '"auto_uses_jinja_factory"],\n'
+                      ')\n',
+             'review_before': '    "tool_choice, expected_method, not_called_method",\n'
+                              '    [\n'
+                              '        ("none", "get_lark_for_json_schema", None),\n'
+                              '        ("auto", "get_lark_from_jinja", '
+                              '"get_lark_for_json_schema"),\n'
+                              '    ],\n'
+                              '    ids=["none_uses_json_schema_factory", '
+                              '"auto_uses_jinja_factory"],\n'
+                              ')\n',
+             'review_after': '    "tool_choice, expected_method, not_called_method",\n'
+                             '    [\n'
+                             '        ("none", "get_lark_for_json_schema", None),\n'
+                             '        pytest.param(\n'
+                             '            "auto",\n'
+                             '            "get_lark_from_jinja",\n'
+                             '            "get_lark_for_json_schema",\n'
+                             '            marks=SCHEMA_UNIONED_WITH_TEXT,\n'
+                             '        ),\n'
+                             '    ],\n'
+                             '    ids=["none_uses_json_schema_factory", '
+                             '"auto_uses_jinja_factory"],\n'
+                             ')\n'},
+            {'name': 'tests/parser/mistral/test_tool_calls.py:landmark-9',
+             'path': 'tests/parser/mistral/test_tool_calls.py',
+             'before': '        assert "arguments" in props\n'
+                       '\n'
+                       '\n'
+                       '@pytest.mark.parametrize(\n'
+                       '    "response_format",\n'
+                       '    [{"type": "json_object"}, {"type": "json_schema", '
+                       '"json_schema": {"name": "s"}}],\n',
+             'after': '        assert "arguments" in props\n'
+                      '\n'
+                      '\n'
+                      '@CONSTRAINT_DROPPED\n'
+                      '@pytest.mark.parametrize(\n'
+                      '    "response_format",\n'
+                      '    [{"type": "json_object"}, {"type": "json_schema", '
+                      '"json_schema": {"name": "s"}}],\n',
+             'review_before': '        assert "arguments" in props\n'
+                              '\n'
+                              '\n'
+                              '@pytest.mark.parametrize(\n'
+                              '    "response_format",\n'
+                              '    [{"type": "json_object"}, {"type": "json_schema", '
+                              '"json_schema": {"name": "s"}}],\n',
+             'review_after': '        assert "arguments" in props\n'
+                             '\n'
+                             '\n'
+                             '@CONSTRAINT_DROPPED\n'
+                             '@pytest.mark.parametrize(\n'
+                             '    "response_format",\n'
+                             '    [{"type": "json_object"}, {"type": "json_schema", '
+                             '"json_schema": {"name": "s"}}],\n'},
+            {'name': 'tests/parser/mistral/test_tool_calls.py:landmark-10',
+             'path': 'tests/parser/mistral/test_tool_calls.py',
+             'before': '    assert schema["type"] == "array"\n'
+                       '\n'
+                       '\n'
+                       'def '
+                       'test_adjust_request_non_mistral_tokenizer_required_injects_schema(\n'
+                       '    non_mistral_parser: MistralToolParser,\n'
+                       ') -> None:\n',
+             'after': '    assert schema["type"] == "array"\n'
+                      '\n'
+                      '\n'
+                      '@CONSTRAINT_DROPPED\n'
+                      'def '
+                      'test_adjust_request_non_mistral_tokenizer_required_injects_schema(\n'
+                      '    non_mistral_parser: MistralToolParser,\n'
+                      ') -> None:\n',
+             'review_before': '    assert schema["type"] == "array"\n'
+                              '\n'
+                              '\n'
+                              'def '
+                              'test_adjust_request_non_mistral_tokenizer_required_injects_schema(\n'
+                              '    non_mistral_parser: MistralToolParser,\n'
+                              ') -> None:\n',
+             'review_after': '    assert schema["type"] == "array"\n'
+                             '\n'
+                             '\n'
+                             '@CONSTRAINT_DROPPED\n'
+                             'def '
+                             'test_adjust_request_non_mistral_tokenizer_required_injects_schema(\n'
+                             '    non_mistral_parser: MistralToolParser,\n'
+                             ') -> None:\n'},
             {'name': 'tests/reasoning/test_base_thinking_reasoning_parser.py:landmark-1',
              'path': 'tests/reasoning/test_base_thinking_reasoning_parser.py',
              'before': 'from vllm.entrypoints.openai.chat_completion.protocol import '
@@ -183728,7 +184540,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '        return tool_parser.adjust_request(request)\n'})},
  {'name': 'reviewed-tests-declare-their-kv-pool-and-line-of-work',
   'review_patch': 'patches/vllm-reviewed-tests-declare-their-kv-pool-and-line-of-work.patch',
-  'review_sha256': 'dc8ad86f5aacc52a145cc9c5a041db46503164f5d66e0117cac050b2ac871f52',
+  'review_sha256': 'c867113765a39ebf3abcc2c189db32569ebdba6ba93a17fc0f236916e05227ff',
   'files': ({'path': 'tests/conftest.py',
              'before_sha256': '6aa1c39d3d977ac381290eb00adb9a3c33fd34733c95623a07fd6c171d7840f4',
              'after_sha256': '7bf257c6565e7084c7acfc18a834267889be6e2ddc8d6356db8a4dcc88993429'},
@@ -183748,8 +184560,8 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'before_sha256': 'b8621e47bb2e2a05d4125c0840dc242c278bb989e27a7664c6ba04757b4c8ca6',
              'after_sha256': 'ca437d559ac420f7ad3bf9709256789cfec16a157be7b3875a44ae1cf82381ab'},
             {'path': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py',
-             'before_sha256': 'fa5420056b13b83e6dccbc78ecbf1d537d1d4a429adeeb22140abf70b1a0e1a5',
-             'after_sha256': '873b1e61e5920b0f575fa9e69180a8df9bf945415a81b68cac86e175e5a49ca8'},
+             'before_sha256': '9a3a19d59e00725a74862b1814d3b26791956c889fd87b2651af3e2b9953dc67',
+             'after_sha256': '83509cb242f8bee33dbd5f6397934f8f35085860d188a30e8420fed05bf0d273'},
             {'path': 'tests/entrypoints/openai/completion/test_completion.py',
              'before_sha256': '5b4991347df09cfc302379508d1608694272944d57951a96fd481f02ddf4f0dd',
              'after_sha256': '110896229cf38f7a72c64fff8eda2b53af467a50c8cabb118978a764fc82d184'},
@@ -190981,7 +191793,7 @@ FINAL_FILES = {'tests/benchmarks/test_custom_image_dataset.py': 'fe1335948a03c5d
  'tests/entrypoints/openai/chat_completion/test_logprob_token_ids.py': 'ca437d559ac420f7ad3bf9709256789cfec16a157be7b3875a44ae1cf82381ab',
  'tests/entrypoints/openai/chat_completion/test_parallel_tool_call_integrity.py': 'e290f2c4df7bd842594db1fb4e66bf713bc6ff653cbadc8877958a955c0fa4c4',
  'tests/entrypoints/openai/chat_completion/test_repeated_tool_parameter_refusal.py': '441a53ff60a50f06dfff69ab14c273c3a5d89a1afc7154191f17020a21ef49fb',
- 'tests/entrypoints/openai/chat_completion/test_serving_chat.py': '873b1e61e5920b0f575fa9e69180a8df9bf945415a81b68cac86e175e5a49ca8',
+ 'tests/entrypoints/openai/chat_completion/test_serving_chat.py': '83509cb242f8bee33dbd5f6397934f8f35085860d188a30e8420fed05bf0d273',
  'tests/entrypoints/openai/chat_completion/test_unspecified_tool_choice.py': 'd8e14d07b3c11672fd6aa08beb861e780b4296ca114a0cc3e1a6fb80489711a7',
  'tests/entrypoints/openai/completion/test_completion.py': '110896229cf38f7a72c64fff8eda2b53af467a50c8cabb118978a764fc82d184',
  'tests/entrypoints/openai/completion/test_completion_error.py': 'b7c91a0ca544efd42598dab44e58e7d3cc2694e19c46d4e5190d42dd68e1df3e',
@@ -191048,7 +191860,7 @@ FINAL_FILES = {'tests/benchmarks/test_custom_image_dataset.py': 'fe1335948a03c5d
  'tests/parser/engine/test_seed_oss.py': 'b0f229145be602e9281f20d7861ba5f76cc387b87891ab766ee0377bdccc381c',
  'tests/parser/engine/test_token_id_scanner.py': '5e4524f0bc2096c0962246eac497ad014f7da4026d5265a39e3fea52d2a0a0e8',
  'tests/parser/engine/trace_builder.py': '12311dc9d1686394bc7b4499e32b353dabe02c650942c0c9d3d376da5e55fcb0',
- 'tests/parser/mistral/test_tool_calls.py': '60ca9b0eab438c35b4dde48419aedaa937dd25087cb509c60de4771065070e98',
+ 'tests/parser/mistral/test_tool_calls.py': '80505612ed911c11f73d03c74f156fc051303f51ab4f6b050b0386fcbc57fb35',
  'tests/quantization/test_turboquant.py': '3df754d759133bfbc1e0b7526f38eeec620a0e0405417ae1b352713bccb76963',
  'tests/reasoning/test_base_thinking_reasoning_parser.py': 'e9ae77d9386675d17d34039903d84d010bb9e5386236a72e2304deba635dda1b',
  'tests/reasoning/test_minimax_m3_reasoning_parser.py': 'c077f6abd750267b45867c461f50e472318d65d8870f066fdcd0b5daadc6b14c',
