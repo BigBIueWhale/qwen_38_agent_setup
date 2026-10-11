@@ -170,6 +170,13 @@ free enough for the vLLM servers the tests start, access to the Hugging Face hub
 and `HF_TOKEN` in the environment for the gated repositories some tests read;
 what it downloads is kept under the run's export directory and removed with it,
 at whatever revision the hub serves -- the one test input that is not pinned.
+Every pytest process runs in a container of its own with a read-only root, no
+capabilities and no new privileges, as the host's own user: `HOME` is a bounded
+non-executable scratch tmpfs, and everything the runtime compiles or caches
+under a path of its own -- Triton's cache, Inductor's, the driver's JIT cache and
+FlashInfer's workspace -- is named into one bounded executable tmpfs beside it,
+because a compiled kernel is loaded as a shared object and no loader can map one
+from a filesystem mounted non-executable. Both die with the container.
 A test engine holds a KV pool and serves lines of work as any engine does, and
 nothing an engine can see about itself tells a test from a deployment, so the
 tests say what they need: every engine a reviewed test starts declares its pool
@@ -517,7 +524,7 @@ Pinned build inputs and products:
 | Immutable base tag | qwen38-vllm:main-9df9b0b |
 | Immutable base ID | sha256:fa4a002a88b7043a1a89966dea8a500fe9696f84e75730d9da916f916048d401 |
 | Runtime Dockerfile SHA-256 | 9de0f573b4cb9a1c8fffceb2697bbc254b5ba949dd6e54d9403e3c43f3d36b8c |
-| Build verifier SHA-256 | 9d77df1f7084675404c7078b08207f3cea7f64a47fa1a1c465ae2695cfffdd6d |
+| Build verifier SHA-256 | b3cb602c99fc25424012608ca84bce7547986baeb1adbf1d501d95f936cd8de5 |
 | Runtime validator SHA-256 | 8d5837dce7c667f80dead94a9aefd5da41230860b5c22e33e7525fa0b5ff5976 |
 
 The runtime image's profile, tag and archive name, which every release advances

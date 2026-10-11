@@ -1103,11 +1103,28 @@ run_reviewed_tests() {
       ;;
   esac
   install -d -m 0700 "${log_dir}"
+  # Triton and Inductor compile shared objects and then load them, and the
+  # loader cannot map a file on a filesystem mounted noexec -- which is what
+  # docker makes a tmpfs unless the mount itself says exec, as the serving
+  # runtime's /tmp and cache mounts spell out. The caches the image names are
+  # under /home/vllm, which this read-only container neither mounts nor can
+  # write, and HOME here is the scratch tmpfs, so a compiler's cache would land
+  # on non-executable scratch and every engine that compiles a kernel would fail
+  # to start. Each shard therefore mounts one executable cache and names every
+  # directory the runtime compiles into or caches under it; the scratch tmpfs
+  # stays non-executable, and the cache dies with the container.
   reviewed_tests_shard() {
     docker run --rm --read-only --user "$(id -u):$(id -g)" \
       --cap-drop ALL --security-opt no-new-privileges:true \
       --tmpfs /tmp:rw,nodev,nosuid,size=4g \
+      --tmpfs /compiler-cache:rw,nodev,nosuid,exec,size=4g \
       --env HOME=/tmp --env PYTHONDONTWRITEBYTECODE=1 \
+      --env TRITON_HOME=/compiler-cache/triton \
+      --env TRITON_CACHE_DIR=/compiler-cache/triton/cache \
+      --env TORCHINDUCTOR_CACHE_DIR=/compiler-cache/torchinductor \
+      --env FLASHINFER_WORKSPACE_BASE=/compiler-cache/flashinfer \
+      --env CUDA_CACHE_PATH=/compiler-cache/cuda \
+      --env XDG_CONFIG_HOME=/compiler-cache/xdg-config \
       --env "REVIEWED_TEST_FILES=${reviewed_test_files[*]}" \
       --env "REVIEWED_TEST_SUPPORT_FILES=${reviewed_test_support_files[*]}" \
       --env "REVIEWED_DELETED_RUNTIME_FILES=${deleted_runtime_files[*]}" \
