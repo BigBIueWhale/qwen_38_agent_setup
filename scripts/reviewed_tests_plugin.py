@@ -47,7 +47,10 @@ create_new_process_for_each_test() and multi_gpu_test give on every platform
 but ROCm and XPU) fails the run, naming the spawn form that serves it. A reviewed file that runs no test and declares no
 need fails the run: nothing the runner is given goes unexecuted unsaid. A
 runtime module the patch set deletes (REVIEWED_DELETED_RUNTIME_FILES) cannot be
-imported: the image does not carry it, so no test may find it either.
+imported: the image does not carry it, so no test may find it either. Every set
+runs where the serving container's /dev/shm is (CONTAINER_SHM_SIZE_BYTES), since
+an engine's KV offload connector maps its host region there: a run whose
+/dev/shm holds another size is refused before anything is collected.
 
 Each shard ends its output with one ``REVIEWED_TESTS_JSON`` line; ``python3
 reviewed_tests_plugin.py merge LOG...`` adds the shards up and prints what the
@@ -88,6 +91,23 @@ class _DeletedRuntimeModules(importlib.abc.MetaPathFinder):
                 name=fullname,
             )
         return None
+
+
+def _shm_refusal() -> str | None:
+    """Why this /dev/shm is not the serving container's, or None if it is."""
+    declared = os.environ.get("CONTAINER_SHM_SIZE_BYTES", "")
+    stat = os.statvfs("/dev/shm")
+    found = stat.f_blocks * stat.f_frsize
+    if declared.isdigit() and found == int(declared):
+        return None
+    return (
+        f"/dev/shm here holds {found} bytes, and the serving container's holds "
+        f"{declared or 'a size this run was not given'} (CONTAINER_SHM_SIZE_BYTES "
+        "in config/runtime-v1.sh): a reviewed test's engine maps its KV offload "
+        "region there, as the served engine maps its own. Next: start the run "
+        "with --shm-size and CONTAINER_SHM_SIZE_BYTES as build-vllm.sh's "
+        "reviewed_tests_shard does."
+    )
 
 
 def _declared_needs(module: Path) -> tuple[str, ...]:
@@ -247,6 +267,9 @@ if __name__ != "__main__":
         )
 
     def pytest_configure(config):
+        refusal = _shm_refusal()
+        if refusal is not None:
+            raise pytest.UsageError(refusal)
         run = _Run(config)
         config.stash[_RUN] = run
         if run.reviewed_set == "collection":

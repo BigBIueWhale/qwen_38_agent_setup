@@ -275,7 +275,7 @@ docker run --detach \
   --read-only \
   --tmpfs "/tmp:${TMP_TMPFS_OPTIONS}" \
   --tmpfs "/run:${RUN_TMPFS_OPTIONS}" \
-  --shm-size 8g \
+  --shm-size "${CONTAINER_SHM_SIZE_BYTES}" \
   --cap-drop ALL \
   --security-opt no-new-privileges:true \
   "${docker_environment_args[@]}" \

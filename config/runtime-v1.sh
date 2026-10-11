@@ -306,6 +306,16 @@ readonly MAX_MODEL_LEN="262144"
 readonly CACHE_VOLUME="qwen38-vllm-cache-socket-isolated-nonroot-vision-agent-v21"
 readonly TMP_TMPFS_OPTIONS="rw,nosuid,nodev,exec,size=2g,mode=1777"
 readonly RUN_TMPFS_OPTIONS="rw,nosuid,nodev,noexec,size=64m,uid=2000,gid=0,mode=0700"
+# The /dev/shm of every container that runs this image's engine: the server's,
+# which start.sh creates and status.sh checks, and each reviewed-test container
+# check and build start, so a test engine maps its offload region where the
+# served one maps its own. The served engine's KV offload connector maps its
+# host region there: one declared resident user context, ~6.6 GB, whose bytes
+# vLLM derives from max_model_len and the KV cache spec (the
+# --kv-transfer-config entry below). A test engine's region is sized by its own
+# test. The size is declared, not derived: it holds the served region with
+# about 2 GB to spare, and no measurement stands behind that margin.
+readonly CONTAINER_SHM_SIZE_BYTES="8589934592"
 readonly STARTUP_TIMEOUT_SECONDS="600"
 
 readonly EXPECTED_RUNTIME_REPORT=$'python=3.12.3\nvllm=0.27.2rc1.dev106+g9df9b0b0a\ntorch=2.13.0+cu130\ntransformers=5.15.0\ntokenizers=0.22.2\nsafetensors=0.8.0\ncompressed-tensors=0.17.0\nflashinfer-python=0.6.16.post3\ntriton=3.7.1\nnumpy=2.3.5\nfastapi=0.136.3\nuvicorn=0.52.3\ntorch_cuda=13.0'
@@ -399,7 +409,8 @@ VLLM_ARGS=(
   #
   # cpu_kv_cache_users:1 = one resident full-length context: every attention
   # chunk plus the trailing recurrent-state chunk a full-length re-entry
-  # actually reads (~6.6 GB, inside the container's 8 GiB /dev/shm mmap,
+  # actually reads (~6.6 GB, inside the container's /dev/shm mmap
+  # (CONTAINER_SHM_SIZE_BYTES, 8 GiB),
   # pre-faulted and page-locked — hard, unswappable host memory). Lookup
   # matches content and cache_salt only; agent IDs group what is retained.
   # Shared chunks carry each retaining context's references. Pressure releases

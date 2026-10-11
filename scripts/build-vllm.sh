@@ -1112,12 +1112,17 @@ run_reviewed_tests() {
   # on non-executable scratch and every engine that compiles a kernel would fail
   # to start. Each shard therefore mounts one executable cache and names every
   # directory the runtime compiles into or caches under it; the scratch tmpfs
-  # stays non-executable, and the cache dies with the container.
+  # stays non-executable, and the cache dies with the container. The shard's
+  # /dev/shm is the serving container's, where an engine's KV offload connector
+  # maps its host region; Docker's default, 64 MiB, cannot hold a test
+  # engine's: the gsm8k offloading servers map 336 and 650 MiB.
   reviewed_tests_shard() {
     docker run --rm --read-only --user "$(id -u):$(id -g)" \
       --cap-drop ALL --security-opt no-new-privileges:true \
       --tmpfs /tmp:rw,nodev,nosuid,size=4g \
       --tmpfs /compiler-cache:rw,nodev,nosuid,exec,size=4g \
+      --shm-size "${CONTAINER_SHM_SIZE_BYTES}" \
+      --env "CONTAINER_SHM_SIZE_BYTES=${CONTAINER_SHM_SIZE_BYTES}" \
       --env HOME=/tmp --env PYTHONDONTWRITEBYTECODE=1 \
       --env TRITON_HOME=/compiler-cache/triton \
       --env TRITON_CACHE_DIR=/compiler-cache/triton/cache \

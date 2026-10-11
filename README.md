@@ -176,7 +176,12 @@ non-executable scratch tmpfs, and everything the runtime compiles or caches
 under a path of its own -- Triton's cache, Inductor's, the driver's JIT cache and
 FlashInfer's workspace -- is named into one bounded executable tmpfs beside it,
 because a compiled kernel is loaded as a shared object and no loader can map one
-from a filesystem mounted non-executable. Both die with the container.
+from a filesystem mounted non-executable. Both die with the container. Its
+`/dev/shm` is the serving container's (`CONTAINER_SHM_SIZE_BYTES` in
+`config/runtime-v1.sh`), where an engine's KV offload connector maps its host
+region; Docker's default, 64 MiB, cannot hold a test engine's (the gsm8k
+offloading servers map 336 and 650 MiB), and the runner refuses a run whose
+`/dev/shm` holds another size before it collects anything.
 A test engine holds a KV pool and serves lines of work as any engine does, and
 nothing an engine can see about itself tells a test from a deployment, so the
 tests say what they need: every engine a reviewed test starts declares its pool
@@ -535,8 +540,8 @@ Pinned build inputs and products:
 | Immutable base tag | qwen38-vllm:main-9df9b0b |
 | Immutable base ID | sha256:fa4a002a88b7043a1a89966dea8a500fe9696f84e75730d9da916f916048d401 |
 | Runtime Dockerfile SHA-256 | 9de0f573b4cb9a1c8fffceb2697bbc254b5ba949dd6e54d9403e3c43f3d36b8c |
-| Build verifier SHA-256 | b3cb602c99fc25424012608ca84bce7547986baeb1adbf1d501d95f936cd8de5 |
-| Runtime validator SHA-256 | 8d5837dce7c667f80dead94a9aefd5da41230860b5c22e33e7525fa0b5ff5976 |
+| Build verifier SHA-256 | b6accda2fbbfb41bd6499d0b7ae76d086adc6aa4afbc03b0a0fcafc8ef729e53 |
+| Runtime validator SHA-256 | 8aa3ccab31fe3b24f23a006c940bdb7b5c0f91f51f0cc1c0e689d0bc87c1fdba |
 
 The runtime image's profile, tag and archive name, which every release advances
 together, are declared in `config/runtime-v1.sh`, and the archive lives under

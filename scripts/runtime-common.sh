@@ -731,7 +731,7 @@ assert_running_profile() {
      "${devices}" == '[]' && \
      "${device_requests}" == '[{"Driver":"","Count":-1,"DeviceIDs":null,"Capabilities":[["gpu"]],"Options":{}}]' && \
      -z "${pid_mode}" && "${ipc_mode}" == private && -z "${uts_mode}" && \
-     "${shm_size}" == 8589934592 ]] || \
+     "${shm_size}" == "${CONTAINER_SHM_SIZE_BYTES}" ]] || \
     die "Container hardening, namespace, or GPU-device contract differs." \
       "cap-drop/cap-add/security: ${cap_drop}/${cap_add}/${security_opts}" \
       "privileged/restart/AppArmor: ${privileged}/${restart}/${apparmor}" \
