@@ -1,0 +1,929 @@
+diff --git a/tests/entrypoints/openai/chat_completion/test_parallel_tool_call_integrity.py b/tests/entrypoints/openai/chat_completion/test_parallel_tool_call_integrity.py
+index 615fdad59e2ef0e91870feed82e5258d1b92291a..7bd37fbf086d31b8eac15b6d1aeee499fadef026 100644
+--- a/tests/entrypoints/openai/chat_completion/test_parallel_tool_call_integrity.py
++++ b/tests/entrypoints/openai/chat_completion/test_parallel_tool_call_integrity.py
+@@ -98,6 +98,8 @@ async def test_response_does_not_discard_calls_when_parallel_is_false(
+         request=request, result_generator=outputs(), request_id="chatcmpl-unit",
+         model_name="unit", conversation=[{"role": "user", "content": "write"}],
+         tokenizer=tokenizer, request_metadata=RequestResponseMetadata(request_id="unit"),
++        # The generation continues the prompt's own ids, its one turn.
++        turn_token_ids=[1, 2, 3],
+     )
+     serving = _serving()
+     if not stream:
+@@ -234,6 +236,8 @@ async def test_served_call_requires_eos_and_observed_closing_wrapper(
+         request=request, result_generator=outputs(), request_id="chatcmpl-unit",
+         model_name="unit", conversation=[{"role": "user", "content": "write"}],
+         tokenizer=tokenizer, request_metadata=RequestResponseMetadata(request_id="unit"),
++        # The generation continues the prompt's own ids, its one turn.
++        turn_token_ids=[1, 2, 3],
+     )
+     serving = _serving()
+     if not stream:
+diff --git a/tests/entrypoints/openai/chat_completion/test_repeated_tool_parameter_refusal.py b/tests/entrypoints/openai/chat_completion/test_repeated_tool_parameter_refusal.py
+index fd7c0138ff922d5aaddc10471359ad4f7c66dfd3..ebf743aa1b1d0298c9fd887d547bfd108b64cdcb 100644
+--- a/tests/entrypoints/openai/chat_completion/test_repeated_tool_parameter_refusal.py
++++ b/tests/entrypoints/openai/chat_completion/test_repeated_tool_parameter_refusal.py
+@@ -111,6 +111,8 @@ def _arguments(stream, chunk_size):
+         model_name="unit", conversation=[{"role": "user", "content": "read"}],
+         tokenizer=tokenizer,
+         request_metadata=RequestResponseMetadata(request_id="unit"),
++        # The generation continues the prompt's own ids, its one turn.
++        turn_token_ids=[1, 2, 3],
+     )
+ 
+ 
+diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
+index 535807ede5915caf0a76966993a89230a006f087..f6a7572821b457544c09473e7be3a52e12e55fde 100644
+--- a/tests/entrypoints/openai/chat_completion/test_serving_chat.py
++++ b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
+@@ -713,6 +713,7 @@ async def _collect_metrics_stream_chunks(
+         conversation=[{"role": "user", "content": "Test"}],
+         tokenizer=MagicMock(),
+         request_metadata=RequestResponseMetadata(request_id="chatcmpl-test-id"),
++        turn_token_ids=[1, 2, 3],
+     ):
+         line = line.strip()
+         if not line.startswith("data: "):
+@@ -756,6 +757,7 @@ async def test_chat_per_request_metrics_follow_server_flag():
+         conversation=[{"role": "user", "content": "Test"}],
+         tokenizer=MagicMock(),
+         request_metadata=RequestResponseMetadata(request_id="chatcmpl-test-id"),
++        turn_token_ids=[1, 2, 3],
+     )
+     assert disabled_response.metrics is None
+ 
+@@ -770,6 +772,7 @@ async def test_chat_per_request_metrics_follow_server_flag():
+         conversation=[{"role": "user", "content": "Test"}],
+         tokenizer=MagicMock(),
+         request_metadata=RequestResponseMetadata(request_id="chatcmpl-test-id"),
++        turn_token_ids=[1, 2, 3],
+     )
+     assert enabled_response.metrics is not None
+     assert enabled_response.metrics.time_to_first_token_ms == pytest.approx(500.0)
+@@ -792,6 +795,7 @@ async def test_chat_per_request_metrics_suppressed_for_n_greater_than_one():
+         conversation=[{"role": "user", "content": "Test"}],
+         tokenizer=MagicMock(),
+         request_metadata=RequestResponseMetadata(request_id="chatcmpl-test-id"),
++        turn_token_ids=[1, 2, 3],
+     )
+     assert response.metrics is None
+ 
+@@ -867,6 +871,7 @@ async def test_a_stream_reports_the_log_probability_of_a_step_with_no_text(
+         request, outputs(), "chatcmpl-test-id", "test-model",
+         conversation=[{"role": "user", "content": "Test"}], tokenizer=MagicMock(),
+         request_metadata=RequestResponseMetadata(request_id="chatcmpl-test-id"),
++        turn_token_ids=[1, 2, 3],
+     ):
+         if not line.startswith("data: {"):
+             continue
+@@ -2292,6 +2297,7 @@ async def test_streaming_n_gt1_independent_tool_parsers():
+             request_id="test-req",
+             model_name=MODEL_NAME,
+         ),
++        turn_token_ids=[1, 2, 3],
+     ):
+         if not chunk_str.strip() or "data: [DONE]" in chunk_str:
+             continue
+diff --git a/tests/entrypoints/openai/chat_completion/test_unspecified_tool_choice.py b/tests/entrypoints/openai/chat_completion/test_unspecified_tool_choice.py
+index e1134f80a7004ec43b6b34f93a201f7c5eddf5c9..27fbdad30ef76051b48a1dfa6d3a70723fd3cc32 100644
+--- a/tests/entrypoints/openai/chat_completion/test_unspecified_tool_choice.py
++++ b/tests/entrypoints/openai/chat_completion/test_unspecified_tool_choice.py
+@@ -134,6 +134,8 @@ async def test_calls_are_parsed_exactly_where_the_grammar_is_armed(choice, strea
+         request=request, result_generator=outputs(), request_id="chatcmpl-unit",
+         model_name="unit", conversation=[{"role": "user", "content": "write"}],
+         tokenizer=tokenizer, request_metadata=RequestResponseMetadata(request_id="unit"),
++        # The generation continues the prompt's own ids, its one turn.
++        turn_token_ids=[1, 2, 3],
+     )
+     if not stream:
+         kwargs["parser"] = serving.parser_cls(tokenizer, request.tools)
+diff --git a/tests/entrypoints/openai/responses/test_parsable_context_unit.py b/tests/entrypoints/openai/responses/test_parsable_context_unit.py
+index a16e62a9916f9cfbb3fd903e1e8424fd24a139e5..d4b9e24b950cb05977097fe1db60c8c1ce12c8eb 100644
+--- a/tests/entrypoints/openai/responses/test_parsable_context_unit.py
++++ b/tests/entrypoints/openai/responses/test_parsable_context_unit.py
+@@ -206,6 +206,8 @@ def _make_context(parser_cls, **overrides):
+         available_tools=None,
+         chat_template=None,
+         chat_template_content_format="auto",
++        # The turn the generation continues: this module's prompts are empty.
++        turn_token_ids=[],
+     )
+     defaults.update(overrides)
+     return ParsableContext(**defaults)
+diff --git a/tests/entrypoints/openai/responses/test_reasoning_usage_context.py b/tests/entrypoints/openai/responses/test_reasoning_usage_context.py
+index 2bf16d9ecf76263f59fa9fa31abbe865c720fc99..1df101237bf32a3ed3f86f8e60b8f3efc1d09478 100644
+--- a/tests/entrypoints/openai/responses/test_reasoning_usage_context.py
++++ b/tests/entrypoints/openai/responses/test_reasoning_usage_context.py
+@@ -34,13 +34,13 @@ def _parser(count: int | None, generated: int) -> MagicMock:
+ 
+ @pytest.mark.parametrize("count", [None, 0, 3])
+ def test_the_context_reads_the_parsers_count(count):
+-    context = SimpleContext(response_parser=_parser(count, 4))
++    context = SimpleContext(turn_token_ids=[1, 2], response_parser=_parser(count, 4))
+     context.append_output(_generation([1, 2, 3, 4]))
+     assert context.num_reasoning_tokens == count
+ 
+ 
+ def test_a_parser_that_split_other_ids_is_refused():
+-    context = SimpleContext(response_parser=_parser(3, 2))
++    context = SimpleContext(turn_token_ids=[1, 2], response_parser=_parser(3, 2))
+     context.append_output(_generation([1, 2, 3, 4]))
+     with pytest.raises(ValueError, match="the parser was handed 2 generated ids"):
+         context.num_reasoning_tokens
+diff --git a/tests/entrypoints/openai/responses/test_serving_responses.py b/tests/entrypoints/openai/responses/test_serving_responses.py
+index dd7a973b3ce6c077904f08c7b9f79fc815993a24..47f2fa3108c745367295fb0dd2dd413446fdfc36 100644
+--- a/tests/entrypoints/openai/responses/test_serving_responses.py
++++ b/tests/entrypoints/openai/responses/test_serving_responses.py
+@@ -406,7 +406,7 @@ async def test_reasoning_tokens_counted_for_text_reasoning_model(monkeypatch):
+     )
+ 
+     # Build a SimpleContext with thinking tokens in the output.
+-    context = SimpleContext(response_parser=response_parser)
++    context = SimpleContext(turn_token_ids=[7, 8], response_parser=response_parser)
+     token_ids = [1, 3, 2, 4]  # <think> reason </think> final
+     completion = CompletionOutput(
+         index=0,
+@@ -694,7 +694,7 @@ class TestHarmonyPreambleStreaming:
+ 
+ def _make_simple_context_with_output(text, token_ids, response_parser=None):
+     """Create a SimpleContext with a RequestOutput containing the given text."""
+-    ctx = SimpleContext(response_parser=response_parser)
++    ctx = SimpleContext(turn_token_ids=[7, 8], response_parser=response_parser)
+     completion = CompletionOutput(
+         index=0,
+         text=text,
+@@ -824,7 +824,9 @@ class TestStreamingReasoningToContentTransition:
+             request=request,
+             sampling_params=sampling_params,
+             result_generator=result_generator(),
+-            context=SimpleContext(response_parser=response_parser),
++            context=SimpleContext(
++                turn_token_ids=[7, 8], response_parser=response_parser
++            ),
+             model_name="test-model",
+             tokenizer=MagicMock(),
+             request_metadata=metadata,
+@@ -891,7 +893,9 @@ class TestStreamingReasoningToContentTransition:
+             request=request,
+             sampling_params=sampling_params,
+             result_generator=result_generator(),
+-            context=SimpleContext(response_parser=response_parser),
++            context=SimpleContext(
++                turn_token_ids=[7, 8], response_parser=response_parser
++            ),
+             model_name="test-model",
+             tokenizer=MagicMock(),
+             request_metadata=metadata,
+@@ -953,7 +957,9 @@ class TestStreamingReasoningToContentTransition:
+             request=request,
+             sampling_params=sampling_params,
+             result_generator=result_generator(),
+-            context=SimpleContext(response_parser=response_parser),
++            context=SimpleContext(
++                turn_token_ids=[7, 8], response_parser=response_parser
++            ),
+             model_name="test-model",
+             tokenizer=MagicMock(),
+             request_metadata=metadata,
+@@ -1032,7 +1038,9 @@ class TestAutoToolStreaming:
+             request=request,
+             sampling_params=sampling_params,
+             result_generator=result_generator(),
+-            context=SimpleContext(response_parser=response_parser),
++            context=SimpleContext(
++                turn_token_ids=[7, 8], response_parser=response_parser
++            ),
+             model_name="test-model",
+             tokenizer=MagicMock(),
+             request_metadata=metadata,
+@@ -1274,7 +1282,7 @@ async def test_terminal_response_uses_streamed_items_and_ids(finish, shape):
+                 )]),
+             ])
+     parser.parse_output_delta.side_effect = deltas
+-    context = SimpleContext(response_parser=parser)
++    context = SimpleContext(turn_token_ids=[1, 2], response_parser=parser)
+ 
+     async def outputs():
+         for index in range(len(deltas)):
+@@ -1328,7 +1336,7 @@ async def test_text_output_keeps_its_status_on_both_transports(stream, finish):
+     serving = _make_serving_instance_with_reasoning()
+     serving.parser = None
+     serving._initialize_tool_sessions = AsyncMock()
+-    context = SimpleContext()
++    context = SimpleContext(turn_token_ids=[1, 2])
+ 
+     async def outputs():
+         context.append_output(RequestOutput(
+@@ -1426,10 +1434,10 @@ async def test_wrapped_call_output_uses_its_terminal_on_both_responses_paths(
+     if chunk_size is None:
+         items = serving._make_response_output_items(
+             request, completion(ids, True), tokenizer, parser,
+-            prompt_token_ids=[1, 2, 3],
++            turn_token_ids=[1, 2, 3],
+         )
+     else:
+-        context = SimpleContext(response_parser=parser)
++        context = SimpleContext(turn_token_ids=[1, 2, 3], response_parser=parser)
+ 
+         async def outputs():
+             for start in range(0, len(ids), chunk_size):
+@@ -1507,10 +1515,10 @@ async def test_a_continued_final_message_is_the_answer_on_both_responses_paths(
+ 
+     if chunk_size is None:
+         items = serving._make_response_output_items(
+-            request, completion(ids, True), tokenizer, parser, prompt_token_ids=prompt,
++            request, completion(ids, True), tokenizer, parser, turn_token_ids=prompt,
+         )
+     else:
+-        context = SimpleContext(response_parser=parser)
++        context = SimpleContext(turn_token_ids=prompt, response_parser=parser)
+ 
+         async def outputs():
+             for start in range(0, len(ids), chunk_size):
+diff --git a/vllm/entrypoints/openai/chat_completion/batch_serving.py b/vllm/entrypoints/openai/chat_completion/batch_serving.py
+index f7f4242ad118c1fc2523bbd3d89f20589d2a041a..21c0e1eb081b03e6a641165a6f6462bdc1f05be3 100644
+--- a/vllm/entrypoints/openai/chat_completion/batch_serving.py
++++ b/vllm/entrypoints/openai/chat_completion/batch_serving.py
+@@ -25,6 +25,7 @@ from vllm.entrypoints.openai.engine.protocol import (
+ )
+ from vllm.entrypoints.serve.utils.api_utils import get_max_tokens
+ from vllm.inputs import EngineInput
++from vllm.inputs.engine import generation_turn_ids
+ from vllm.logger import init_logger
+ from vllm.outputs import RequestOutput
+ from vllm.parser.abstract_parser import Parser
+@@ -160,6 +161,9 @@ class OpenAIServingChatBatch(OpenAIServingChat):
+         # Every conversation is admitted before any response exists. A refusal
+         # of one closes the streams already admitted, aborting their requests.
+         generators: list[AsyncGenerator[RequestOutput, None]] = []
++        # Each conversation's generation continues its own turn, from which its
++        # parser and the grammar it is admitted with read where reasoning stands.
++        turns = [generation_turn_ids(engine_prompt) for engine_prompt in engine_prompts]
+         async with AsyncExitStack() as admitted:
+             for i, engine_prompt in enumerate(engine_prompts):
+                 sub_request_id = f"{request_id}_{i}"
+@@ -188,6 +192,15 @@ class OpenAIServingChatBatch(OpenAIServingChat):
+                     else await self._get_trace_headers(raw_request.headers)
+                 )
+                 session_id = self._get_session_id(single_request, raw_request)
++                parser = parsers[i]
++                if single_request._grammar_from_parser:
++                    # The Mistral grammar already includes an optional `think?`
++                    # rule that handles both reasoning and non-reasoning outputs.
++                    reasoning_ended: bool | None = True
++                elif parser is not None and parser.reasoning_parser_cls is not None:
++                    reasoning_ended = parser.is_reasoning_end(turns[i] or [])
++                else:
++                    reasoning_ended = None
+                 stream = await self.engine_client.admit(
+                     engine_prompt,
+                     sampling_params,
+@@ -197,7 +210,7 @@ class OpenAIServingChatBatch(OpenAIServingChat):
+                     priority=request.priority,
+                     data_parallel_rank=data_parallel_rank,
+                     session_id=session_id,
+-                    reasoning_ended=None,
++                    reasoning_ended=reasoning_ended,
+                 )
+                 admitted.push_async_callback(stream.aclose)
+                 generators.append(stream)
+@@ -213,6 +226,7 @@ class OpenAIServingChatBatch(OpenAIServingChat):
+             request_metadata,
+             single_requests,
+             parsers,
++            turns,
+         )
+ 
+     async def chat_completion_full_generator_batch(
+@@ -226,6 +240,7 @@ class OpenAIServingChatBatch(OpenAIServingChat):
+         request_metadata: RequestResponseMetadata,
+         single_requests: list[ChatCompletionGenerationRequest],
+         parsers: list[Parser | None],
++        turns: list[list[int] | None],
+     ) -> ErrorResponse | ChatCompletionResponse:
+         """Handle batched (non-streaming) chat completions.
+ 
+@@ -233,7 +248,8 @@ class OpenAIServingChatBatch(OpenAIServingChat):
+         the final output for each, and assembles a single
+         ``ChatCompletionResponse`` whose ``choices`` are indexed 0,...,N-1.
+         Each conversation is parsed by its own parser, from its own adjusted
+-        request, so nothing one conversation's prompt leaves reaches another.
++        request and the turn its generation continues (``turns``), so nothing
++        one conversation's prompt leaves reaches another.
+ 
+         The ``check_batch_mode`` validator refuses tool use and streaming, so
+         a conversation here neither carries tools nor streams.
+@@ -293,7 +309,7 @@ class OpenAIServingChatBatch(OpenAIServingChat):
+                     reasoning, content, _ = parser.parse_output(
+                         output.text,
+                         single_requests[prompt_idx],
+-                        prompt_token_ids=final_res.prompt_token_ids,
++                        prompt_token_ids=turns[prompt_idx],
+                         enable_auto_tools=self.enable_auto_tools,
+                         model_output_token_ids=output.token_ids,
+                         finish_reason=output.finish_reason,
+diff --git a/vllm/entrypoints/openai/chat_completion/serving.py b/vllm/entrypoints/openai/chat_completion/serving.py
+index 12f051a6d470093039e29ce3d4c430dc0d43ec42..5da0e806d34f05feadb9f90ae13c9d8d4f159c69 100644
+--- a/vllm/entrypoints/openai/chat_completion/serving.py
++++ b/vllm/entrypoints/openai/chat_completion/serving.py
+@@ -52,6 +52,7 @@ from vllm.entrypoints.openai.models.serving import OpenAIServingModels
+ from vllm.entrypoints.serve.utils.api_utils import get_max_tokens, should_include_usage
+ from vllm.entrypoints.serve.utils.request_logger import RequestLogger
+ from vllm.inputs import EngineInput, MultiModalPlaceholders
++from vllm.inputs.engine import generation_turn_ids
+ from vllm.logger import init_logger
+ from vllm.logprobs import Logprob
+ from vllm.outputs import RequestOutput
+@@ -289,7 +290,6 @@ class OpenAIServingChat(GenerateBaseServing):
+         generators: list[AsyncGenerator[RequestOutput, None]] = []
+         mm_token_counts: dict[str, int] | None = None
+         for i, engine_input in enumerate(engine_inputs):
+-            prompt_token_ids = self._extract_prompt_components(engine_input).token_ids
+             mm_token_counts = _get_mm_token_counts(engine_input)
+ 
+             # If we are creating sub requests for multiple prompts, ensure that they
+@@ -327,15 +327,16 @@ class OpenAIServingChat(GenerateBaseServing):
+             )
+             session_id = self._get_session_id(request, raw_request)
+ 
+-            # Whether reasoning has ended is read from the prompt the model
++            # Whether reasoning has ended is read from the turn the model
+             # continues; ``include_reasoning`` only shapes the response.
++            turn_token_ids = generation_turn_ids(engine_input)
+             if request._grammar_from_parser:
+                 # The Mistral grammar already includes an optional
+                 # `think?` rule that handles both reasoning and
+                 # non-reasoning outputs.
+                 reasoning_ended = True
+             elif parser is not None and parser.reasoning_parser_cls is not None:
+-                reasoning_ended = parser.is_reasoning_end(prompt_token_ids or [])
++                reasoning_ended = parser.is_reasoning_end(turn_token_ids or [])
+             else:
+                 reasoning_ended = None
+ 
+@@ -371,6 +372,7 @@ class OpenAIServingChat(GenerateBaseServing):
+                 request_metadata,
+                 chat_template_kwargs=chat_template_kwargs,
+                 mm_token_counts=mm_token_counts,
++                turn_token_ids=turn_token_ids,
+             )
+ 
+         return await self.chat_completion_full_generator(
+@@ -383,6 +385,7 @@ class OpenAIServingChat(GenerateBaseServing):
+             request_metadata,
+             parser=parser,
+             mm_token_counts=mm_token_counts,
++            turn_token_ids=turn_token_ids,
+         )
+ 
+     def get_chat_request_role(self, request: ChatCompletionRequest) -> str:
+@@ -429,7 +432,12 @@ class OpenAIServingChat(GenerateBaseServing):
+         request_metadata: RequestResponseMetadata,
+         chat_template_kwargs: dict[str, Any] | None = None,
+         mm_token_counts: dict[str, int] | None = None,
++        *,
++        turn_token_ids: list[int] | None,
+     ) -> AsyncGenerator[str, None]:
++        """Stream the answer to *request*. ``turn_token_ids`` are the ids of
++        the turn the generation continues (``generation_turn_ids``), from
++        which each choice's parser reads where the prompt leaves reasoning."""
+         created_time = int(time.time())
+         chunk_object_type: Final = "chat.completion.chunk"
+         first_iteration = True
+@@ -625,7 +633,7 @@ class OpenAIServingChat(GenerateBaseServing):
+                             delta_text=delta_text,
+                             delta_token_ids=as_list(output.token_ids),
+                             request=request,
+-                            prompt_token_ids=res.prompt_token_ids,
++                            prompt_token_ids=turn_token_ids,
+                             finish_reason=output.finish_reason,
+                             stop_reason=output.stop_reason,
+                         )
+@@ -895,7 +903,13 @@ class OpenAIServingChat(GenerateBaseServing):
+         request_metadata: RequestResponseMetadata,
+         parser: Parser | None = None,
+         mm_token_counts: dict[str, int] | None = None,
++        *,
++        turn_token_ids: list[int] | None,
+     ) -> ErrorResponse | ChatCompletionResponse:
++        """Answer *request* once its generation completes. ``turn_token_ids``
++        are the ids of the turn the generation continues
++        (``generation_turn_ids``), from which the parser reads where the
++        prompt leaves reasoning."""
+         created_time = int(time.time())
+         final_res: RequestOutput | None = None
+ 
+@@ -947,7 +961,7 @@ class OpenAIServingChat(GenerateBaseServing):
+                 reasoning, content, tool_calls = parser.parse_output(
+                     output.text,
+                     request,
+-                    prompt_token_ids=final_res.prompt_token_ids,
++                    prompt_token_ids=turn_token_ids,
+                     enable_auto_tools=self.enable_auto_tools,
+                     model_output_token_ids=token_ids,
+                     finish_reason=output.finish_reason,
+diff --git a/vllm/entrypoints/openai/responses/context.py b/vllm/entrypoints/openai/responses/context.py
+index 09d55e0ac16d541f9d510c57bc70c6fe50e851f2..7456426fa9887c99926d5286314d7e9de187a54b 100644
+--- a/vllm/entrypoints/openai/responses/context.py
++++ b/vllm/entrypoints/openai/responses/context.py
+@@ -168,12 +168,16 @@ class SimpleContext(ConversationContext):
+     def __init__(
+         self,
+         *,
++        turn_token_ids: list[int] | None,
+         response_parser: Parser | None = None,
+         parser_cls: type[Parser] | None = None,
+         tokenizer: TokenizerLike | None = None,
+         request: ResponsesRequest | None = None,
+         chat_template_kwargs: dict[str, Any] | None = None,
+     ):
++        # The ids of the turn the generation continues (generation_turn_ids),
++        # from which the parser reads where the prompt leaves reasoning.
++        self.turn_token_ids = turn_token_ids
+         self.last_output = None
+         self.response_parser = response_parser or (
+             parser_cls(
+@@ -302,9 +306,13 @@ class ParsableContext(ConversationContext):
+         available_tools: list[str] | None,
+         chat_template: str | None,
+         chat_template_content_format: ChatTemplateContentFormatOption,
++        turn_token_ids: list[int] | None,
+         response_parser: Parser | None = None,
+         enable_auto_tools: bool = False,
+     ):
++        # The ids of the turn the current generation continues
++        # (generation_turn_ids); the route sets each later turn's.
++        self.turn_token_ids = turn_token_ids
+         self.num_prompt_tokens = 0
+         self.num_output_tokens = 0
+         self.num_cached_tokens = 0
+@@ -363,7 +371,7 @@ class ParsableContext(ConversationContext):
+             reasoning, content, tool_calls = self.response_parser.parse_output(
+                 completion.text,
+                 self.request,
+-                prompt_token_ids=output.prompt_token_ids,
++                prompt_token_ids=self.turn_token_ids,
+                 enable_auto_tools=self.enable_auto_tools,
+                 model_output_token_ids=completion.token_ids,
+                 finish_reason=completion.finish_reason,
+diff --git a/vllm/entrypoints/openai/responses/serving.py b/vllm/entrypoints/openai/responses/serving.py
+index be67ac623b3501ce6a40ab24307184dfee40cff7..9d6952b26d8361c3a868efa45f4e5e8e2320ed43 100644
+--- a/vllm/entrypoints/openai/responses/serving.py
++++ b/vllm/entrypoints/openai/responses/serving.py
+@@ -93,6 +93,7 @@ from vllm.entrypoints.serve.utils.api_utils import get_max_tokens
+ from vllm.entrypoints.serve.utils.request_logger import RequestLogger
+ from vllm.exceptions import VLLMValidationError
+ from vllm.inputs import EngineInput, tokens_input
++from vllm.inputs.engine import generation_turn_ids
+ from vllm.logger import init_logger
+ from vllm.lora.request import LoRARequest
+ from vllm.outputs import CompletionOutput, RequestOutput
+@@ -546,6 +547,7 @@ class OpenAIServingResponses(GenerateBaseServing):
+                         tokenizer=tokenizer,
+                         parser_cls=self.parser,
+                         request=request,
++                        turn_token_ids=generation_turn_ids(engine_input),
+                         response_parser=response_parser,
+                         available_tools=available_tools,
+                         chat_template=self.chat_template,
+@@ -554,6 +556,7 @@ class OpenAIServingResponses(GenerateBaseServing):
+                     )
+                 else:
+                     context = SimpleContext(
++                        turn_token_ids=generation_turn_ids(engine_input),
+                         response_parser=response_parser,
+                     )
+ 
+@@ -767,6 +770,7 @@ class OpenAIServingResponses(GenerateBaseServing):
+             trace_headers=trace_headers,
+             session_id=session_id,
+             reasoning_parser_kwargs=reasoning_parser_kwargs,
++            reasoning_ended=self._turn_reasoning_ended(context),
+         )
+         return self._run_turns(
+             turn,
+@@ -791,6 +795,7 @@ class OpenAIServingResponses(GenerateBaseServing):
+         trace_headers: Mapping[str, str] | None,
+         session_id: str | None,
+         reasoning_parser_kwargs: dict[str, Any] | None,
++        reasoning_ended: bool | None,
+     ) -> AsyncGenerator[RequestOutput, None]:
+         self._log_inputs(
+             sub_request_id,
+@@ -807,8 +812,22 @@ class OpenAIServingResponses(GenerateBaseServing):
+             priority=priority,
+             session_id=session_id,
+             reasoning_parser_kwargs=reasoning_parser_kwargs,
++            reasoning_ended=reasoning_ended,
+         )
+ 
++    @staticmethod
++    def _turn_reasoning_ended(context: ConversationContext) -> bool | None:
++        """Whether reasoning has ended where the turn the context's next
++        generation continues leaves it, read as chat reads it for the grammar
++        it admits; a Harmony context reads its own messages, and leaves the
++        engine to read its prompt."""
++        if not isinstance(context, SimpleContext | ParsableContext):
++            return None
++        parser = context.response_parser
++        if parser is None or parser.reasoning_parser_cls is None:
++            return None
++        return parser.is_reasoning_end(context.turn_token_ids or [])
++
+     async def _run_turns(
+         self,
+         turn: AsyncGenerator[RequestOutput, None],
+@@ -860,6 +879,7 @@ class OpenAIServingResponses(GenerateBaseServing):
+                         context.chat_template,
+                         context.chat_template_content_format,
+                     )
++                    context.turn_token_ids = generation_turn_ids(engine_input)
+ 
+                     sampling_params.max_tokens = get_max_tokens(
+                         max_model_len,
+@@ -882,6 +902,7 @@ class OpenAIServingResponses(GenerateBaseServing):
+                     trace_headers=trace_headers,
+                     session_id=session_id,
+                     reasoning_parser_kwargs=reasoning_parser_kwargs,
++                    reasoning_ended=self._turn_reasoning_ended(context),
+                 )
+         finally:
+             # A turn still streaming when the response ends is aborted.
+@@ -982,7 +1003,7 @@ class OpenAIServingResponses(GenerateBaseServing):
+         self._raise_if_error(final_res.outputs[0].finish_reason, request.request_id)
+         return self._make_response_output_items(
+             request, final_res.outputs[0], tokenizer, parser=context.response_parser,
+-            prompt_token_ids=final_res.prompt_token_ids,
++            turn_token_ids=context.turn_token_ids,
+         )
+ 
+     async def _finalize_response(
+@@ -1095,14 +1116,14 @@ class OpenAIServingResponses(GenerateBaseServing):
+         tokenizer: TokenizerLike,
+         parser: Parser | None = None,
+         *,
+-        prompt_token_ids: Sequence[int] | None,
++        turn_token_ids: Sequence[int] | None,
+     ) -> list[ResponseOutputItem]:
+         # Use parser to extract reasoning, content, and tool calls
+         if parser:
+             reasoning, content, tool_calls = parser.parse_output(
+                 final_output.text,
+                 request,
+-                prompt_token_ids=prompt_token_ids,
++                prompt_token_ids=turn_token_ids,
+                 enable_auto_tools=self.enable_auto_tools,
+                 model_output_token_ids=final_output.token_ids,
+                 finish_reason=final_output.finish_reason,
+@@ -1416,7 +1437,7 @@ class OpenAIServingResponses(GenerateBaseServing):
+                     delta_text=delta_text,
+                     delta_token_ids=delta_token_ids,
+                     request=request,
+-                    prompt_token_ids=ctx.last_output.prompt_token_ids,
++                    prompt_token_ids=ctx.turn_token_ids,
+                     finish_reason=output.finish_reason,
+                     stop_reason=output.stop_reason,
+                 )
+diff --git a/vllm/inputs/engine.py b/vllm/inputs/engine.py
+index bda40bebbc863cd7355dd9b074c4731978707bfe..2e06fde81386aa6010a6b106001ee05536c06dcd 100644
+--- a/vllm/inputs/engine.py
++++ b/vllm/inputs/engine.py
+@@ -48,6 +48,10 @@ class TokensInput(_InputOptions):
+     """Per-token 0/1 mask marking assistant-generated tokens.
+     Populated when ``return_assistant_tokens_mask=True`` is set on the
+     render request and the chat template supports ``{% generation %}``."""
++    turn_token_ids: NotRequired[list[int]]
++    """The ids of the turn the generation continues, when a chat render
++    rendered one: the generation prompt its template appended for a new turn,
++    or the final message it continues. Read through `generation_turn_ids`."""
+ 
+ 
+ def tokens_input(
+@@ -162,6 +166,10 @@ class MultiModalInput(_InputOptions):
+     """Per-token 0/1 mask marking assistant-generated tokens.
+     Populated when ``return_assistant_tokens_mask=True`` is set on the
+     render request and the chat template supports ``{% generation %}``."""
++    turn_token_ids: NotRequired[list[int]]
++    """The ids of the turn the generation continues, when a chat render
++    rendered one: the generation prompt its template appended for a new turn,
++    or the final message it continues. Read through `generation_turn_ids`."""
+ 
+ 
+ def mm_input(
+@@ -284,6 +292,22 @@ which can be passed to `LLMEngine.add_request` or `AsyncLLM.add_request`.
+ """
+ 
+ 
++def generation_turn_ids(engine_input: EngineInput) -> list[int] | None:
++    """The ids of the turn a generation continues, from which a parser reads
++    where the prompt leaves reasoning.
++
++    A chat render that rendered the turn states it (``turn_token_ids``): the
++    generation prompt its template appended for a new turn, or the final
++    message it continues, so no earlier turn's marker can decide where a new
++    generation starts. A prompt rendered as no turn -- a completion's prompt,
++    or a chat prompt a renderer writes without stating its turn -- continues
++    as a whole, and one given as embeddings alone has no ids to read.
++    """
++    if "turn_token_ids" in engine_input:
++        return engine_input["turn_token_ids"]  # type: ignore[typeddict-item]
++    return engine_input.get("prompt_token_ids")  # type: ignore[return-value]
++
++
+ def _validate_enc_input(enc_input: SingletonInput) -> EncoderInput:
+     if enc_input["type"] == "embeds":
+         raise VLLMValidationError(
+diff --git a/vllm/inputs/llm.py b/vllm/inputs/llm.py
+index f03661078c13b852d6e652130fdcb508a1678330..651ad7bfb754823cbd1d69f121f66cad96637fda 100644
+--- a/vllm/inputs/llm.py
++++ b/vllm/inputs/llm.py
+@@ -121,6 +121,11 @@ class TokensPrompt(_PromptOptions):
+     AND a Fast (Rust-backed) tokenizer was used AND no multimodal data
+     was present. The list length equals the length of `prompt_token_ids`."""
+ 
++    turn_token_ids: NotRequired[list[int]]
++    """The ids of the turn the generation continues, as a chat render renders
++    it: the generation prompt its template appended for a new turn, or the
++    final message it continues."""
++
+ 
+ class EmbedsPrompt(_PromptOptions):
+     """Schema for a prompt provided via token embeddings."""
+diff --git a/vllm/parser/abstract_parser.py b/vllm/parser/abstract_parser.py
+index ee6125ffbf19ea5562b3cdf031f95f5406ba69d5..b47b34431e5b0bb901c12b6b5c0b609e892d8eb6 100644
+--- a/vllm/parser/abstract_parser.py
++++ b/vllm/parser/abstract_parser.py
+@@ -241,10 +241,13 @@ class Parser:
+     ) -> tuple[str | None, str | None, list[FunctionCall] | None]:
+         """Parse a complete generation from the state its prompt leaves.
+ 
+-        ``prompt_token_ids`` are the ids the generation continues, as
+-        ``parse_delta`` receives them; ``None`` only when the prompt has no
+-        ids (it was given as embeddings). A format whose ``parse_delta``
+-        reads nothing from the prompt reads nothing from it here either.
++        ``prompt_token_ids`` are the ids of the turn the generation continues
++        (``vllm.inputs.engine.generation_turn_ids``), as ``parse_delta``
++        receives them: the generation prompt the chat template appended, or
++        the final message it continues, so no earlier turn's marker decides
++        where the generation starts; ``None`` only when the prompt has no ids
++        (it was given as embeddings). A format whose ``parse_delta`` reads
++        nothing from the prompt reads nothing from it here either.
+         """
+         return self.parse(
+             model_output, request, enable_auto_tools=enable_auto_tools,
+@@ -1101,14 +1104,14 @@ class DelegatingParser(Parser):
+     def _reasoning_ended_in_prompt(
+         self, prompt_token_ids: Sequence[int] | None
+     ) -> bool:
+-        """Where the prompt leaves reasoning, decided the same way for the
+-        streaming and the batch parse.
+-
+-        A prompt that already closed reasoning -- a continued final message,
+-        or a template that writes the closer itself -- leaves every generated
+-        token outside it. Otherwise the reasoning parser starts where the
+-        prompt left it. A prompt without ids (given as embeddings) has no
+-        state to read, and both paths start in the configured state.
++        """Where the turn the generation continues leaves reasoning, decided
++        the same way for the streaming and the batch parse.
++
++        A turn that already closed reasoning -- a continued final message, or
++        a template that writes the closer itself -- leaves every generated
++        token outside it. Otherwise the reasoning parser starts where the turn
++        left it. A prompt without ids (given as embeddings) has no state to
++        read, and both paths start in the configured state.
+         """
+         if prompt_token_ids is None:
+             return False
+diff --git a/vllm/renderers/base.py b/vllm/renderers/base.py
+index 8aa568b976279e625f0c706f2a7759b804dfc014..5330acbbd93157d2bf9ccdc2d234888c37cd3751 100644
+--- a/vllm/renderers/base.py
++++ b/vllm/renderers/base.py
+@@ -847,6 +847,11 @@ class BaseRenderer(ABC, Generic[_T]):
+             (offsets := prompt.get("prompt_token_offsets")) is not None
+         ):
+             engine_input["prompt_token_offsets"] = offsets
++        # The turn a chat render rendered, in the ids its template was encoded
++        # to: a media placeholder the engine input expands is never a reasoning
++        # marker, so the turn reads the same before and after the expansion.
++        if (turn := prompt.get("turn_token_ids")) is not None:
++            engine_input["turn_token_ids"] = turn
+ 
+         return engine_input
+ 
+@@ -910,6 +915,11 @@ class BaseRenderer(ABC, Generic[_T]):
+             (offsets := prompt.get("prompt_token_offsets")) is not None
+         ):
+             engine_input["prompt_token_offsets"] = offsets
++        # The turn a chat render rendered, in the ids its template was encoded
++        # to: a media placeholder the engine input expands is never a reasoning
++        # marker, so the turn reads the same before and after the expansion.
++        if (turn := prompt.get("turn_token_ids")) is not None:
++            engine_input["turn_token_ids"] = turn
+ 
+         return engine_input
+ 
+diff --git a/vllm/renderers/hf.py b/vllm/renderers/hf.py
+index 1cd927ce1644c0371dbe1c773f3c03a651da8a06..f1c53be773097f9cd262b77f2688d7b9c473f5fa 100644
+--- a/vllm/renderers/hf.py
++++ b/vllm/renderers/hf.py
+@@ -955,6 +955,57 @@ class HfRenderer(BaseRenderer[HfTokenizer]):
+         )
+         return conversation, prompt
+ 
++    @staticmethod
++    def _rendered_turn(
++        conversation: list[ConversationMessage],
++        chat_template_kwargs: dict[str, Any],
++        text: str,
++        render: Callable[..., RenderedChat],
++    ) -> str:
++        """The text the template wrote for the turn the model generates.
++
++        It is what the rendering adds to the rendering of the messages before
++        that turn, with no generation prompt: for a new turn, the generation
++        prompt; for a continuation, the final message it continues; and with
++        neither, nothing. A generation starts where that turn leaves
++        reasoning, and an earlier turn's marker -- a past turn's ``</think>``
++        -- decides nothing. A template whose rendering does not begin with its
++        rendering of the messages before the turn has no such turn to read,
++        and is refused rather than assumed to append.
++        """
++        continuing = bool(chat_template_kwargs.get("continue_final_message"))
++        earlier = conversation[:-1] if continuing else conversation
++        before = (
++            str(
++                render(
++                    earlier,
++                    **{
++                        **chat_template_kwargs,
++                        "add_generation_prompt": False,
++                        "continue_final_message": False,
++                    },
++                ).text
++            )
++            if earlier
++            else ""
++        )
++        if not text.startswith(before):
++            appended = (
++                "the final message it continues"
++                if continuing
++                else "the generation prompt"
++            )
++            raise RuntimeError(
++                "The chat template renders this conversation with "
++                f"{appended} as other than its rendering of the messages "
++                "before that turn followed by the turn: it rewrites what came "
++                "before. A generation starts where the turn it continues "
++                "leaves reasoning, which cannot be told from this rendering. "
++                "Serve a chat template whose generation prompt and continued "
++                "final message only append to the conversation."
++            )
++        return text[len(before) :]
++
+     def _render_conversation(
+         self,
+         conversation: list[ConversationMessage],
+@@ -1005,14 +1056,20 @@ class HfRenderer(BaseRenderer[HfTokenizer]):
+         # OnlineRenderer tells every renderer whether to return text or ids; a
+         # chat template rendered here is always encoded to ids.
+         chat_template_kwargs.pop("tokenize", None)
+-        rendered = safe_apply_chat_template(
+-            model_config,
+-            tokenizer,
+-            conversation,
+-            parameter_names=params.parameter_names,
+-            **chat_template_kwargs,
+-        )
++        def render(messages: list[ConversationMessage], **kwargs: Any) -> RenderedChat:
++            # The one rendering of this request's template, for the prompt and
++            # for the messages before the turn it continues.
++            return safe_apply_chat_template(
++                model_config,
++                tokenizer,
++                messages,
++                parameter_names=params.parameter_names,
++                **kwargs,
++            )
++
++        rendered = render(conversation, **chat_template_kwargs)
+         text = rendered.text
++        turn = self._rendered_turn(conversation, chat_template_kwargs, str(text), render)
+ 
+         # NOTE: use_unified_vision_chunk is currently specific to Kimi-K2.5
+         # model which uses unified vision chunks for both images and videos.
+@@ -1033,6 +1090,14 @@ class HfRenderer(BaseRenderer[HfTokenizer]):
+ 
+         encoded = self._template_encoder.encode(text)
+         prompt = TokensPrompt(prompt_token_ids=encoded.ids, prompt=str(text))
++        if not str(text).endswith(turn):
++            raise NotImplementedError(
++                "A video placeholder in the turn the model generates was "
++                "replaced after the template rendered it, so that turn's ids "
++                "cannot be told from the prompt's. Send the video in a message "
++                "before the final one."
++            )
++        prompt["turn_token_ids"] = encoded.ids_from(len(text) - len(turn))
+         # Offsets are published only when the tokenize step is asked for them.
+         cast(dict, prompt)["_rendered_encoding"] = encoded
+ 
+diff --git a/vllm/renderers/online_derenderer.py b/vllm/renderers/online_derenderer.py
+index a6c40077429252015a5fbcbe1b73b241ce4dae34..0fe77d53c373859a54fadf93baa65627ac46c662 100644
+--- a/vllm/renderers/online_derenderer.py
++++ b/vllm/renderers/online_derenderer.py
+@@ -34,10 +34,10 @@ from vllm.entrypoints.scale_out.token_in_token_out.protocol import (
+ )
+ from vllm.entrypoints.serve.utils.request_logger import RequestLogger
+ from vllm.exceptions import VLLMValidationError
++from vllm.inputs.engine import generation_turn_ids
+ from vllm.logger import init_logger
+ from vllm.parser import Parser
+ from vllm.renderers import BaseRenderer
+-from vllm.renderers.inputs.preprocess import extract_prompt_components
+ from vllm.renderers.online_renderer import OnlineRenderer
+ from vllm.sampling_params import model_eos_token_ids
+ from vllm.tokenizers import TokenizerLike
+@@ -132,12 +132,12 @@ class OnlineDerenderer:
+         """Derender a generation, parsing it from the prompt it continued.
+ 
+         With a parser and the request, the prompt is rendered from the request
+-        exactly as /render renders it, and the parser reads it, as on the chat
+-        route; a request that does not render is refused as /render refuses
+-        it, never parsed without its prompt. The parse is given the request
++        exactly as /render renders it, and the parser reads the turn it
++        renders, as on the chat route; a request that does not render is
++        refused as /render refuses it, never parsed without its prompt. The parse is given the request
+         the render adjusted, as the chat route parses with its own.
+         """
+-        prompt_token_ids: list[int] | None = None
++        turn_token_ids: list[int] | None = None
+         if self.parser is not None and chat_request is not None:
+             chat_request = chat_request.model_copy(deep=True)
+             rendered = await self.online_renderer.render_chat(
+@@ -146,18 +146,16 @@ class OnlineDerenderer:
+             if isinstance(rendered, ErrorResponse):
+                 return rendered
+             _, (engine_input,) = rendered
+-            prompt_token_ids = extract_prompt_components(
+-                self.model_config, engine_input
+-            ).token_ids
++            turn_token_ids = generation_turn_ids(engine_input)
+         return await self._derender_chat_async(
+-            generate_response, chat_request, prompt_token_ids
++            generate_response, chat_request, turn_token_ids
+         )
+ 
+     def _derender_chat(
+         self,
+         generate_response: GenerateResponse,
+         chat_request: ChatCompletionRequest | None,
+-        prompt_token_ids: list[int] | None,
++        turn_token_ids: list[int] | None,
+     ) -> list[ChatCompletionResponseChoice]:
+         tokenizer = self.renderer.get_tokenizer()
+         choices: list[ChatCompletionResponseChoice] = []
+@@ -206,11 +204,11 @@ class OnlineDerenderer:
+                 reasoning, content, tool_calls = parser.parse_output(
+                     decoded_text,
+                     chat_request,
+-                    # The prompt derender_chat rendered: a continued final
+-                    # message, whose prompt closed reasoning, is the answer,
+-                    # and a <think> the model writes after a prompt that
++                    # The turn of the prompt derender_chat rendered: a
++                    # continued final message that closed reasoning is the
++                    # answer, and a <think> the model writes after a turn that
+                     # opened reasoning is reasoning text, as on the chat route.
+-                    prompt_token_ids=prompt_token_ids,
++                    prompt_token_ids=turn_token_ids,
+                     enable_auto_tools=self.enable_auto_tools,
+                     model_output_token_ids=choice.token_ids,
+                     finish_reason=choice.finish_reason,
+diff --git a/vllm/renderers/template_authorship.py b/vllm/renderers/template_authorship.py
+index 7673cf42ec084d604d366857f4e3603b1faa149b..c28b6bdab81eea89d209b8dc20cc4262d5fade9e 100644
+--- a/vllm/renderers/template_authorship.py
++++ b/vllm/renderers/template_authorship.py
+@@ -697,6 +697,23 @@ class EncodedPrompt:
+                 offsets.append(self._cuts[index][:2])
+         return offsets
+ 
++    def ids_from(self, start: int) -> list[int]:
++        """The ids of the tokens holding any text at or after character
++        *start* of the encoded text, read from its end: a token the character
++        falls inside holds text on both sides, and is one of them."""
++        held = 0
++        for index in range(len(self._segments) - 1, -1, -1):
++            if index < len(self._cuts):
++                if self._cuts[index][1] <= start:
++                    return self.ids[len(self.ids) - held :]
++                held += 1
++            segment_start = self._segments[index][0]
++            for _, end in reversed(self._encodings[index].offsets):
++                if segment_start + end <= start:
++                    return self.ids[len(self.ids) - held :]
++                held += 1
++        return list(self.ids)
++
+ 
+ class TemplateTokenEncoder:
+     """Encodes authored text so that only the template writes added tokens.

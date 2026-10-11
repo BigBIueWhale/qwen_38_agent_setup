@@ -4261,7 +4261,7 @@ def _validate_include_reasoning_after(state: State) -> None:
     _require_ordered("\n".join(decision), (
         "if request._grammar_from_parser:",
         "reasoning_ended = True",
-        "reasoning_ended = parser.is_reasoning_end(prompt_token_ids or [])",
+        "reasoning_ended = parser.is_reasoning_end(",
     ), label=label, location=f"{_CHAT_SERVING}:OpenAIServingChat._create_chat_completion")
     require_python_symbols(state,
         "tests/entrypoints/openai/chat_completion/test_serving_chat.py", {
@@ -4520,26 +4520,23 @@ def _validate_batch_parse_from_prompt_after(state: State) -> None:
     for path, starts in (("vllm/parser/gemma4.py", 1), ("vllm/parser/inkling.py", 3)):
         forbid_text(state, path, "self._engine.reset(initial_state=", label=label)
         require_text(state, path, "self._start_in(ParserState.", count=starts, label=label)
-    # Every complete-output parse is handed the prompt it continues.
-    for path, symbol, needle in (
+    # Every complete-output parse is handed the prompt state it continues
+    # (which ids state it, the stage generation-starts-where-its-turn-leaves
+    # holds).
+    for path, symbol in (
         ("vllm/entrypoints/openai/chat_completion/serving.py",
-         "OpenAIServingChat.chat_completion_full_generator",
-         "prompt_token_ids=final_res.prompt_token_ids"),
+         "OpenAIServingChat.chat_completion_full_generator"),
         ("vllm/entrypoints/openai/chat_completion/batch_serving.py",
-         "OpenAIServingChatBatch.chat_completion_full_generator_batch",
-         "prompt_token_ids=final_res.prompt_token_ids"),
+         "OpenAIServingChatBatch.chat_completion_full_generator_batch"),
         ("vllm/entrypoints/openai/responses/serving.py",
-         "OpenAIServingResponses._collect_response_output",
-         "prompt_token_ids=final_res.prompt_token_ids"),
-        ("vllm/entrypoints/openai/responses/serving.py",
-         "OpenAIServingResponses._make_response_output_items",
-         "prompt_token_ids=prompt_token_ids"),
+         "OpenAIServingResponses._make_response_output_items"),
         ("vllm/entrypoints/openai/responses/context.py",
-         "ParsableContext.append_output", "prompt_token_ids=output.prompt_token_ids"),
-        ("vllm/renderers/online_derenderer.py", "OnlineDerenderer._derender_chat",
-         "prompt_token_ids=prompt_token_ids"),
+         "ParsableContext.append_output"),
+        ("vllm/renderers/online_derenderer.py", "OnlineDerenderer._derender_chat"),
     ):
-        _require_in_symbol(state, path, symbol, (needle,), label=label)
+        _require_in_symbol(state, path, symbol, (
+            ".parse_output(", "prompt_token_ids=",
+        ), label=label)
     # Derender renders the prompt from the request it is given, with the
     # renderer and settings /render renders with, refuses a request that does
     # not render, and parses from that prompt; nothing parses without it.
@@ -4557,12 +4554,9 @@ def _validate_batch_parse_from_prompt_after(state: State) -> None:
         "chat_request, skip_mm_cache=True",
         "if isinstance(rendered, ErrorResponse):",
         "return rendered",
-        "prompt_token_ids = extract_prompt_components(",
-        "generate_response, chat_request, prompt_token_ids",
+        "_, (engine_input,) = rendered",
+        "return await self._derender_chat_async(",
     ), label=label, location=f"{derenderer}:OnlineDerenderer.derender_chat")
-    _require_in_symbol(state, derenderer, "OnlineDerenderer._derender_chat", (
-        "prompt_token_ids: list[int] | None,\n    ) -> list[ChatCompletionResponseChoice]:",
-    ), label=label)
     forbid_text(state, derenderer, "read as the opener and has no text", label=label)
     forbid_text(state, derenderer, "ParserManager.get_parser(", label=label)
     _require_in_symbol(state, "vllm/entrypoints/scale_out/derender/serving.py",
@@ -6114,6 +6108,108 @@ def validate_final(state: State) -> None:
     """
     for contract in CONTRACTS.values():
         contract.validate_after(state)
+
+
+def _validate_generation_turn_before(state: State) -> None:
+    label = "Generation turn precondition"
+    forbid_text(state, "vllm/inputs/engine.py", "def generation_turn_ids(", label=label)
+    require_text(state, "vllm/renderers/online_derenderer.py",
+                 "prompt_token_ids = extract_prompt_components(", label=label)
+
+
+def _validate_generation_turn_after(state: State) -> None:
+    label = "Generation turn result"
+    # The renderer states the turn a generation continues: what its rendering
+    # adds to the rendering of the messages before that turn, with no
+    # generation prompt, from one call site, refusing a template whose
+    # rendering does not begin with that.
+    hf = "vllm/renderers/hf.py"
+    _require_in_symbol(state, hf, "HfRenderer._rendered_turn", (
+        'continuing = bool(chat_template_kwargs.get("continue_final_message"))',
+        "earlier = conversation[:-1] if continuing else conversation",
+        '"add_generation_prompt": False,',
+        '"continue_final_message": False,',
+        "if not text.startswith(before):",
+        "raise RuntimeError(",
+        "return text[len(before) :]",
+    ), label=label)
+    _require_ordered(_symbol_source(state, hf, "HfRenderer._render_conversation",
+                                    label=label), (
+        "rendered = render(conversation, **chat_template_kwargs)",
+        "turn = self._rendered_turn(",
+        "encoded = self._template_encoder.encode(text)",
+        'prompt["turn_token_ids"] = encoded.ids_from(len(text) - len(turn))',
+    ), label=label, location=f"{hf}:HfRenderer._render_conversation")
+    require_python_symbols(state, "vllm/renderers/template_authorship.py", {
+        "EncodedPrompt.ids_from": ("self", "start"),
+    }, label=label)
+    # The engine input carries the turn; a prompt rendered as no turn
+    # continues as a whole, by one accessor.
+    engine = "vllm/inputs/engine.py"
+    _require_in_symbol(state, engine, "generation_turn_ids", (
+        'if "turn_token_ids" in engine_input:',
+        'return engine_input.get("prompt_token_ids")',
+    ), label=label)
+    require_text(state, engine, "    turn_token_ids: NotRequired[list[int]]\n", count=2,
+                 label=label)
+    require_text(state, "vllm/inputs/llm.py", "    turn_token_ids: NotRequired[list[int]]\n",
+                 label=label)
+    require_text(state, "vllm/renderers/base.py",
+                 '            engine_input["turn_token_ids"] = turn\n', count=2, label=label)
+    # Every route hands its parser, and the grammar it admits a generation
+    # with, the turn's ids, never the prompt's.
+    chat = "vllm/entrypoints/openai/chat_completion/serving.py"
+    _require_in_symbol(state, chat, "OpenAIServingChat._create_chat_completion", (
+        "turn_token_ids = generation_turn_ids(engine_input)",
+        "reasoning_ended = parser.is_reasoning_end(turn_token_ids or [])",
+        "turn_token_ids=turn_token_ids,",
+    ), label=label)
+    for symbol in ("OpenAIServingChat.chat_completion_stream_generator",
+                   "OpenAIServingChat.chat_completion_full_generator"):
+        _require_in_symbol(state, chat, symbol, (
+            "turn_token_ids: list[int] | None,", "prompt_token_ids=turn_token_ids,",
+        ), label=label)
+    forbid_text(state, chat, "prompt_token_ids=res.prompt_token_ids", label=label)
+    forbid_text(state, chat, "prompt_token_ids=final_res.prompt_token_ids", label=label)
+    batch = "vllm/entrypoints/openai/chat_completion/batch_serving.py"
+    _require_in_symbol(state, batch, "OpenAIServingChatBatch.create_batch_chat_completion", (
+        "turns = [generation_turn_ids(engine_prompt) for engine_prompt in engine_prompts]",
+        "reasoning_ended = parser.is_reasoning_end(turns[i] or [])",
+        "reasoning_ended=reasoning_ended,",
+    ), label=label)
+    _require_in_symbol(state, batch,
+                       "OpenAIServingChatBatch.chat_completion_full_generator_batch", (
+        "prompt_token_ids=turns[prompt_idx],",
+    ), label=label)
+    responses = "vllm/entrypoints/openai/responses/serving.py"
+    _require_in_symbol(state, responses, "OpenAIServingResponses._turn_reasoning_ended", (
+        "return parser.is_reasoning_end(context.turn_token_ids or [])",
+    ), label=label)
+    _require_in_symbol(state, responses, "OpenAIServingResponses._run_turns", (
+        "context.turn_token_ids = generation_turn_ids(engine_input)",
+        "reasoning_ended=self._turn_reasoning_ended(context),",
+    ), label=label)
+    require_text(state, responses, "turn_token_ids=generation_turn_ids(engine_input),",
+                 count=2, label=label)
+    require_text(state, responses, "prompt_token_ids=ctx.turn_token_ids,", label=label)
+    forbid_text(state, responses, "prompt_token_ids=final_res.prompt_token_ids",
+                label=label)
+    forbid_text(state, responses, "prompt_token_ids=ctx.last_output.prompt_token_ids",
+                label=label)
+    context = "vllm/entrypoints/openai/responses/context.py"
+    _require_in_symbol(state, context, "ParsableContext.append_output", (
+        "prompt_token_ids=self.turn_token_ids,",
+    ), label=label)
+    require_text(state, context, "        turn_token_ids: list[int] | None,\n", count=2,
+                 label=label)
+    derenderer = "vllm/renderers/online_derenderer.py"
+    _require_in_symbol(state, derenderer, "OnlineDerenderer.derender_chat", (
+        "turn_token_ids = generation_turn_ids(engine_input)",
+    ), label=label)
+    _require_in_symbol(state, derenderer, "OnlineDerenderer._derender_chat", (
+        "prompt_token_ids=turn_token_ids,",
+    ), label=label)
+    forbid_text(state, derenderer, "extract_prompt_components", label=label)
 
 
 CONTRACTS: Mapping[str, SemanticContract] = {
@@ -7704,5 +7800,34 @@ CONTRACTS: Mapping[str, SemanticContract] = {
         ),
         validate_before=_validate_test_kv_declarations_before,
         validate_after=_validate_test_kv_declarations_after,
+    ),
+    "generation-starts-where-its-turn-leaves": SemanticContract(
+        rationale=(
+            "Where a generation starts -- inside reasoning or after it -- was "
+            "read from the whole prompt: is_reasoning_end scans it backwards "
+            "and stops at its last reasoning marker, so a past turn's </think> "
+            "decided where a new generation starts, on the stream (upstream's "
+            "rule), on every complete parse and the served Qwen engine, and in "
+            "the grammar a generation is admitted with. The whole generation "
+            "then became content, its reasoning counted as none, and a caller "
+            "who asked for no reasoning received it. The chat renderer now "
+            "states the turn a generation continues: what its rendering adds "
+            "to the rendering of the messages before that turn with no "
+            "generation prompt -- the generation prompt of a new turn, or the "
+            "final message a continuation continues -- and refuses a template "
+            "whose rendering does not begin with that, rather than assume it "
+            "appends. The engine input carries the turn's ids; chat, batch, "
+            "Responses and derender hand their parsers and their grammar "
+            "admission those ids, and a prompt rendered as no turn (a "
+            "completion's, or a renderer's that states none) continues as a "
+            "whole."
+        ),
+        removal_condition=(
+            "Remove when pinned upstream reads where a generation starts from "
+            "the turn it continues, on the stream, on a complete parse and in "
+            "the structured-output gate, and a renderer states that turn."
+        ),
+        validate_before=_validate_generation_turn_before,
+        validate_after=_validate_generation_turn_after,
     ),
 }

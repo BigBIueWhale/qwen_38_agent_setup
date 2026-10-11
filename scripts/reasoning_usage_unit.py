@@ -377,7 +377,8 @@ def responses_usage(parser, text, ids):
     serving.request_logger = None
     serving.enable_auto_tools = True
     request = ResponsesRequest(input="q", kv_scope="unit", store=False)
-    context = SimpleContext(response_parser=parser)
+    # The generation continues the prompt's own ids, its one turn.
+    context = SimpleContext(turn_token_ids=[1, 2, 3], response_parser=parser)
     completion = CompletionOutput(
         index=0, text=text, token_ids=ids, cumulative_logprob=None, logprobs=None,
         finish_reason="stop", stop_reason=None,

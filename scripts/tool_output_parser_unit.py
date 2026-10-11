@@ -130,6 +130,26 @@ def rendered_prompt(messages, *, continue_final=False):
 # The generation prompt of a fresh turn: reasoning is open where it ends.
 OPEN_PROMPT = rendered_prompt([{"role": "user", "content": "test"}])
 
+# The turn the served template renders for a continued final message: the
+# final message, its empty reasoning closed before its text.
+CONTINUED_TURN = "<|im_start|>assistant\n<think>\n\n</think>\n\nThe ans"
+
+# A chat template that leaves the reasoning opener to the model and renders
+# every past turn's reasoning, as Qwen3's own does: the path of a composed
+# parser (a reasoning parser, here qwen3's, with no tool parser), which the
+# served template, opening reasoning in every generation prompt, never takes.
+OPENER_LEFT_TEMPLATE = (
+    "{%- for message in messages -%}"
+    "{{- '<|im_start|>' + message['role'] + '\\n' -}}"
+    "{%- if message.get('reasoning_content') -%}"
+    "{{- '<think>\\n' + message['reasoning_content'] + '\\n</think>\\n\\n' -}}"
+    "{%- endif -%}"
+    "{{- message['content'] or '' -}}"
+    "{{- '<|im_end|>\\n' -}}"
+    "{%- endfor -%}"
+    "{%- if add_generation_prompt -%}{{- '<|im_start|>assistant\\n' -}}{%- endif -%}"
+)
+
 
 def request_for(*, tools=None, choice="auto"):
     fields = {} if tools == [] else {"tool_choice": choice}
@@ -249,10 +269,11 @@ def _served_model_config():
     return ServedModelConfig()
 
 
-def _served_chat(**launch_overrides):
+def _served_chat(*, template=None, **launch_overrides):
     """The chat route as the launch serves it -- template, parsers, renderer
     -- over a mocked engine, which is returned with it. ``launch_overrides``
-    replaces launch options (another server's)."""
+    replaces launch options, and ``template`` the chat template (another
+    server's)."""
     from types import SimpleNamespace
 
     from vllm.entrypoints.openai.chat_completion.serving import OpenAIServingChat
@@ -265,8 +286,9 @@ def _served_chat(**launch_overrides):
 
     from chat_template_retention_unit import TEMPLATE_PATH
 
-    with open(TEMPLATE_PATH) as handle:
-        template = handle.read()
+    if template is None:
+        with open(TEMPLATE_PATH) as handle:
+            template = handle.read()
     config = _served_model_config()
     engine = MagicMock(spec=AsyncLLM)
     engine.errored = False
@@ -341,22 +363,45 @@ def _served_tokenize(chat):
     )
 
 
-def _served_batch(chat):
+def _served_batch(chat, **launch_overrides):
     """The batch chat route of the server whose chat route is *chat*
-    (``_served_chat()``'s): its engine, renderer, parsers and template."""
+    (``_served_chat()``'s): its engine, renderer, parsers and template;
+    ``launch_overrides`` replaces the parsers it is launched with."""
     from vllm.entrypoints.openai.chat_completion.batch_serving import (
         OpenAIServingChatBatch,
     )
 
-    return OpenAIServingChatBatch(
-        chat.engine_client, chat.models, response_role="assistant",
-        online_renderer=chat.online_renderer,
-        chat_template=chat.online_renderer.chat_template,
-        chat_template_content_format="auto", request_logger=None,
+    launch = dict(
         enable_auto_tools=True, tool_parser=_served("SERVED_TOOL_CALL_PARSER"),
         reasoning_parser=_served("SERVED_REASONING_PARSER"),
         default_chat_template_kwargs=CHAT_TEMPLATE_KWARGS,
     )
+    launch.update(launch_overrides)
+    return OpenAIServingChatBatch(
+        chat.engine_client, chat.models, response_role="assistant",
+        online_renderer=chat.online_renderer,
+        chat_template=chat.online_renderer.chat_template,
+        chat_template_content_format="auto", request_logger=None, **launch,
+    )
+
+
+def rendered_turn(messages, **fields):
+    """The ids of the turn the served renderer renders for *messages*, which
+    every route hands its parser, as ``rendered_prompt`` gives the whole
+    prompt: the generation prompt of a new turn, or the final message a
+    continuation continues."""
+    from vllm.inputs.engine import generation_turn_ids
+
+    _, (engine_input,) = asyncio_run(_turn_renderer().render_chat(
+        ChatCompletionRequest(model="unit", messages=messages, **fields)))
+    return generation_turn_ids(engine_input)
+
+
+@functools.cache
+def _turn_renderer():
+    """The served chat route's renderer, which ``rendered_turn`` renders with."""
+    chat, _ = _served_chat()
+    return chat.online_renderer
 
 
 def _generating(engine, ids):
@@ -571,8 +616,10 @@ def _responses_events(text, chunk_size, finish="stop", tools=None):
         TOKENIZER, request.tools, chat_template_kwargs=CHAT_TEMPLATE_KWARGS
     ).adjust_request(request)
     ids, texts = generation(text, None, finish, None)
-    context = SimpleContext(response_parser=serving.parser(
-        TOKENIZER, request.tools, chat_template_kwargs=CHAT_TEMPLATE_KWARGS))
+    context = SimpleContext(
+        turn_token_ids=rendered_turn([{"role": "user", "content": "test"}]),
+        response_parser=serving.parser(
+            TOKENIZER, request.tools, chat_template_kwargs=CHAT_TEMPLATE_KWARGS))
 
     async def outputs():
         for start in range(0, len(ids), chunk_size):
@@ -1197,8 +1244,10 @@ class ToolOutputParserTest(unittest.TestCase):
             ChatCompletionGenerationRequest,
         )
 
-        # A prompt whose reasoning is closed (its last marker is a past
-        # turn's </think>), and one that names no marker at all.
+        # A prompt whose last marker is a past turn's </think>, and one that
+        # names no marker at all. With no generation prompt neither renders a
+        # turn of its own, so each generation starts where the parser starts,
+        # and the past turn's marker decides nothing.
         closed = [{"role": "user", "content": "q1"},
                   {"role": "assistant", "content": "a1", "reasoning_content": "r1"},
                   {"role": "user", "content": "q2"}]
@@ -1231,7 +1280,7 @@ class ToolOutputParserTest(unittest.TestCase):
         alone = {name: answers([conversation])[0][0]
                  for name, conversation in (("closed", closed), ("unopened", unopened))}
         self.assertEqual(alone["unopened"], ("abc", "\n\nhi"))
-        self.assertEqual(alone["closed"], (None, "abc</think>\n\nhi"))
+        self.assertEqual(alone["closed"], alone["unopened"])
         for order in (("closed", "unopened"), ("unopened", "closed")):
             with self.subTest(order=order):
                 got, _ = answers([{"closed": closed, "unopened": unopened}[name]
@@ -1243,6 +1292,222 @@ class ToolOutputParserTest(unittest.TestCase):
                 self.assertEqual(answer, alone[name])
                 _, (batch_params,) = answers([conversation])
                 self.assertEqual(repr(batch_params), repr(chat_params))
+
+    def test_a_past_turn_never_decides_where_a_generation_starts(self):
+        """A generation starts where the turn it continues leaves reasoning --
+        the generation prompt the template appended, or the final message a
+        continuation continues -- and never where an earlier turn left it. A
+        conversation whose history holds a past turn's reasoning, closed by
+        that turn's </think>, is answered as the same last question asked
+        fresh, with the same reasoning count, on every route that parses a
+        generation: chat whole and streamed, batch, Responses whole and
+        streamed, and derender. That holds on the served template and on one
+        that leaves the opener to the model, the composed parser's path, where
+        the past turn's </think> is the prompt's last marker. The renderer
+        states the turn it read, and refuses a template whose generation
+        prompt rewrites the conversation before it; a batch's conversations
+        are each read from their own turn."""
+        from vllm.entrypoints.openai.chat_completion.protocol import (
+            BatchChatCompletionRequest,
+            ChatCompletionGenerationRequest,
+        )
+        from vllm.entrypoints.openai.responses.protocol import ResponsesRequest
+        from vllm.entrypoints.scale_out.token_in_token_out.protocol import (
+            GenerateResponse,
+        )
+        from vllm.parser.abstract_parser import DelegatingParser
+        from vllm.renderers.online_derenderer import OnlineDerenderer
+
+        past = [{"role": "user", "content": "q1"},
+                {"role": "assistant", "content": "a1", "reasoning_content": "r1"},
+                {"role": "user", "content": "q2"}]
+        fresh = [{"role": "user", "content": "q2"}]
+        continued = [*fresh, {"role": "assistant", "content": "The ans"}]
+        continuing = dict(add_generation_prompt=False, continue_final_message=True)
+
+        # What the renderer reads a generation from: the turn alone.
+        for messages in (fresh, past):
+            self.assertEqual(TOKENIZER.decode(rendered_turn(messages)),
+                             "<|im_start|>assistant\n<think>\n")
+        self.assertEqual(rendered_turn(past, add_generation_prompt=False), [])
+        self.assertEqual(TOKENIZER.decode(rendered_turn(continued, **continuing)),
+                         CONTINUED_TURN)
+        rewriting, _ = _served_chat(template=(
+            "{%- for message in messages -%}"
+            "{%- if add_generation_prompt -%}{{- '!' -}}{%- endif -%}"
+            "{{- message['content'] -}}{%- endfor -%}"
+            "{%- if add_generation_prompt -%}{{- '<|im_start|>assistant\\n' -}}"
+            "{%- endif -%}"))
+        with self.assertRaisesRegex(RuntimeError, "it rewrites what came before"):
+            asyncio_run(rewriting.online_renderer.render_chat(
+                ChatCompletionRequest(model="unit", messages=fresh)))
+
+        def chat_answers(chat, engine, messages, ids, **fields):
+            """(reasoning, content, reasoning tokens) of the whole and the
+            streamed answer."""
+            answers = []
+            for stream in (False, True):
+                _generating(engine, ids)
+                request = ChatCompletionGenerationRequest.model_validate({
+                    "model": "unit", "messages": messages, "kv_scope": "unit",
+                    "max_tokens": 50, "stream": stream, **fields,
+                    **({"stream_options": {"include_usage": True}} if stream else {}),
+                })
+
+                async def answer(request=request, stream=stream):
+                    response = await chat.create_chat_completion(request)
+                    if not stream:
+                        (choice,) = response.choices
+                        details = response.usage.completion_tokens_details
+                        return (choice.message.reasoning, choice.message.content,
+                                details and details.reasoning_tokens)
+                    reasoning = content = ""
+                    tokens = None
+                    async for line in response:
+                        if not line.startswith("data: {"):
+                            continue
+                        chunk = json.loads(line[len("data: "):])
+                        for choice in chunk["choices"]:
+                            reasoning += choice["delta"].get("reasoning") or ""
+                            content += choice["delta"].get("content") or ""
+                        if chunk.get("usage"):
+                            tokens = (chunk["usage"].get("completion_tokens_details")
+                                      or {}).get("reasoning_tokens")
+                    return reasoning or None, content or None, tokens
+
+                answers.append(asyncio_run(answer()))
+            return answers
+
+        def batch_answers(chat, engine, conversations, ids, **launch_and_fields):
+            fields = {k: launch_and_fields.pop(k) for k in list(launch_and_fields)
+                      if k in ("add_generation_prompt", "continue_final_message")}
+            batch = _served_batch(chat, **launch_and_fields)
+            _generating(engine, ids)
+            response = asyncio_run(batch.create_batch_chat_completion(
+                BatchChatCompletionRequest.model_validate({
+                    "model": "unit", "messages": conversations, "max_tokens": 50,
+                    "kv_scope": [f"unit-{i}" for i in range(len(conversations))],
+                    **fields,
+                })))
+            return [(choice.message.reasoning, choice.message.content)
+                    for choice in response.choices]
+
+        def responses_answers(chat, items, ids, **launch):
+            """(item types, reasoning, message, reasoning tokens) of the whole
+            and the streamed answer."""
+            answers = []
+            for stream in (False, True):
+                responses, engine = _served_responses(chat.online_renderer, **launch)
+                _generating(engine, ids)
+                request = ResponsesRequest.model_validate({
+                    "model": "unit", "input": items, "kv_scope": "unit",
+                    "store": False, "stream": stream, "max_output_tokens": 50,
+                })
+
+                async def answer(request=request, stream=stream, responses=responses):
+                    response = await responses.create_responses(request)
+                    if stream:
+                        events = [event async for event in response]
+                        response = events[-1].response
+                    return (
+                        [item.type for item in response.output],
+                        "".join(part.text for item in response.output
+                                if item.type == "reasoning"
+                                for part in item.content or []),
+                        "".join(part.text for item in response.output
+                                if item.type == "message" for part in item.content),
+                        response.usage.output_tokens_details.reasoning_tokens,
+                        engine.admit.call_args.kwargs["reasoning_ended"],
+                    )
+
+                answers.append(asyncio_run(answer()))
+            return answers
+
+        def derender_answer(chat, messages, ids, template, **launch):
+            chat.model_config.try_get_generation_config = lambda: GENERATION_CONFIG
+            derenderer = OnlineDerenderer(
+                chat.model_config, chat.engine_client.renderer, request_logger=None,
+                chat_template=template, chat_template_content_format="auto",
+                default_chat_template_kwargs=CHAT_TEMPLATE_KWARGS, **launch,
+            )
+            (choice,) = asyncio_run(derenderer.derender_chat(
+                GenerateResponse(request_id="unit", choices=[{
+                    "index": 0, "finish_reason": "stop", "stop_reason": None,
+                    "token_ids": [*ids, MODEL_EOS[0]],
+                }]),
+                ChatCompletionRequest(model="unit", messages=messages),
+            ))
+            return choice.message.reasoning, choice.message.content
+
+        # The served template: with no generation prompt the turn is empty, so
+        # the generation starts where the served parser starts, after a past
+        # turn's </think> as after no marker at all.
+        ids = encode("abc") + [MARKERS["</think>"]] + encode("\n\nhi")
+        chat, engine = _served_chat()
+        answered = chat_answers(chat, engine, fresh, ids, add_generation_prompt=False)
+        self.assertEqual([answer[:2] for answer in answered],
+                         [("abc", "\n\nhi")] * 2)
+        self.assertEqual(
+            chat_answers(chat, engine, past, ids, add_generation_prompt=False),
+            answered)
+
+        # The template that leaves the opener to the model, read by the
+        # composed parser: the past turn's </think> is the prompt's last
+        # marker, and the generation's own <think> opens its reasoning.
+        composed = dict(reasoning_parser="qwen3", tool_parser=None,
+                        enable_auto_tools=False)
+        ids = encode("<think>\nabc\n</think>\n\nhi")
+        chat, engine = _served_chat(template=OPENER_LEFT_TEMPLATE, **composed)
+        self.assertTrue(issubclass(chat.parser_cls, DelegatingParser))
+        answered = chat_answers(chat, engine, fresh, ids)
+        self.assertEqual([answer[:2] for answer in answered],
+                         [("\nabc\n", "\n\nhi")] * 2)
+        self.assertEqual(chat_answers(chat, engine, past, ids), answered)
+        # The grammar a generation is admitted with starts where its turn
+        # leaves reasoning too.
+        for messages in (fresh, past):
+            with self.subTest(admitted=len(messages)):
+                _, _, admitted = _chat_admission((chat, engine), messages=messages)
+                self.assertIs(admitted["reasoning_ended"], False)
+        self.assertEqual(batch_answers(chat, engine, [past, fresh], ids, **composed),
+                         [answered[0][:2]] * 2)
+        reasoning_item = {"type": "reasoning", "id": "rs_1", "summary": [],
+                          "content": [{"type": "reasoning_text", "text": "r1"}]}
+        asked = {"type": "message", "role": "user", "content": "q2"}
+        answered = responses_answers(chat, [asked], ids, reasoning_parser="qwen3")
+        self.assertEqual(
+            [answer[:3] + answer[4:] for answer in answered],
+            [(["reasoning", "message"], "\nabc\n", "\n\nhi", False)] * 2)
+        self.assertEqual(responses_answers(
+            chat, [{"type": "message", "role": "user", "content": "q1"},
+                   reasoning_item, asked], ids, reasoning_parser="qwen3"), answered)
+        for messages in (fresh, past):
+            with self.subTest(derender=len(messages)):
+                self.assertEqual(
+                    derender_answer(chat, messages, ids, OPENER_LEFT_TEMPLATE,
+                                    reasoning_parser="qwen3"),
+                    ("\nabc\n", "\n\nhi"))
+
+        # Each conversation of a batch is read from its own turn: a
+        # continuation whose final message carries reasoning has closed it,
+        # one whose final message carries none has not, and neither's reaches
+        # the other in either order.
+        ids = encode("abc") + [MARKERS["</think>"]] + encode("\n\nhi")
+        unopened = [*fresh, {"role": "assistant", "content": "The ans"}]
+        closed = [*fresh, {"role": "assistant", "content": "The ans",
+                           "reasoning_content": "r"}]
+        alone = {name: batch_answers(chat, engine, [conversation], ids,
+                                     **composed, **continuing)[0]
+                 for name, conversation in (("closed", closed), ("unopened", unopened))}
+        self.assertEqual(alone, {"closed": (None, "abc</think>\n\nhi"),
+                                 "unopened": ("abc", "\n\nhi")})
+        for order in (("closed", "unopened"), ("unopened", "closed")):
+            with self.subTest(order=order):
+                self.assertEqual(
+                    batch_answers(chat, engine,
+                                  [{"closed": closed, "unopened": unopened}[name]
+                                   for name in order], ids, **composed, **continuing),
+                    [alone[name] for name in order])
 
     def test_batch_chat_serves_no_tool_use_and_generates_as_chat_does(self):
         """The batch route serves neither tools nor a stream, and refuses
@@ -2117,15 +2382,16 @@ class ToolOutputParserTest(unittest.TestCase):
         )
         tool = {"type": "function", **TOOL["function"]}
 
-        async def publish(text, finish, prompt, chunk):
+        async def publish(text, finish, prompt, turn, chunk):
             request = ResponsesRequest.model_validate({
                 "model": "unit", "input": "test", "tools": [tool], "kv_scope": "unit",
                 "stream": chunk is not None,
             })
             serving.parser(TOKENIZER, request.tools,
                            chat_template_kwargs=CHAT_TEMPLATE_KWARGS).adjust_request(request)
-            context = SimpleContext(response_parser=serving.parser(
-                TOKENIZER, request.tools, chat_template_kwargs=CHAT_TEMPLATE_KWARGS))
+            context = SimpleContext(
+                turn_token_ids=turn, response_parser=serving.parser(
+                    TOKENIZER, request.tools, chat_template_kwargs=CHAT_TEMPLATE_KWARGS))
             ids, texts = generation(text, None, finish, None)
             step = chunk or len(ids)
 
@@ -2161,38 +2427,43 @@ class ToolOutputParserTest(unittest.TestCase):
                 for item in response.output
             ]
 
-        continued = rendered_prompt(
-            [{"role": "user", "content": "test"},
-             {"role": "assistant", "content": "The ans"}],
-            continue_final=True,
-        )
+        continued_messages = [{"role": "user", "content": "test"},
+                              {"role": "assistant", "content": "The ans"}]
+        continued = rendered_prompt(continued_messages, continue_final=True)
+        open_turn = rendered_turn([{"role": "user", "content": "test"}])
+        continued_turn = rendered_turn(
+            continued_messages, add_generation_prompt=False,
+            continue_final_message=True)
         cut_second = ("plan</think>\n\n" + call("one") + "\n"
                       + "<tool_call>\n<function=write>\n<parameter=text>\ntw")
         cases = {
-            "two calls, the limit cuts the second": (cut_second, "length", OPEN_PROMPT, (
+            "two calls, the limit cuts the second": (
+                cut_second, "length", (OPEN_PROMPT, open_turn), (
                 "incomplete", len(encode("plan")), [
                     ("reasoning", "completed", "plan"),
                     ("message", "completed", "\n\n\n"),
                     ("function_call", "completed", '{"text": "one"}'),
                     ("function_call", "incomplete", '{"text": "tw"}'),
                 ]), ['{"text": "one"}']),
-            "the limit cuts reasoning": ("plan more pla", "length", OPEN_PROMPT, (
+            "the limit cuts reasoning": (
+                "plan more pla", "length", (OPEN_PROMPT, open_turn), (
                 "incomplete", len(encode("plan more pla")),
                 [("reasoning", "incomplete", "plan more pla")]), []),
-            "a continued final message": ("wer is 4.", "stop", continued, (
+            "a continued final message": (
+                "wer is 4.", "stop", (continued, continued_turn), (
                 "completed", 0, [("message", "completed", "wer is 4.")]), []),
             "an opener inside reasoning": (
-                "pl<think>an</think>\n\nok", "stop", OPEN_PROMPT, (
+                "pl<think>an</think>\n\nok", "stop", (OPEN_PROMPT, open_turn), (
                     "completed", len(encode("pl<think>an")), [
                         ("reasoning", "completed", "pl<think>an"),
                         ("message", "completed", "\n\nok"),
                     ]), []),
         }
-        for name, (text, finish, prompt, expected, done) in cases.items():
+        for name, (text, finish, (prompt, turn), expected, done) in cases.items():
             for chunk in (None, 1, 4):
                 with self.subTest(case=name, chunk=chunk):
                     response, arguments_done = asyncio.run(
-                        publish(text, finish, prompt, chunk))
+                        publish(text, finish, prompt, turn, chunk))
                     self.assertEqual(shape(response), expected)
                     if chunk is not None:
                         self.assertEqual(arguments_done, done)

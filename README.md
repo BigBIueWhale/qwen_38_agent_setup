@@ -488,6 +488,7 @@ It is intentionally reconstructed by the ordered, reviewed semantic transformati
 | patches/vllm-forced-tool-choice-is-held-through-reasoning.patch | a07e81d8e4b0a4d354f46886b09c1f4ab4d2e7309b9f1ae8864ef798bb29ff0e |
 | patches/vllm-qwen-format-is-served-as-one-engine.patch | 13b974924d9dcbaa832986f9430948958d50e27f26665bae49b19d0d44b616d4 |
 | patches/vllm-reviewed-tests-declare-their-kv-pool-and-line-of-work.patch | c2a08534d934e8de184f2bd735e54405ced06f4537fc351d8d7fa4c12942fd64 |
+| patches/vllm-generation-starts-where-its-turn-leaves.patch | cf525e82a9f4cb724fcbf30cff9718ef51445ee434a2e52afc41928983196889 |
 
 The reconstructed tree's runtime-source and test changes, new files and
 deletions are counted by ./scripts/build-vllm.sh check, which derives and prints
@@ -545,9 +546,9 @@ Pinned build inputs and products:
 |---|---|
 | Immutable base tag | qwen38-vllm:main-9df9b0b |
 | Immutable base ID | sha256:fa4a002a88b7043a1a89966dea8a500fe9696f84e75730d9da916f916048d401 |
-| Runtime Dockerfile SHA-256 | 9de0f573b4cb9a1c8fffceb2697bbc254b5ba949dd6e54d9403e3c43f3d36b8c |
-| Build verifier SHA-256 | f9312c4e77d078e9ee58d23d2c7865cf73e6ddfff2298b700e7599447cd751eb |
-| Runtime validator SHA-256 | 8aa3ccab31fe3b24f23a006c940bdb7b5c0f91f51f0cc1c0e689d0bc87c1fdba |
+| Runtime Dockerfile SHA-256 | f6aefb95be08b77054433d32bcfb02582a2a349428b8a4f992f309b464cac322 |
+| Build verifier SHA-256 | 7bc49b79de9d3482a39e88e3baea964924bed5b430f2fe842745aecd3e1f9b9a |
+| Runtime validator SHA-256 | 7bf998f3adb4e877ba11c4ff1e09faf910635702cde77add5d055ae0fde73525 |
 
 The runtime image's profile, tag and archive name, which every release advances
 together, are declared in `config/runtime-v1.sh`, and the archive lives under
@@ -1515,11 +1516,18 @@ The Qwen format is served as one engine. The two parsers the launch names are bo
 adapters of one parser engine, `Qwen3Parser`, and serving builds that engine as the
 parser (`Qwen3ServedParser`), with the two bound where the serving layer reads a
 launch's parsers: one pass over each generation decides reasoning, content and
-calls, beginning where the rendered prompt leaves reasoning -- inside it after every
-generation prompt the served template writes, and outside it after a prompt that
-closed it, such as a continued final message, whose generation is then content from
-its first token, read by the same `is_reasoning_end` the structured-output gate
-reads. Its tool grammar is armed by the function every composed parser arms with
+calls, beginning where the turn the rendered prompt continues leaves reasoning --
+inside it after every generation prompt the served template writes, and outside it
+after a continued final message that closed it, whose generation is then content from
+its first token, read by the same `is_reasoning_end` the grammar a generation is
+admitted with reads. The turn is what the template wrote for the generation: what
+rendering the conversation adds to rendering the messages before that turn with no
+generation prompt -- the generation prompt of a new turn, or the final message a
+continuation continues -- so a past turn's `</think>` never decides where a new
+generation starts, on any route or in the grammar. A template whose rendering does not
+begin with its rendering of the messages before the turn is refused. A chat renderer
+other than the HF one states no turn of its own, and its whole prompt is read as the
+turn. Its tool grammar is armed by the function every composed parser arms with
 (`apply_tool_structural_tag`), from the same decision of what the grammar covers.
 Every other configuration -- parsers of two different engines, either kind of
 parser served alone, a parser not built on the engine -- is served by the composed

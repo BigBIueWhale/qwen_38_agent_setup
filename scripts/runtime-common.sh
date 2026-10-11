@@ -935,6 +935,8 @@ assert_running_profile() {
       /usr/local/lib/python3.12/dist-packages/vllm/renderers/base.py \
       /usr/local/lib/python3.12/dist-packages/vllm/renderers/online_derenderer.py \
       /usr/local/lib/python3.12/dist-packages/vllm/entrypoints/openai/completion/serving.py \
+      /usr/local/lib/python3.12/dist-packages/vllm/inputs/engine.py \
+      /usr/local/lib/python3.12/dist-packages/vllm/inputs/llm.py \
       /usr/local/lib/python3.12/dist-packages/vllm/entrypoints/openai/chat_completion/api_router.py \
       /usr/local/lib/python3.12/dist-packages/vllm/entrypoints/openai/chat_completion/batch_serving.py \
       /usr/local/lib/python3.12/dist-packages/vllm/entrypoints/openai/completion/api_router.py \
@@ -1043,6 +1045,8 @@ assert_running_profile() {
     "${BASE_RENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/base.py \
     "${ONLINE_DERENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/online_derenderer.py \
     "${COMPLETION_SERVING_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/entrypoints/openai/completion/serving.py \
+    "${INPUTS_ENGINE_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/inputs/engine.py \
+    "${INPUTS_LLM_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/inputs/llm.py \
     "${CHAT_API_ROUTER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/entrypoints/openai/chat_completion/api_router.py \
     "${CHAT_BATCH_SERVING_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/entrypoints/openai/chat_completion/batch_serving.py \
     "${COMPLETION_API_ROUTER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/entrypoints/openai/completion/api_router.py \

@@ -192,6 +192,7 @@ PRIORITY_REFUSED_PATCH_FILE="${PROJECT_DIR}/patches/vllm-priority-is-refused-whe
 FORCED_CHOICE_THROUGH_REASONING_PATCH_FILE="${PROJECT_DIR}/patches/vllm-forced-tool-choice-is-held-through-reasoning.patch"
 QWEN_ONE_ENGINE_PATCH_FILE="${PROJECT_DIR}/patches/vllm-qwen-format-is-served-as-one-engine.patch"
 REVIEWED_TESTS_KV_DECLARATIONS_PATCH_FILE="${PROJECT_DIR}/patches/vllm-reviewed-tests-declare-their-kv-pool-and-line-of-work.patch"
+GENERATION_TURN_PATCH_FILE="${PROJECT_DIR}/patches/vllm-generation-starts-where-its-turn-leaves.patch"
 
 if [[ ! -f "${DEPLOYMENT_INPUT_MANIFEST}" || -L "${DEPLOYMENT_INPUT_MANIFEST}" ]]; then
   echo "Deployment-input manifest is missing or is not a regular non-symlink file." >&2
@@ -350,7 +351,8 @@ printf '%s  %s\n' \
   "${PRIORITY_REFUSED_PATCH_DIFF_SHA256}" "${PRIORITY_REFUSED_PATCH_FILE}" \
   "${FORCED_CHOICE_THROUGH_REASONING_PATCH_DIFF_SHA256}" "${FORCED_CHOICE_THROUGH_REASONING_PATCH_FILE}" \
   "${QWEN_ONE_ENGINE_PATCH_DIFF_SHA256}" "${QWEN_ONE_ENGINE_PATCH_FILE}" \
-  "${REVIEWED_TESTS_KV_DECLARATIONS_PATCH_DIFF_SHA256}" "${REVIEWED_TESTS_KV_DECLARATIONS_PATCH_FILE}" | \
+  "${REVIEWED_TESTS_KV_DECLARATIONS_PATCH_DIFF_SHA256}" "${REVIEWED_TESTS_KV_DECLARATIONS_PATCH_FILE}" \
+  "${GENERATION_TURN_PATCH_DIFF_SHA256}" "${GENERATION_TURN_PATCH_FILE}" | \
   sha256sum --check --strict
 
 printf '%s  %s\n' \
@@ -738,6 +740,10 @@ image_build_options=(
   --build-arg "GENERATE_RESULT_PATCH_DIFF_SHA256=${GENERATE_RESULT_PATCH_DIFF_SHA256}"
   --build-arg "COMPLETION_SERVING_UPSTREAM_FILE_SHA256=${COMPLETION_SERVING_UPSTREAM_FILE_SHA256}"
   --build-arg "COMPLETION_SERVING_PATCHED_FILE_SHA256=${COMPLETION_SERVING_PATCHED_FILE_SHA256}"
+  --build-arg "INPUTS_ENGINE_UPSTREAM_FILE_SHA256=${INPUTS_ENGINE_UPSTREAM_FILE_SHA256}"
+  --build-arg "INPUTS_ENGINE_PATCHED_FILE_SHA256=${INPUTS_ENGINE_PATCHED_FILE_SHA256}"
+  --build-arg "INPUTS_LLM_UPSTREAM_FILE_SHA256=${INPUTS_LLM_UPSTREAM_FILE_SHA256}"
+  --build-arg "INPUTS_LLM_PATCHED_FILE_SHA256=${INPUTS_LLM_PATCHED_FILE_SHA256}"
   --build-arg "CHAT_API_ROUTER_UPSTREAM_FILE_SHA256=${CHAT_API_ROUTER_UPSTREAM_FILE_SHA256}"
   --build-arg "CHAT_API_ROUTER_PATCHED_FILE_SHA256=${CHAT_API_ROUTER_PATCHED_FILE_SHA256}"
   --build-arg "CHAT_BATCH_SERVING_UPSTREAM_FILE_SHA256=${CHAT_BATCH_SERVING_UPSTREAM_FILE_SHA256}"
@@ -1385,6 +1391,8 @@ actual_installed_report="$(
     /usr/local/lib/python3.12/dist-packages/vllm/renderers/base.py \
     /usr/local/lib/python3.12/dist-packages/vllm/renderers/online_derenderer.py \
     /usr/local/lib/python3.12/dist-packages/vllm/entrypoints/openai/completion/serving.py \
+    /usr/local/lib/python3.12/dist-packages/vllm/inputs/engine.py \
+    /usr/local/lib/python3.12/dist-packages/vllm/inputs/llm.py \
     /usr/local/lib/python3.12/dist-packages/vllm/entrypoints/openai/chat_completion/api_router.py \
     /usr/local/lib/python3.12/dist-packages/vllm/entrypoints/openai/chat_completion/batch_serving.py \
     /usr/local/lib/python3.12/dist-packages/vllm/entrypoints/openai/completion/api_router.py \
@@ -1493,6 +1501,8 @@ expected_installed_report="$(printf '%s  %s\n' \
   "${BASE_RENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/base.py \
   "${ONLINE_DERENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/online_derenderer.py \
   "${COMPLETION_SERVING_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/entrypoints/openai/completion/serving.py \
+  "${INPUTS_ENGINE_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/inputs/engine.py \
+  "${INPUTS_LLM_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/inputs/llm.py \
   "${CHAT_API_ROUTER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/entrypoints/openai/chat_completion/api_router.py \
   "${CHAT_BATCH_SERVING_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/entrypoints/openai/chat_completion/batch_serving.py \
   "${COMPLETION_API_ROUTER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/entrypoints/openai/completion/api_router.py \
