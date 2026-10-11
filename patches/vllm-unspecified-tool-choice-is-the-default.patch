@@ -447,10 +447,10 @@ index 370462c49110f7c11aa2f2b649b3c1c848f57eda..39bb576f4f46d46eafbc8ba18b154249
                  and tool_parser_cls
              ):
 diff --git a/vllm/parser/abstract_parser.py b/vllm/parser/abstract_parser.py
-index 87416b6b5e1291555244383c47f65da5a2cbd2ed..c011a54b2bd565e27ce88a3b509eae4013a86162 100644
+index 48cfe0cf526a5c82eb253a8a1cb51531a7e59ca1..7ec204e85e3f3cd2bcd6fd9f5707274707468a8f 100644
 --- a/vllm/parser/abstract_parser.py
 +++ b/vllm/parser/abstract_parser.py
-@@ -621,7 +621,6 @@ class DelegatingParser(Parser):
+@@ -637,7 +637,6 @@ class DelegatingParser(Parser):
          is_required_tool_choice = request.tool_choice == "required"
          is_auto_tool_choice = enable_auto_tools and (
              request.tool_choice == "auto"

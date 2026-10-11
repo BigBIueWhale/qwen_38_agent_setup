@@ -91474,7 +91474,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '                        request_id=internal_req_id,\n'})},
  {'name': 'tool-output-completion',
   'review_patch': 'patches/vllm-tool-output-completion.patch',
-  'review_sha256': '14fe08ae3de2e4ac941224247174960fe61dc71634f6d6c3b1aa853850fd8db5',
+  'review_sha256': '8e175a50c65e54ca27a2ee3bf6caa937f4c45b5827b4f9d8f132cd8f9cc709c2',
   'files': ({'path': 'tests/entrypoints/openai/chat_completion/test_parallel_tool_call_integrity.py',
              'before_sha256': 'a4a6547338dbf625e3041e2578f2a8e314aa14d1520468c69ee17ff22998d9a2',
              'after_sha256': 'e290f2c4df7bd842594db1fb4e66bf713bc6ff653cbadc8877958a955c0fa4c4'},
@@ -91507,7 +91507,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'after_sha256': '49998cc2e115d7510cca113b516c3ce57f8d9ad851ac43a2e22b7ae32f228404'},
             {'path': 'vllm/parser/abstract_parser.py',
              'before_sha256': '84891751517483beb28eb9956d6a39af65ee16fc8085c5500ac982e7bd0bae8a',
-             'after_sha256': '5cfff0a45f292313ff633a1b71d1cf3f32369ae62b41d972ce80a238bc6005c0'},
+             'after_sha256': '24d3cb3e0c9da7b3744652f8963bafca7a9f306787e4cc43780144de44da89e6'},
             {'path': 'vllm/parser/engine/adapters.py',
              'before_sha256': '615ac704490a6b6431ab88a1fa5d1c6887e2fb2d0b62b1e8c5c5bd46fa9aa3a5',
              'after_sha256': '111149dc91d9fc0de78eb719154521d1e41a1e1326013b5b7ce2c42bcf92f241'},
@@ -91558,7 +91558,13 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'after_sha256': '3568a92c47069aab37b11a11a4bd0fe1b38216cc667106f440a6b0742f7d9659'},
             {'path': 'vllm/parser/mistral.py',
              'before_sha256': '2dd6c1e66dda52fd214ca68fce30bc2d3ab985ca0dd9cf77fb1aeeb6e43d844a',
-             'after_sha256': '7a3a5bcbec68207c6cf594cef51fa347b99388d8ee8a8d786f9eec0bd0c5bb16'}),
+             'after_sha256': '7a3a5bcbec68207c6cf594cef51fa347b99388d8ee8a8d786f9eec0bd0c5bb16'},
+            {'path': 'tests/parser/engine/test_parser_engine.py',
+             'before_sha256': 'e78d3a02da16759ee0418fee58ff2c550ca29a9dc0035bd892ebd4fae7369066',
+             'after_sha256': 'd6f09273319ee719e853da50f6c7cbe29fa9283ab09440f764fa278d1f66b959'},
+            {'path': 'vllm/parser/harmony.py',
+             'before_sha256': '9dbaf2b2797e36864780267660c63a479a1d9953f58e24d7d66c9d3f47f39685',
+             'after_sha256': 'ad25f6c46c2840e238a6ca98390fb260cdba6806860fc225dfea1a7704342a10'}),
   'edits': ({'name': 'tests/entrypoints/openai/chat_completion/test_parallel_tool_call_integrity.py:landmark-1',
              'path': 'tests/entrypoints/openai/chat_completion/test_parallel_tool_call_integrity.py',
              'before': '    return serving\n'
@@ -94623,6 +94629,78 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '    @abstractmethod\n'},
             {'name': 'vllm/parser/abstract_parser.py:landmark-5',
              'path': 'vllm/parser/abstract_parser.py',
+             'before': '    values (no reasoning extraction, no tool calls).\n'
+                       '    """\n'
+                       '\n'
+                       '    def extract_reasoning(\n'
+                       '        self,\n',
+             'after': '    values (no reasoning extraction, no tool calls).\n'
+                      '    """\n'
+                      '\n'
+                      '    def __init_subclass__(cls, **kwargs: object) -> None:\n'
+                      '        super().__init_subclass__(**kwargs)\n'
+                      '        # Every route parses a complete generation through '
+                      'parse_output, never\n'
+                      "        # through parse, and this class's parse_output reads it "
+                      'with the\n'
+                      '        # composed reasoning and tool parsers. A subclass that '
+                      'reads its output\n'
+                      '        # its own way, in parse, would be served by the '
+                      'composition instead.\n'
+                      '        if "parse" in cls.__dict__ and (\n'
+                      '            cls.parse_output is DelegatingParser.parse_output\n'
+                      '        ):\n'
+                      '            raise TypeError(\n'
+                      '                f"{cls.__name__} defines parse, which no route '
+                      'calls, and takes "\n'
+                      '                "DelegatingParser.parse_output, which reads a '
+                      'complete "\n'
+                      '                "generation with the composed reasoning and '
+                      'tool parsers "\n'
+                      '                "instead: define the parse_output it is served '
+                      'by."\n'
+                      '            )\n'
+                      '\n'
+                      '    def extract_reasoning(\n'
+                      '        self,\n',
+             'review_before': '    values (no reasoning extraction, no tool calls).\n'
+                              '    """\n'
+                              '\n'
+                              '    def extract_reasoning(\n'
+                              '        self,\n',
+             'review_after': '    values (no reasoning extraction, no tool calls).\n'
+                             '    """\n'
+                             '\n'
+                             '    def __init_subclass__(cls, **kwargs: object) -> '
+                             'None:\n'
+                             '        super().__init_subclass__(**kwargs)\n'
+                             '        # Every route parses a complete generation '
+                             'through parse_output, never\n'
+                             "        # through parse, and this class's parse_output "
+                             'reads it with the\n'
+                             '        # composed reasoning and tool parsers. A '
+                             'subclass that reads its output\n'
+                             '        # its own way, in parse, would be served by the '
+                             'composition instead.\n'
+                             '        if "parse" in cls.__dict__ and (\n'
+                             '            cls.parse_output is '
+                             'DelegatingParser.parse_output\n'
+                             '        ):\n'
+                             '            raise TypeError(\n'
+                             '                f"{cls.__name__} defines parse, which no '
+                             'route calls, and takes "\n'
+                             '                "DelegatingParser.parse_output, which '
+                             'reads a complete "\n'
+                             '                "generation with the composed reasoning '
+                             'and tool parsers "\n'
+                             '                "instead: define the parse_output it is '
+                             'served by."\n'
+                             '            )\n'
+                             '\n'
+                             '    def extract_reasoning(\n'
+                             '        self,\n'},
+            {'name': 'vllm/parser/abstract_parser.py:landmark-6',
+             'path': 'vllm/parser/abstract_parser.py',
              'before': '        state.history_tool_call_cnt += 1\n'
                        '        return tool_call_id\n'
                        '\n'
@@ -94685,7 +94763,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '\n'
                              '    def _content_token_ids(\n'
                              '        self, model_output_token_ids: Sequence[int]\n'},
-            {'name': 'vllm/parser/abstract_parser.py:landmark-6',
+            {'name': 'vllm/parser/abstract_parser.py:landmark-7',
              'path': 'vllm/parser/abstract_parser.py',
              'before': '        content: str | None,\n'
                        '        request: ChatCompletionRequest | ResponsesRequest,\n'
@@ -94725,7 +94803,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '        tool_parser = self._tool_parser\n'
                              '        if tool_parser is None:\n'
                              '            return [], content\n'},
-            {'name': 'vllm/parser/abstract_parser.py:landmark-7',
+            {'name': 'vllm/parser/abstract_parser.py:landmark-8',
              'path': 'vllm/parser/abstract_parser.py',
              'before': '            content = None\n'
                        '        elif is_auto_tool_choice:\n'
@@ -94812,7 +94890,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '                tool_calls.extend(\n'
                              '                    FunctionCall(\n'
                              '                        id=tc.id,\n'},
-            {'name': 'vllm/parser/abstract_parser.py:landmark-8',
+            {'name': 'vllm/parser/abstract_parser.py:landmark-9',
              'path': 'vllm/parser/abstract_parser.py',
              'before': '            content=content,\n'
                        '            request=request,\n'
@@ -98467,7 +98545,193 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              'output_terminal\n'
                              '        )\n'
                              '\n'
-                             '    def _legacy_extract_tool_calls(\n'})},
+                             '    def _legacy_extract_tool_calls(\n'},
+            {'name': 'tests/parser/engine/test_parser_engine.py:landmark-1',
+             'path': 'tests/parser/engine/test_parser_engine.py',
+             'before': '    return req\n'
+                       '\n'
+                       '\n'
+                       'class TestAdapterFinishOnStreamEnd:\n'
+                       '    """Engine adapters must flush buffered text when streaming '
+                       'ends.\n'
+                       '\n',
+             'after': '    return req\n'
+                      '\n'
+                      '\n'
+                      'def '
+                      'test_a_delegating_parser_reading_its_own_output_names_its_parse_output():\n'
+                      '    """Every route parses a complete generation through '
+                      'parse_output, never\n'
+                      '    through parse, and DelegatingParser.parse_output reads it '
+                      'with the composed\n'
+                      '    reasoning and tool parsers. A subclass that reads its '
+                      'output its own way,\n'
+                      '    in parse alone, would be served by the composition instead, '
+                      'so it cannot\n'
+                      '    be defined."""\n'
+                      '    with pytest.raises(TypeError, match="define the '
+                      'parse_output it is served by"):\n'
+                      '\n'
+                      '        class _ReadsItsOwnWay(DelegatingParser):\n'
+                      '            def parse(\n'
+                      '                self,\n'
+                      '                model_output,\n'
+                      '                request,\n'
+                      '                enable_auto_tools=False,\n'
+                      '                model_output_token_ids=(),\n'
+                      '            ):\n'
+                      '                raise AssertionError("no route calls parse")\n'
+                      '\n'
+                      '\n'
+                      'class TestAdapterFinishOnStreamEnd:\n'
+                      '    """Engine adapters must flush buffered text when streaming '
+                      'ends.\n'
+                      '\n',
+             'review_before': '    return req\n'
+                              '\n'
+                              '\n'
+                              'class TestAdapterFinishOnStreamEnd:\n'
+                              '    """Engine adapters must flush buffered text when '
+                              'streaming ends.\n'
+                              '\n',
+             'review_after': '    return req\n'
+                             '\n'
+                             '\n'
+                             'def '
+                             'test_a_delegating_parser_reading_its_own_output_names_its_parse_output():\n'
+                             '    """Every route parses a complete generation through '
+                             'parse_output, never\n'
+                             '    through parse, and DelegatingParser.parse_output '
+                             'reads it with the composed\n'
+                             '    reasoning and tool parsers. A subclass that reads '
+                             'its output its own way,\n'
+                             '    in parse alone, would be served by the composition '
+                             'instead, so it cannot\n'
+                             '    be defined."""\n'
+                             '    with pytest.raises(TypeError, match="define the '
+                             'parse_output it is served by"):\n'
+                             '\n'
+                             '        class _ReadsItsOwnWay(DelegatingParser):\n'
+                             '            def parse(\n'
+                             '                self,\n'
+                             '                model_output,\n'
+                             '                request,\n'
+                             '                enable_auto_tools=False,\n'
+                             '                model_output_token_ids=(),\n'
+                             '            ):\n'
+                             '                raise AssertionError("no route calls '
+                             'parse")\n'
+                             '\n'
+                             '\n'
+                             'class TestAdapterFinishOnStreamEnd:\n'
+                             '    """Engine adapters must flush buffered text when '
+                             'streaming ends.\n'
+                             '\n'},
+            {'name': 'vllm/parser/harmony.py:landmark-1',
+             'path': 'vllm/parser/harmony.py',
+             'before': ')\n'
+                       'from vllm.entrypoints.openai.responses.protocol import '
+                       'ResponsesRequest\n'
+                       'from vllm.logger import init_logger\n'
+                       'from vllm.parser.abstract_parser import DelegatingParser\n'
+                       'from vllm.reasoning.gptoss_reasoning_parser import '
+                       'GptOssReasoningParser\n'
+                       'from vllm.sampling_params import StructuredOutputsParams\n'
+                       'from vllm.tool_parsers.gptoss_tool_parser import '
+                       'GptOssToolParser\n',
+             'after': ')\n'
+                      'from vllm.entrypoints.openai.responses.protocol import '
+                      'ResponsesRequest\n'
+                      'from vllm.logger import init_logger\n'
+                      'from vllm.parser.abstract_parser import DelegatingParser, '
+                      'Parser\n'
+                      'from vllm.reasoning.gptoss_reasoning_parser import '
+                      'GptOssReasoningParser\n'
+                      'from vllm.sampling_params import StructuredOutputsParams\n'
+                      'from vllm.tool_parsers.gptoss_tool_parser import '
+                      'GptOssToolParser\n',
+             'review_before': ')\n'
+                              'from vllm.entrypoints.openai.responses.protocol import '
+                              'ResponsesRequest\n'
+                              'from vllm.logger import init_logger\n'
+                              'from vllm.parser.abstract_parser import '
+                              'DelegatingParser\n'
+                              'from vllm.reasoning.gptoss_reasoning_parser import '
+                              'GptOssReasoningParser\n'
+                              'from vllm.sampling_params import '
+                              'StructuredOutputsParams\n'
+                              'from vllm.tool_parsers.gptoss_tool_parser import '
+                              'GptOssToolParser\n',
+             'review_after': ')\n'
+                             'from vllm.entrypoints.openai.responses.protocol import '
+                             'ResponsesRequest\n'
+                             'from vllm.logger import init_logger\n'
+                             'from vllm.parser.abstract_parser import '
+                             'DelegatingParser, Parser\n'
+                             'from vllm.reasoning.gptoss_reasoning_parser import '
+                             'GptOssReasoningParser\n'
+                             'from vllm.sampling_params import '
+                             'StructuredOutputsParams\n'
+                             'from vllm.tool_parsers.gptoss_tool_parser import '
+                             'GptOssToolParser\n'},
+            {'name': 'vllm/parser/harmony.py:landmark-2',
+             'path': 'vllm/parser/harmony.py',
+             'before': '        content = "\\n".join(content_parts) or None\n'
+                       '        return reasoning, content, tool_calls or None\n'
+                       '\n'
+                       '    def parse_delta(\n'
+                       '        self,\n'
+                       '        delta_text: str,\n',
+             'after': '        content = "\\n".join(content_parts) or None\n'
+                      '        return reasoning, content, tool_calls or None\n'
+                      '\n'
+                      '    # Harmony reads a whole generation from its token ids, as '
+                      'parse_delta reads\n'
+                      '    # it chunk by chunk: neither the prompt nor the terminal '
+                      'changes what it\n'
+                      '    # reads, and a generation cut short leaves the reader in a '
+                      'state flush\n'
+                      '    # returns as the raw output. A complete generation is '
+                      'therefore parsed by\n'
+                      '    # parse, as Parser.parse_output parses every format whose '
+                      'parse_delta reads\n'
+                      '    # nothing from the prompt, and not by the composition '
+                      "DelegatingParser's\n"
+                      '    # parse_output reads with, whose tool parser here is a '
+                      'stub.\n'
+                      '    parse_output = Parser.parse_output\n'
+                      '\n'
+                      '    def parse_delta(\n'
+                      '        self,\n'
+                      '        delta_text: str,\n',
+             'review_before': '        content = "\\n".join(content_parts) or None\n'
+                              '        return reasoning, content, tool_calls or None\n'
+                              '\n'
+                              '    def parse_delta(\n'
+                              '        self,\n'
+                              '        delta_text: str,\n',
+             'review_after': '        content = "\\n".join(content_parts) or None\n'
+                             '        return reasoning, content, tool_calls or None\n'
+                             '\n'
+                             '    # Harmony reads a whole generation from its token '
+                             'ids, as parse_delta reads\n'
+                             '    # it chunk by chunk: neither the prompt nor the '
+                             'terminal changes what it\n'
+                             '    # reads, and a generation cut short leaves the '
+                             'reader in a state flush\n'
+                             '    # returns as the raw output. A complete generation '
+                             'is therefore parsed by\n'
+                             '    # parse, as Parser.parse_output parses every format '
+                             'whose parse_delta reads\n'
+                             '    # nothing from the prompt, and not by the '
+                             "composition DelegatingParser's\n"
+                             '    # parse_output reads with, whose tool parser here is '
+                             'a stub.\n'
+                             '    parse_output = Parser.parse_output\n'
+                             '\n'
+                             '    def parse_delta(\n'
+                             '        self,\n'
+                             '        delta_text: str,\n'})},
  {'name': 'one-way-thinking-boundary',
   'review_patch': 'patches/vllm-one-way-thinking-boundary.patch',
   'review_sha256': '0d438c545d4d49f159dd76e6d709e43fad0434c4a8e46c1abd330d7ee87ff9d3',
@@ -107638,7 +107902,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              'SCHEMA_CASES = [\n'})},
  {'name': 'qwen-owned-tool-grammar',
   'review_patch': 'patches/vllm-qwen-owned-tool-grammar.patch',
-  'review_sha256': '37e9af5982e8616eecbf7a79304bb6653cbf71edb04b524bd463ba378bc3c7c0',
+  'review_sha256': '5b8ea0438841b644a458226f2f8f2fe7bc3c596d2c2d2966a183d96593f8f6cc',
   'files': ({'path': 'vllm/tool_parsers/structural_tag_registry.py',
              'before_sha256': 'b6ddd5a890f31922b2f23cc7b84fd39b42783f65c8db121ba3d402b1e3266288',
              'after_sha256': '3ecad1cf14c4b586fdcc4b86d143d7aa033f39fced0f5971b231aac237b74aa3'},
@@ -107655,8 +107919,8 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'before_sha256': 'bd67af994d9d155b88a2071f180a6fd56fc67cbe5c423090b215568f632c5bca',
              'after_sha256': 'da1a123dd3df8e22cfdf5b5fa10c13198cc82b295294d0fb5933beff09e2b86f'},
             {'path': 'vllm/parser/harmony.py',
-             'before_sha256': '9dbaf2b2797e36864780267660c63a479a1d9953f58e24d7d66c9d3f47f39685',
-             'after_sha256': '6111940bcc1a8d588650e926a4e4146d676836e66466aa3afbd2549f65061b6f'},
+             'before_sha256': 'ad25f6c46c2840e238a6ca98390fb260cdba6806860fc225dfea1a7704342a10',
+             'after_sha256': '6a72529cb4c3a8b31a8be07c309f3faeff2421f3f1a53d08a28f116d02d18231'},
             {'path': 'vllm/parser/mistral.py',
              'before_sha256': '7a3a5bcbec68207c6cf594cef51fa347b99388d8ee8a8d786f9eec0bd0c5bb16',
              'after_sha256': '50126604b512f6a993e03137c8f5fd5f002925be66653653c0db2d60b98a7022'},
@@ -135944,7 +136208,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              'int:\n'})},
  {'name': 'generated-tokens-survive-parsing',
   'review_patch': 'patches/vllm-generated-tokens-survive-parsing.patch',
-  'review_sha256': 'ab6849c64ceb2f51879c9a6a8d8ce806f8e9b765035efff75ec8faa261dcbaab',
+  'review_sha256': 'e33f731ec7fd55180715a9e6af456151fc7931d3d156f605499c0f5e16cb0cfd',
   'files': ({'path': 'tests/parser/engine/test_deepseek_v4.py',
              'before_sha256': '6de6f7aaa3e8ff7fb058ac933cbf9ab2467a78bbe63659763729cbaa0bb488b4',
              'after_sha256': 'c4b1aad15dbaef851b7c76cd4e6a97e90df3316629dcb3fbf89da7473ec2953c'},
@@ -135952,8 +136216,8 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'before_sha256': '1d0512d35446d2ae4c7c045bfa5b81fd07f24c8678ec1509c0ecdf49f2441305',
              'after_sha256': '572f6a6e5f448861276bf272ec8b4be14434a9fd31312d087230f682a18f5e3e'},
             {'path': 'tests/parser/engine/test_parser_engine.py',
-             'before_sha256': 'e78d3a02da16759ee0418fee58ff2c550ca29a9dc0035bd892ebd4fae7369066',
-             'after_sha256': '6546143c7cadd640eb6777d2cd326a07fac755f683299f1dfa3e1f61d5c049fa'},
+             'before_sha256': 'd6f09273319ee719e853da50f6c7cbe29fa9283ab09440f764fa278d1f66b959',
+             'after_sha256': '21edc5f3b5ff0981ef63574f90e6c3050a633baf0e50ff2c6f071f0375b5b06a'},
             {'path': 'tests/parser/engine/test_qwen3_reasoning.py',
              'before_sha256': '60a31db16f2b621403b9b2b5259407a44a5ce1e9e79b62e2c27f1cf505a4db21',
              'after_sha256': '66b57e6eb6563bf5210ed864baf0658a5683dec42f30d0b9fb671cceeee1051f'},
@@ -139256,7 +139520,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '                # non-reasoning outputs.\n'})},
  {'name': 'unspecified-tool-choice-is-the-default',
   'review_patch': 'patches/vllm-unspecified-tool-choice-is-the-default.patch',
-  'review_sha256': 'cc4008880d52c5d01292252b237bdb1a1260b59ee2e68e023b7429dd9ae0ab50',
+  'review_sha256': 'ca12d7491b3635e6a970ff7f47c0624fc189e3f1bec97a08822f67227b4e1f20',
   'files': ({'path': 'tests/entrypoints/anthropic/test_anthropic_messages_conversion.py',
              'before_sha256': 'c9e0ceeaea3ef19464f1d0f16c86bfb40b96747a336a7c7ee6430b7c25d60243',
              'after_sha256': '30e03a0608325ec676971d1a02a04512004a3d61cb07875cbb36458162a94007'},
@@ -139276,8 +139540,8 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'before_sha256': '1523baae1dc3b83e5c026ac32d957cb905ae8a9f052675690b198ea0689cc5b9',
              'after_sha256': '1cb92c8486cb36ec85cbf9f1af172c91815d6c8e2da2336828c25d6c7432f39e'},
             {'path': 'vllm/parser/abstract_parser.py',
-             'before_sha256': '5cfff0a45f292313ff633a1b71d1cf3f32369ae62b41d972ce80a238bc6005c0',
-             'after_sha256': 'eaffc8cd7340c05b76e5c3bc3541e65e327aa00927b7119d29b92a33d7c845ec'},
+             'before_sha256': '24d3cb3e0c9da7b3744652f8963bafca7a9f306787e4cc43780144de44da89e6',
+             'after_sha256': 'baa3b48da2a4bd3344834f91f2112cca76fe4ebf87e9952f03b101266af85656'},
             {'path': 'vllm/parser/mistral.py',
              'before_sha256': '50126604b512f6a993e03137c8f5fd5f002925be66653653c0db2d60b98a7022',
              'after_sha256': 'ad2f1229f172cacedce5de96693bc27e98f800cad2e5fb4ca3286de650f24552'},
@@ -141125,7 +141389,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '    ]))\n'})},
  {'name': 'responses-tools-are-one-function-list',
   'review_patch': 'patches/vllm-responses-tools-are-one-function-list.patch',
-  'review_sha256': '2959a058baee008951b971b97d8a0349501c2bbc7abf27eec1368f8e0c65d216',
+  'review_sha256': 'b9202e06e280398811f9602bcb9928d4bc83fa0a8cce3e3a10c8ba8b813542bb',
   'files': ({'path': 'tests/tool_parsers/test_structural_tag_registry.py',
              'before_sha256': '57d7d1e7bb5df1d4218952ed1e0008407403709eccab72dfbaa0668ff4c71d4f',
              'after_sha256': 'ad1bac3f0ead59ff5485e7cc19e89ead1219ada03bfae0aad9671c3466a1a7df'},
@@ -141142,8 +141406,8 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'before_sha256': 'be5f27d4d169c32717203d4cd02a624d33b0604a016dbb1e61cb7b6f0614fd8f',
              'after_sha256': 'f9be4f4ad445c92ad456e4cfe5ef220f001da85d68ff0c49560810f9753d81b2'},
             {'path': 'vllm/parser/abstract_parser.py',
-             'before_sha256': 'eaffc8cd7340c05b76e5c3bc3541e65e327aa00927b7119d29b92a33d7c845ec',
-             'after_sha256': '5b7b7af61b3b5b91b02d77607446b6820eecf337958d2eb07cbf1f9a9f2901c9'},
+             'before_sha256': 'baa3b48da2a4bd3344834f91f2112cca76fe4ebf87e9952f03b101266af85656',
+             'after_sha256': '80a8c5fb29e382a3acefd2173f2c6a60c1959fe7689db6cc3dd7f1b5dc0b96ac'},
             {'path': 'vllm/tool_parsers/structural_tag_registry.py',
              'before_sha256': '8476cc23adca6f0af75d4a4fee0309d5f10b6fa6b5df0560c46ea9ab351e9eda',
              'after_sha256': '114ae35d93497b1627826e2a2ab6dbeb62ee973d0221801b8e3fef07dbc06621'},
@@ -144283,7 +144547,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '@pytest.mark.asyncio\n'})},
  {'name': 'batch-parse-starts-where-the-prompt-leaves',
   'review_patch': 'patches/vllm-batch-parse-starts-where-the-prompt-leaves.patch',
-  'review_sha256': '406967661cca86d463589a924a68420606de9401f775c632028d86d89a994efd',
+  'review_sha256': 'dfb567c2dc26619754aa5d3e9475e1176ee6c1cf62956aea6d54d0c4a9d3e1b4',
   'files': ({'path': 'tests/entrypoints/openai/responses/test_parsable_context_unit.py',
              'before_sha256': '8fd0bd655d13abdc9fe03e1c0bb0625225431624db8257e1db07c00ac3da2779',
              'after_sha256': '95f50d93d97370d426319b5dc94fce55b9cbca4ce9b3b95a930e42990dcbf4a2'},
@@ -144315,8 +144579,8 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'before_sha256': '38d4947bcceb4b6c20270485ac3cd4f68e9907dc0fe2f3a725c6baa419ff14a7',
              'after_sha256': 'a86dbdced94dccaad07bc7bb2dfb8ddcda5693b08efa7332e042ed74bd08605e'},
             {'path': 'vllm/parser/abstract_parser.py',
-             'before_sha256': '5b7b7af61b3b5b91b02d77607446b6820eecf337958d2eb07cbf1f9a9f2901c9',
-             'after_sha256': 'c12de53fc081a75a87cf52a21055cb03a3f1fd2f7dd14bd976af6799e75aeacb'},
+             'before_sha256': '80a8c5fb29e382a3acefd2173f2c6a60c1959fe7689db6cc3dd7f1b5dc0b96ac',
+             'after_sha256': 'f3099e1e0a492ef866d827dab38413e5d091aae0cef5197eadc28470ff3cd962'},
             {'path': 'vllm/parser/engine/parser_engine.py',
              'before_sha256': 'a868ba32cfea9c2e685b78a4fd505ba42f9616db0b3b15e828ac3a4b6eafcf8c',
              'after_sha256': 'c16a765917aa45519a82c681def062a50a9a653e13c353cd6eb0468a7ae1fc0f'},
@@ -179073,13 +179337,13 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '\n'})},
  {'name': 'forced-tool-choice-is-held-through-reasoning',
   'review_patch': 'patches/vllm-forced-tool-choice-is-held-through-reasoning.patch',
-  'review_sha256': '3316ee1758c01e36f478b7ec7bf810b82e13ba11ee686b22a3ec521deb451852',
+  'review_sha256': 'b8df16c9d3d33d2d9f57cdd045cdfaaeb9b6e6c3056b1fff95187214a8e6aa01',
   'files': ({'path': 'tests/v1/structured_output/test_forced_choice_holds_through_reasoning.py',
              'before_sha256': None,
              'after_sha256': '17f54d7b4e48c1ab130660d11c61358ff81d6226cc53708de3e9c63e6e38869a'},
             {'path': 'vllm/parser/abstract_parser.py',
-             'before_sha256': 'c12de53fc081a75a87cf52a21055cb03a3f1fd2f7dd14bd976af6799e75aeacb',
-             'after_sha256': '8ebe4f08c43aef333850ec8f361eee61c6cd394977f7ba0e3d0426693602826c'},
+             'before_sha256': 'f3099e1e0a492ef866d827dab38413e5d091aae0cef5197eadc28470ff3cd962',
+             'after_sha256': 'a43979fd7c2b953419f12bf1fda76317d45e8407d99a235dab208ccbc8ea35bd'},
             {'path': 'vllm/parser/engine/adapters.py',
              'before_sha256': '929160563db76367ed29643459be0da5e7c85ca723ce0e9627c8a6e51b7f3377',
              'after_sha256': 'dadb674c29b4bef109c3dfe53b82f6f6207d8c58b14798485b43bdc68f8c2352'},
@@ -179087,8 +179351,8 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'before_sha256': 'c16a765917aa45519a82c681def062a50a9a653e13c353cd6eb0468a7ae1fc0f',
              'after_sha256': 'e4456bd2cbfcd29ef89115fd6d196a1b3f2041628b0a38683014c4e8edeab418'},
             {'path': 'vllm/parser/harmony.py',
-             'before_sha256': '6111940bcc1a8d588650e926a4e4146d676836e66466aa3afbd2549f65061b6f',
-             'after_sha256': 'a4da6852e898288525e3a32d587ccc72b89c62d9f8a3fda4143452b9a28d4af5'},
+             'before_sha256': '6a72529cb4c3a8b31a8be07c309f3faeff2421f3f1a53d08a28f116d02d18231',
+             'after_sha256': 'c6e3eaf8ae56a01f9a0230b4483d5852381660517cc251c4226ccec5c7f56e3f'},
             {'path': 'vllm/parser/mistral.py',
              'before_sha256': 'ad2f1229f172cacedce5de96693bc27e98f800cad2e5fb4ca3286de650f24552',
              'after_sha256': '5beb61717a4afca899bffcf8da2bd58efb44ab80972bca37a49f2ccf6b41f456'},
@@ -182089,7 +182353,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '    def check_tool_usage(cls, data):\n'})},
  {'name': 'qwen-format-is-served-as-one-engine',
   'review_patch': 'patches/vllm-qwen-format-is-served-as-one-engine.patch',
-  'review_sha256': '56bc4387db6a732ee7deecf89edcc60c8e7d20f46eae88e4f1a6d0deb6020644',
+  'review_sha256': '13b974924d9dcbaa832986f9430948958d50e27f26665bae49b19d0d44b616d4',
   'files': ({'path': 'tests/parser/engine/test_qwen3.py',
              'before_sha256': '55644d168c156fd5a018f23f500870d7d6aa45fa0421b8e58809a07470db3dd1',
              'after_sha256': 'e2de6d03656c4fe5c8ba34fcfc17690eb5f12ed2e5dc4542507ddd496a141ec5'},
@@ -182106,8 +182370,8 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'before_sha256': 'c2b565ba84d36a2f6132797256049493ce0be952f59e053c7bd5653b5625c1c4',
              'after_sha256': '016a873050426d5d6d2aca25e1ed571d04b67e1f7f5feb9504e1d1cdf7c2f845'},
             {'path': 'vllm/parser/abstract_parser.py',
-             'before_sha256': '8ebe4f08c43aef333850ec8f361eee61c6cd394977f7ba0e3d0426693602826c',
-             'after_sha256': '06006c3c748d8727dd26f2552848833db2db22209cc2c58e316b946e9074983f'},
+             'before_sha256': 'a43979fd7c2b953419f12bf1fda76317d45e8407d99a235dab208ccbc8ea35bd',
+             'after_sha256': '2e83ca2e5103e3f1909686a0cf5b534d72748327b678c535f0f46cc4576dc40b'},
             {'path': 'vllm/parser/parser_manager.py',
              'before_sha256': '7b0217aa315fdcf5ae602d62dad8e2380772662d4946933a92491a28ad4082f4',
              'after_sha256': 'c3174da47cf85db7fb8a2db4e70014814697f724feb0a86fe3b7b244be7b2789'},
@@ -191850,7 +192114,7 @@ FINAL_FILES = {'tests/benchmarks/test_custom_image_dataset.py': 'fe1335948a03c5d
  'tests/parser/engine/test_engine.py': 'acf3128470532aa0f07ee5d3749824a48e11cc44df78e4550a9b622a8fb05c0b',
  'tests/parser/engine/test_gemma4_streaming_reasoning.py': 'e491dbb881f33dfddbb07cb8fbebc6e5f6196c58a4b027cf04ba8095ea52f82e',
  'tests/parser/engine/test_nemotron_v3.py': '65b1be9ad64bd16e08cea6d6886a33169aae31933c918587ea9e4ea8167975c5',
- 'tests/parser/engine/test_parser_engine.py': '6546143c7cadd640eb6777d2cd326a07fac755f683299f1dfa3e1f61d5c049fa',
+ 'tests/parser/engine/test_parser_engine.py': '21edc5f3b5ff0981ef63574f90e6c3050a633baf0e50ff2c6f071f0375b5b06a',
  'tests/parser/engine/test_qwen3.py': 'e2de6d03656c4fe5c8ba34fcfc17690eb5f12ed2e5dc4542507ddd496a141ec5',
  'tests/parser/engine/test_qwen3_reasoning.py': '22ffc106ef527b9eb0dc2bfe18aa3521d776038e4cbd7cd82266a09bc663da0a',
  'tests/parser/engine/test_qwen_terminal_authority.py': '15b1a503148a15e51bfc85798c7964342cc611e3dfb5451734020513259f8dad',
@@ -191985,7 +192249,7 @@ FINAL_FILES = {'tests/benchmarks/test_custom_image_dataset.py': 'fe1335948a03c5d
  'vllm/multimodal/media/image.py': '2858f153037359fc0a089e2b4aa21bfe97f1c38860a2118f48b501c0259cd329',
  'vllm/multimodal/processing/inputs.py': '7a0720aee40ef4fa4f42a1a9fa580408eb6f8160d80f09b502baf8f333c337a0',
  'vllm/multimodal/processing/processor.py': 'd45ab2fa2006da80e27bf92fd7dc6e4354646d099e11dabd641f714937ad5111',
- 'vllm/parser/abstract_parser.py': '06006c3c748d8727dd26f2552848833db2db22209cc2c58e316b946e9074983f',
+ 'vllm/parser/abstract_parser.py': '2e83ca2e5103e3f1909686a0cf5b534d72748327b678c535f0f46cc4576dc40b',
  'vllm/parser/deepseek_v32.py': '1fe0aec597caf6c10ff9905a3b1918c2a8608b5b1df32127ff8038c10f5d9b1c',
  'vllm/parser/deepseek_v4.py': 'a95f86eb4146d3096a73f1076260bbc58630a74c377b9da1d7e66d65e898465f',
  'vllm/parser/engine/adapters.py': 'dadb674c29b4bef109c3dfe53b82f6f6207d8c58b14798485b43bdc68f8c2352',
@@ -191996,7 +192260,7 @@ FINAL_FILES = {'tests/benchmarks/test_custom_image_dataset.py': 'fe1335948a03c5d
  'vllm/parser/engine/token_id_scanner.py': '8e0f784b533cbc72801e4eef787cf96ec0e221e4c9d55098ee89b9bcb088059c',
  'vllm/parser/gemma4.py': '8c9988dc7fd71ffb19c90b435d8b0b1d80b24cb9a383562a6ce5184cae571928',
  'vllm/parser/glm47_moe.py': 'b0c121dddf46e6c74ee6cae1d47eccddbdd0e1622e2f41b985e4e06bd017ed73',
- 'vllm/parser/harmony.py': 'a4da6852e898288525e3a32d587ccc72b89c62d9f8a3fda4143452b9a28d4af5',
+ 'vllm/parser/harmony.py': 'c6e3eaf8ae56a01f9a0230b4483d5852381660517cc251c4226ccec5c7f56e3f',
  'vllm/parser/inkling.py': 'cf2cf56da08af417457b76cf9a335b5724d2d75855906e957c83069171ff2354',
  'vllm/parser/kimi_k2.py': '45e79bcf8dfe770fd43a5943c0df1128b2254c3298777c25111e86812365fa0a',
  'vllm/parser/kimi_k3.py': '3568a92c47069aab37b11a11a4bd0fe1b38216cc667106f440a6b0742f7d9659',

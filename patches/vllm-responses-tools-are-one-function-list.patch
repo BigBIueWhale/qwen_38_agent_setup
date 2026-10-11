@@ -573,7 +573,7 @@ index 6c2253bbf314024691da4e58ce28a93d08e3b073..af20e57f2b680e3736c7931ce50dfff0
      """
      Extracts the tool types from the given tools.
 diff --git a/vllm/parser/abstract_parser.py b/vllm/parser/abstract_parser.py
-index c011a54b2bd565e27ce88a3b509eae4013a86162..ddacdb6155fd63620f4b4926b1d0d0f3873aac8d 100644
+index 7ec204e85e3f3cd2bcd6fd9f5707274707468a8f..8530f6d3fd81c34f1bf8ea5eb806a0c0d555d5c3 100644
 --- a/vllm/parser/abstract_parser.py
 +++ b/vllm/parser/abstract_parser.py
 @@ -8,7 +8,7 @@ from collections.abc import Sequence
@@ -585,7 +585,7 @@ index c011a54b2bd565e27ce88a3b509eae4013a86162..ddacdb6155fd63620f4b4926b1d0d0f3
  from pydantic import TypeAdapter, ValidationError
  
  from vllm.entrypoints.chat_utils import (
-@@ -619,11 +619,18 @@ class DelegatingParser(Parser):
+@@ -635,11 +635,18 @@ class DelegatingParser(Parser):
              (ToolChoiceFunction, ChatCompletionNamedToolChoiceParam),
          )
          is_required_tool_choice = request.tool_choice == "required"
@@ -605,7 +605,7 @@ index c011a54b2bd565e27ce88a3b509eae4013a86162..ddacdb6155fd63620f4b4926b1d0d0f3
              )
          )
  
-@@ -707,11 +714,7 @@ class DelegatingParser(Parser):
+@@ -723,11 +730,7 @@ class DelegatingParser(Parser):
      def _apply_structural_tag(
          self, request: ChatCompletionRequest | ResponsesRequest
      ) -> ChatCompletionRequest | ResponsesRequest:
@@ -618,7 +618,7 @@ index c011a54b2bd565e27ce88a3b509eae4013a86162..ddacdb6155fd63620f4b4926b1d0d0f3
              return request
  
          need_tool_calling = (
-@@ -719,7 +722,11 @@ class DelegatingParser(Parser):
+@@ -735,7 +738,11 @@ class DelegatingParser(Parser):
              or request.tool_choice == "required"
              or isinstance(
                  request.tool_choice,

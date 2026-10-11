@@ -3359,6 +3359,19 @@ def _validate_tool_completion_after(state: State) -> None:
             "test_structural_stop_cannot_remove_the_closing_wrapper": None,
             "test_structural_stop_through_qwen_output_processor": None,
         }, label=label)
+    # A complete generation is read by its format's own reader: Harmony's by
+    # its parse, and a composed parser that reads its output its own way cannot
+    # be defined without the parse_output every route calls.
+    require_text(state, "vllm/parser/harmony.py",
+                 "\n    parse_output = Parser.parse_output\n", label=label)
+    _require_in_symbol(state, abstract, "DelegatingParser.__init_subclass__", (
+        '"parse" in cls.__dict__',
+        "cls.parse_output is DelegatingParser.parse_output",
+        "raise TypeError(",
+    ), label=label)
+    require_python_symbols(state, "tests/parser/engine/test_parser_engine.py", {
+        "test_a_delegating_parser_reading_its_own_output_names_its_parse_output": None,
+    }, label=label)
     # The terminal reaches every override of the extraction, as the ids do.
     _require_in_symbol(state, "vllm/parser/kimi_k3.py", "KimiK3Parser._extract_tool_calls", (
         "output_terminal: tuple[str | None, str | int | None] | None = None,",

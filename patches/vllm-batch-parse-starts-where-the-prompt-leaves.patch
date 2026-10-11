@@ -412,7 +412,7 @@ index ad3c23c9352228332d2f74843e9206ddbb032ce5..18a3f2685b1b1b28f07b13e04e405e4e
                  model_output_token_ids=final_output.token_ids,
                  finish_reason=final_output.finish_reason,
 diff --git a/vllm/parser/abstract_parser.py b/vllm/parser/abstract_parser.py
-index ddacdb6155fd63620f4b4926b1d0d0f3873aac8d..642ebf1a8e3c16e80c4123ce410abb848186c546 100644
+index 8530f6d3fd81c34f1bf8ea5eb806a0c0d555d5c3..a594848f1d0aa561b0960ba2a82930d3b6ae1147 100644
 --- a/vllm/parser/abstract_parser.py
 +++ b/vllm/parser/abstract_parser.py
 @@ -229,11 +229,19 @@ class Parser:
@@ -448,7 +448,7 @@ index ddacdb6155fd63620f4b4926b1d0d0f3873aac8d..642ebf1a8e3c16e80c4123ce410abb84
          )
          prefix = "".join(state.emitted_content)
          content = content or ""
-@@ -1002,11 +1010,33 @@ class DelegatingParser(Parser):
+@@ -1018,11 +1026,33 @@ class DelegatingParser(Parser):
          )
          return reasoning, content, tool_calls
  
@@ -482,7 +482,7 @@ index ddacdb6155fd63620f4b4926b1d0d0f3873aac8d..642ebf1a8e3c16e80c4123ce410abb84
          finish_reason: str | None,
          stop_reason: str | int | None,
          enable_auto_tools: bool = False,
-@@ -1014,12 +1044,25 @@ class DelegatingParser(Parser):
+@@ -1030,12 +1060,25 @@ class DelegatingParser(Parser):
      ) -> tuple[str | None, str | None, list[FunctionCall] | None]:
          self._initialize_history_tool_call_cnt(request)
          self._stream_state.generated_token_count = len(model_output_token_ids)
@@ -512,7 +512,7 @@ index ddacdb6155fd63620f4b4926b1d0d0f3873aac8d..642ebf1a8e3c16e80c4123ce410abb84
              output_terminal=(finish_reason, stop_reason),
          )
          return reasoning, content, tool_calls
-@@ -1039,17 +1082,7 @@ class DelegatingParser(Parser):
+@@ -1055,17 +1098,7 @@ class DelegatingParser(Parser):
  
          if not state.prompt_reasoning_checked and prompt_token_ids is not None:
              state.prompt_reasoning_checked = True

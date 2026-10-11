@@ -1524,7 +1524,7 @@ diff --git a/tests/parser/engine/test_delegating_replay.py b/tests/parser/engine
 diff --git a/vllm/parser/harmony.py b/vllm/parser/harmony.py
 --- a/vllm/parser/harmony.py
 +++ b/vllm/parser/harmony.py
-@@ -452,9 +452,12 @@
+@@ -461,9 +461,12 @@
      builtin_tools: list[BuiltinToolParam],
      tool_choice: SimplifiedToolChoice,
      reasoning: bool,

@@ -1018,7 +1018,29 @@ diff --git a/vllm/parser/abstract_parser.py b/vllm/parser/abstract_parser.py
      # ========== Reasoning Parser Methods ==========
  
      @abstractmethod
-@@ -476,14 +564,14 @@
+@@ -422,5 +510,21 @@ class DelegatingParser(Parser):
+     values (no reasoning extraction, no tool calls).
+     """
+ 
++    def __init_subclass__(cls, **kwargs: object) -> None:
++        super().__init_subclass__(**kwargs)
++        # Every route parses a complete generation through parse_output, never
++        # through parse, and this class's parse_output reads it with the
++        # composed reasoning and tool parsers. A subclass that reads its output
++        # its own way, in parse, would be served by the composition instead.
++        if "parse" in cls.__dict__ and (
++            cls.parse_output is DelegatingParser.parse_output
++        ):
++            raise TypeError(
++                f"{cls.__name__} defines parse, which no route calls, and takes "
++                "DelegatingParser.parse_output, which reads a complete "
++                "generation with the composed reasoning and tool parsers "
++                "instead: define the parse_output it is served by."
++            )
++
+     def extract_reasoning(
+         self,
+@@ -476,14 +580,14 @@
          state.history_tool_call_cnt += 1
          return tool_call_id
  
@@ -1035,7 +1057,7 @@ diff --git a/vllm/parser/abstract_parser.py b/vllm/parser/abstract_parser.py
  
      def _content_token_ids(
          self, model_output_token_ids: Sequence[int]
-@@ -508,8 +596,9 @@
+@@ -508,8 +612,9 @@
          content: str | None,
          request: ChatCompletionRequest | ResponsesRequest,
          enable_auto_tools: bool = False,
@@ -1045,7 +1067,7 @@ diff --git a/vllm/parser/abstract_parser.py b/vllm/parser/abstract_parser.py
          tool_parser = self._tool_parser
          if tool_parser is None:
              return [], content
-@@ -571,13 +660,18 @@
+@@ -571,13 +676,18 @@
              content = None
          elif is_auto_tool_choice:
              # Automatic Tool Call Parsing (also used as fallback for
@@ -1069,7 +1091,7 @@ diff --git a/vllm/parser/abstract_parser.py b/vllm/parser/abstract_parser.py
                  tool_calls.extend(
                      FunctionCall(
                          id=tc.id,
-@@ -898,8 +992,30 @@
+@@ -898,8 +1008,30 @@
              content=content,
              request=request,
              enable_auto_tools=enable_auto_tools,
@@ -2175,3 +2197,62 @@ index 761183af0c665cb1ae9e0655fb79d3a5bb5483b3..57c681ba22f5753a08874bda6fd7bace
          )
  
      def _legacy_extract_tool_calls(
+diff --git a/tests/parser/engine/test_parser_engine.py b/tests/parser/engine/test_parser_engine.py
+index 23751d7ad0c2c8c3080ab10206439528ceaa148c..c999a3fcbf3f888df1241145de5cdec8dc136080 100644
+--- a/tests/parser/engine/test_parser_engine.py
++++ b/tests/parser/engine/test_parser_engine.py
+@@ -930,6 +930,25 @@ def _make_delegating_request():
+     return req
+ 
+ 
++def test_a_delegating_parser_reading_its_own_output_names_its_parse_output():
++    """Every route parses a complete generation through parse_output, never
++    through parse, and DelegatingParser.parse_output reads it with the composed
++    reasoning and tool parsers. A subclass that reads its output its own way,
++    in parse alone, would be served by the composition instead, so it cannot
++    be defined."""
++    with pytest.raises(TypeError, match="define the parse_output it is served by"):
++
++        class _ReadsItsOwnWay(DelegatingParser):
++            def parse(
++                self,
++                model_output,
++                request,
++                enable_auto_tools=False,
++                model_output_token_ids=(),
++            ):
++                raise AssertionError("no route calls parse")
++
++
+ class TestAdapterFinishOnStreamEnd:
+     """Engine adapters must flush buffered text when streaming ends.
+ 
+diff --git a/vllm/parser/harmony.py b/vllm/parser/harmony.py
+index c0be3ea0da9b4e7cffcab96c1415132e6a2df045..3f127c68460f87ec09269face0d8c6854bb882a7 100644
+--- a/vllm/parser/harmony.py
++++ b/vllm/parser/harmony.py
+@@ -43,7 +43,7 @@ from vllm.entrypoints.openai.parser.harmony_utils import (
+ )
+ from vllm.entrypoints.openai.responses.protocol import ResponsesRequest
+ from vllm.logger import init_logger
+-from vllm.parser.abstract_parser import DelegatingParser
++from vllm.parser.abstract_parser import DelegatingParser, Parser
+ from vllm.reasoning.gptoss_reasoning_parser import GptOssReasoningParser
+ from vllm.sampling_params import StructuredOutputsParams
+ from vllm.tool_parsers.gptoss_tool_parser import GptOssToolParser
+@@ -234,6 +234,15 @@ class HarmonyParser(DelegatingParser):
+         content = "\n".join(content_parts) or None
+         return reasoning, content, tool_calls or None
+ 
++    # Harmony reads a whole generation from its token ids, as parse_delta reads
++    # it chunk by chunk: neither the prompt nor the terminal changes what it
++    # reads, and a generation cut short leaves the reader in a state flush
++    # returns as the raw output. A complete generation is therefore parsed by
++    # parse, as Parser.parse_output parses every format whose parse_delta reads
++    # nothing from the prompt, and not by the composition DelegatingParser's
++    # parse_output reads with, whose tool parser here is a stub.
++    parse_output = Parser.parse_output
++
+     def parse_delta(
+         self,
+         delta_text: str,

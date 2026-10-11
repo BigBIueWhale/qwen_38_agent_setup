@@ -438,13 +438,13 @@ It is intentionally reconstructed by the ordered, reviewed semantic transformati
 | patches/vllm-xml-text-fidelity.patch | fea2ea6b6837aa30c59a5758837eb039649af16bffd49ffcad603058d59742d3 |
 | patches/vllm-phase-aware-parser-terminals.patch | 8310845e39bed950883182690894f3ed94d0e55c8ef16d89c750d925fef65b21 |
 | patches/vllm-input-stream-agent-identity.patch | caee1588ff260cb866404a91889b3962f8f94b468fa5f5eb81720f1e8c88d67a |
-| patches/vllm-tool-output-completion.patch | 14fe08ae3de2e4ac941224247174960fe61dc71634f6d6c3b1aa853850fd8db5 |
+| patches/vllm-tool-output-completion.patch | 8e175a50c65e54ca27a2ee3bf6caa937f4c45b5827b4f9d8f132cd8f9cc709c2 |
 | patches/vllm-one-way-thinking-boundary.patch | 0d438c545d4d49f159dd76e6d709e43fad0434c4a8e46c1abd330d7ee87ff9d3 |
 | patches/vllm-schema-faithful-xml.patch | 165d05cf34e20f0d0be6b05b48ab2da44a35557da23d8195d22750c0c3e766a9 |
 | patches/vllm-token-text-provenance.patch | 954b36cb444f7e644e29d13f7a9d3c000512a0d616bbf2b6cd3cb8f4e880dd44 |
 | patches/vllm-precise-request-errors.patch | b7e45dd43f5317946b18594b3906dce0a6f6f88dae2187ce066d1b9f66511172 |
 | patches/vllm-qwen-canonical-parameter-framing.patch | d438f9106c4a989d64837c21f5491d946065e6721570ad47664513347f150064 |
-| patches/vllm-qwen-owned-tool-grammar.patch | 37e9af5982e8616eecbf7a79304bb6653cbf71edb04b524bd463ba378bc3c7c0 |
+| patches/vllm-qwen-owned-tool-grammar.patch | 5b8ea0438841b644a458226f2f8f2fe7bc3c596d2c2d2966a183d96593f8f6cc |
 | patches/vllm-qwen-unique-tool-parameters.patch | a85108911b0e12757c5f88e2b3a8d4356e9a37c17f866a54049ef6aa6da42074 |
 | patches/vllm-generation-admission-before-response.patch | 6418c42eb3fca2492473e5411f9463d21d1473a0cc55187a2a9a530ddfc44b86 |
 | patches/vllm-kv-scope-single-flight.patch | b84b915c38e2c1d32b278bf88dcd5ac7228b9a680b746e2842783dbe1942540a |
@@ -454,12 +454,12 @@ It is intentionally reconstructed by the ordered, reviewed semantic transformati
 | patches/vllm-startup-plan-admission-bound.patch | 1d84af83471624421b048587487d40675e87a4ecdc14c24d084518a0d21a5ff0 |
 | patches/vllm-template-refusals-name-their-parameter.patch | 1f428332be39e4fb7f3c7f7eb5d6e3297f5dc70638fcd7f81d69b32f69d1fa26 |
 | patches/vllm-qwen-repeated-parameter-refusal.patch | c33acb95bc8e9954695a101afb44b944782b6d7461a1176ad7c9a1b1323fdd03 |
-| patches/vllm-generated-tokens-survive-parsing.patch | ab6849c64ceb2f51879c9a6a8d8ce806f8e9b765035efff75ec8faa261dcbaab |
+| patches/vllm-generated-tokens-survive-parsing.patch | e33f731ec7fd55180715a9e6af456151fc7931d3d156f605499c0f5e16cb0cfd |
 | patches/vllm-include-reasoning-shapes-the-response.patch | 00d15da5d2e028a036f98427b149148f535f5a87282dc80801802c0bf31518c0 |
-| patches/vllm-unspecified-tool-choice-is-the-default.patch | cc4008880d52c5d01292252b237bdb1a1260b59ee2e68e023b7429dd9ae0ab50 |
+| patches/vllm-unspecified-tool-choice-is-the-default.patch | ca12d7491b3635e6a970ff7f47c0624fc189e3f1bec97a08822f67227b4e1f20 |
 | patches/vllm-call-only-answer-keeps-the-blank-line.patch | ee0a60323a8369fd240d876d8a9cdb3028123e5e944bdfa2a75d485284d7b2c8 |
-| patches/vllm-responses-tools-are-one-function-list.patch | 2959a058baee008951b971b97d8a0349501c2bbc7abf27eec1368f8e0c65d216 |
-| patches/vllm-batch-parse-starts-where-the-prompt-leaves.patch | 406967661cca86d463589a924a68420606de9401f775c632028d86d89a994efd |
+| patches/vllm-responses-tools-are-one-function-list.patch | b9202e06e280398811f9602bcb9928d4bc83fa0a8cce3e3a10c8ba8b813542bb |
+| patches/vllm-batch-parse-starts-where-the-prompt-leaves.patch | dfb567c2dc26619754aa5d3e9475e1176ee6c1cf62956aea6d54d0c4a9d3e1b4 |
 | patches/vllm-derender-text-is-the-detokenizers.patch | a64bc4a8b753f1f3f563f92e4742e14f81d9a89a7ee5966368ad065bea6ef73f |
 | patches/vllm-output-constraints-refused-beside-tool-calls.patch | 63c51d73a14b6e26114ce09f634833fa3a5f7663c6b5b4c746559ceb6d4ad3f2 |
 | patches/vllm-batch-invariance-substitutes-no-nvfp4-kernel.patch | c79baaee0a51275f5f522d266fe6b315c200e6951920c2454d5c80cadbb92f44 |
@@ -472,8 +472,8 @@ It is intentionally reconstructed by the ordered, reviewed semantic transformati
 | patches/vllm-responses-refuses-what-it-cannot-honour.patch | eb7495a9eae9ad46cd5466d5f61354619012feba5b4bf79bcff6956b19af0cff |
 | patches/vllm-reviewed-tests-declare-what-they-need.patch | 3b9337ccac0e377b4694d82f2732d8bd4f68f8f59f03c0a0d8a1ea0e3eb04a41 |
 | patches/vllm-priority-is-refused-where-nothing-orders-by-it.patch | 96346e5bf71726008f4449389d91a18531fd57fe63f930b2400e059ab168571a |
-| patches/vllm-forced-tool-choice-is-held-through-reasoning.patch | 3316ee1758c01e36f478b7ec7bf810b82e13ba11ee686b22a3ec521deb451852 |
-| patches/vllm-qwen-format-is-served-as-one-engine.patch | 56bc4387db6a732ee7deecf89edcc60c8e7d20f46eae88e4f1a6d0deb6020644 |
+| patches/vllm-forced-tool-choice-is-held-through-reasoning.patch | b8df16c9d3d33d2d9f57cdd045cdfaaeb9b6e6c3056b1fff95187214a8e6aa01 |
+| patches/vllm-qwen-format-is-served-as-one-engine.patch | 13b974924d9dcbaa832986f9430948958d50e27f26665bae49b19d0d44b616d4 |
 | patches/vllm-reviewed-tests-declare-their-kv-pool-and-line-of-work.patch | c867113765a39ebf3abcc2c189db32569ebdba6ba93a17fc0f236916e05227ff |
 
 The reconstructed tree's runtime-source and test changes, new files and
@@ -1510,7 +1510,10 @@ reads. Its tool grammar is armed by the function every composed parser arms with
 (`apply_tool_structural_tag`), from the same decision of what the grammar covers.
 Every other configuration -- parsers of two different engines, either kind of
 parser served alone, a parser not built on the engine -- is served by the composed
-parser (`DelegatingParser`). The
+parser (`DelegatingParser`). Every route reads a complete generation through
+`parse_output`; a format that reads its output its own way is read by its own
+reader there, as Harmony is by its `parse`, and a composed parser that defines
+its own `parse` without the `parse_output` it is served by cannot be defined. The
 `/metrics` counter `vllm:tool_call_parser_invocations_total` counts calls into a
 tool parser, which the one engine never makes, so on this launch its series stay at
 zero.

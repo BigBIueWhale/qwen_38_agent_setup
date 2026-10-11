@@ -68,10 +68,10 @@ index 5f6b0a414e144cf6f4a37459e8a712a9472e8177..6bfd2af568c1c83e68912d33823b0202
      separators.
      """
 diff --git a/tests/parser/engine/test_parser_engine.py b/tests/parser/engine/test_parser_engine.py
-index 23751d7ad0c2c8c3080ab10206439528ceaa148c..d4d20d52f6f4a4923550d3c20130de0ec87ed737 100644
+index c999a3fcbf3f888df1241145de5cdec8dc136080..2fba2fa5d0c6d3c3ea7e0d2df4f52f1cbe3bad09 100644
 --- a/tests/parser/engine/test_parser_engine.py
 +++ b/tests/parser/engine/test_parser_engine.py
-@@ -1611,21 +1611,24 @@ class TestCoercionInstabilityRegression:
+@@ -1630,21 +1630,24 @@ class TestCoercionInstabilityRegression:
          assert parsed["extra"] == "ok"
  
  
@@ -103,7 +103,7 @@ index 23751d7ad0c2c8c3080ab10206439528ceaa148c..d4d20d52f6f4a4923550d3c20130de0e
              terminals={},
              token_id_terminals={},
              transitions={},
-@@ -1634,74 +1637,63 @@ class TestDropSpecialTokens:
+@@ -1653,74 +1656,63 @@ class TestDropSpecialTokens:
          )
          engine = _make_engine(
              config=config,
@@ -200,7 +200,7 @@ index 23751d7ad0c2c8c3080ab10206439528ceaa148c..d4d20d52f6f4a4923550d3c20130de0e
          )
          engine._engine.reset()
          events = [
-@@ -1720,33 +1712,31 @@ class TestDropSpecialTokens:
+@@ -1739,33 +1731,31 @@ class TestDropSpecialTokens:
          ]
          assert "get_weather" in names
  
@@ -245,7 +245,7 @@ index 23751d7ad0c2c8c3080ab10206439528ceaa148c..d4d20d52f6f4a4923550d3c20130de0e
              )
              engine._engine.skip_tool_parsing = True
              engine._engine.reset(initial_state=initial_state)
-@@ -1754,14 +1744,12 @@ class TestDropSpecialTokens:
+@@ -1773,14 +1763,12 @@ class TestDropSpecialTokens:
              delta = engine._events_to_delta(events)
              assert delta is not None
              output = (delta.reasoning or "") + (delta.content or "")
@@ -264,7 +264,7 @@ index 23751d7ad0c2c8c3080ab10206439528ceaa148c..d4d20d52f6f4a4923550d3c20130de0e
          )
          engine._engine.skip_tool_parsing = True
          engine._engine.reset()
-@@ -1773,14 +1761,13 @@ class TestDropSpecialTokens:
+@@ -1792,14 +1780,13 @@ class TestDropSpecialTokens:
          reasoning_text = "".join(
              e.value for e in events if e.type == EventType.REASONING_CHUNK
          )
@@ -283,7 +283,7 @@ index 23751d7ad0c2c8c3080ab10206439528ceaa148c..d4d20d52f6f4a4923550d3c20130de0e
          )
          engine._engine.reset(initial_state=ParserState.CONTENT)
          events = engine._engine.feed(
-@@ -1788,16 +1775,12 @@ class TestDropSpecialTokens:
+@@ -1807,16 +1794,12 @@ class TestDropSpecialTokens:
              [202, 300, 204, 203],
          )
          arg_chunks = [e.value for e in events if e.type == EventType.ARG_VALUE_CHUNK]
@@ -304,7 +304,7 @@ index 23751d7ad0c2c8c3080ab10206439528ceaa148c..d4d20d52f6f4a4923550d3c20130de0e
          )
          engine._engine.reset()
          events = engine._engine.feed("thought<bos></think>answer", [72, 204, 201, 73])
-@@ -1808,4 +1791,48 @@ class TestDropSpecialTokens:
+@@ -1827,4 +1810,48 @@ class TestDropSpecialTokens:
          reasoning_text = "".join(
              e.value for e in events if e.type == EventType.REASONING_CHUNK
          )

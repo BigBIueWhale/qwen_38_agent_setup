@@ -388,7 +388,7 @@ index 0000000000000000000000000000000000000000..306d97d3a6fe2b5e13e3a78033573820
 +    assert params.structured_outputs.enable_in_reasoning is True
 +    assert params.structured_outputs.structural_tag == tag.model_dump_json()
 diff --git a/vllm/parser/abstract_parser.py b/vllm/parser/abstract_parser.py
-index 642ebf1a8e3c16e80c4123ce410abb848186c546..1bdb97e0e88e234627565af5064f73098cfc960f 100644
+index a594848f1d0aa561b0960ba2a82930d3b6ae1147..4f98a20617b7785ee93c094720b300610c16dc92 100644
 --- a/vllm/parser/abstract_parser.py
 +++ b/vllm/parser/abstract_parser.py
 @@ -407,7 +407,10 @@ class Parser:
@@ -414,7 +414,7 @@ index 642ebf1a8e3c16e80c4123ce410abb848186c546..1bdb97e0e88e234627565af5064f7309
  
          Returns:
              The adjusted request.
-@@ -709,18 +716,52 @@ class DelegatingParser(Parser):
+@@ -725,18 +732,52 @@ class DelegatingParser(Parser):
          return tool_calls, content
  
      def adjust_request(
@@ -470,7 +470,7 @@ index 642ebf1a8e3c16e80c4123ce410abb848186c546..1bdb97e0e88e234627565af5064f7309
      ) -> ChatCompletionRequest | ResponsesRequest:
          if self._tool_parser is None or not request.tools:
              return request
-@@ -740,9 +781,12 @@ class DelegatingParser(Parser):
+@@ -756,9 +797,12 @@ class DelegatingParser(Parser):
          if not need_tool_calling:
              return request
  
@@ -484,7 +484,7 @@ index 642ebf1a8e3c16e80c4123ce410abb848186c546..1bdb97e0e88e234627565af5064f7309
          )
          if structure_tag is None:
              return request
-@@ -750,6 +794,7 @@ class DelegatingParser(Parser):
+@@ -766,6 +810,7 @@ class DelegatingParser(Parser):
          structural_tag = json.dumps(structure_tag.model_dump())
          request.structured_outputs = StructuredOutputsParams(
              structural_tag=structural_tag,
@@ -541,10 +541,10 @@ index 96871b30f620bd804e5936caede4378f9eb41c18..3e1ff6136d3523fdfd6e38edba5a328e
          return request
  
 diff --git a/vllm/parser/harmony.py b/vllm/parser/harmony.py
-index b237354c9c177e8203f2041e96b4a5b607ae6936..643ba571076c9e02d3850453b0eb7eec142ac91b 100644
+index 0aaf3fe7a52e48b4cd2b3d2f40c3cf63028efb2a..ab36b66ad275d904622abcf15e2c2a81974e4e5b 100644
 --- a/vllm/parser/harmony.py
 +++ b/vllm/parser/harmony.py
-@@ -370,10 +370,13 @@ class HarmonyParser(DelegatingParser):
+@@ -379,10 +379,13 @@ class HarmonyParser(DelegatingParser):
          )
  
      def adjust_request(
