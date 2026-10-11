@@ -5485,6 +5485,21 @@ def _validate_test_declarations_after(state: State) -> None:
     ), label=label)
     forbid_text(state, vision, "fetch_image(", label=label)
     forbid_text(state, vision, "get_image_asset(", label=label)
+    # The chat video tests send a video part, which the contract refuses with
+    # the 400 the client raises, each saying so strictly.
+    video = "tests/entrypoints/multimodal/openai/chat_completion/test_video.py"
+    require_text(state, video,
+                 "VIDEO_PART_REFUSED = pytest.mark.xfail(\n    strict=True,\n"
+                 "    raises=openai.BadRequestError,\n",
+                 label=label)
+    require_text(state, video, "\n@VIDEO_PART_REFUSED\n", count=6, label=label)
+    # The render tests render the inline PNG the contract admits, their asset
+    # read from the asset store rather than fetched.
+    render = "tests/entrypoints/scale_out/render/test_render_multimodal.py"
+    _require_in_symbol(state, render, "asset_image", (
+        "ImageAsset(base).read_bytes(ext)",
+    ), label=label)
+    forbid_text(state, render, "get_image_asset(", label=label)
     # A module that needs a GPU says so where the runner reads it without
     # importing it: its module-level pytestmark.
     require_text(state, "tests/distributed/test_rocm_quick_reduce.py",
@@ -5568,6 +5583,15 @@ _KV_CLIENT_GENERATIONS = (
     ("responses", "stream"),
 )
 _KV_FORWARDING_HELPERS = frozenset({"retry_for_tool_call", "retry_streaming_for"})
+# The routes a test posts a generation to over plain HTTP, by the end of the
+# URL it posts to: render and derender allocate no KV and are not among them.
+_KV_GENERATION_ROUTES = (
+    "/v1/completions",
+    "/v1/chat/completions",
+    "/v1/responses",
+    "/v1/messages",
+    "/inference/v1/generate",
+)
 
 
 def _attribute_chain(node: ast.AST) -> tuple[str, ...]:
@@ -5604,6 +5628,61 @@ def _client_generations(tree: ast.AST) -> list[ast.Call]:
             }
         )
     ]
+
+
+def _literal_url_end(node: ast.AST | None) -> str | None:
+    """The text a URL literal ends with: a string, or an f-string's last
+    literal part."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if (
+        isinstance(node, ast.JoinedStr)
+        and node.values
+        and isinstance(node.values[-1], ast.Constant)
+    ):
+        return node.values[-1].value
+    return None
+
+
+def _http_generations(tree: ast.AST) -> list[ast.Call]:
+    """Every call in tree that posts to a generation route over plain HTTP."""
+    calls = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and _attribute_chain(node.func)[-1:] == ("post",):
+            url = node.args[0] if node.args else next(
+                (k.value for k in node.keywords if k.arg == "url"), None
+            )
+            end = _literal_url_end(url)
+            if end is not None and end.endswith(_KV_GENERATION_ROUTES):
+                calls.append(node)
+    return calls
+
+
+def _names_bound_to_kv_scoped_bodies(tree: ast.AST) -> frozenset[str]:
+    """The names a module or class binds to a dict literal naming kv_scope."""
+    return frozenset(
+        target.id
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict)
+        and any(
+            isinstance(key, ast.Constant) and key.value == "kv_scope"
+            for key in node.value.keys
+        )
+        for target in node.targets
+        if isinstance(target, ast.Name)
+    )
+
+
+def _posts_a_line_of_work(call: ast.Call, bodies: frozenset[str]) -> bool:
+    """Whether the call names kv_scope itself, or posts a body it builds from
+    a dict the module binds with one."""
+    if "kv_scope" in ast.unparse(call):
+        return True
+    return any(
+        (isinstance(node, ast.Name) and node.id in bodies)
+        or (isinstance(node, ast.Attribute) and node.attr in bodies)
+        for node in ast.walk(call)
+    )
 
 
 def _declared_kv_users(tree: ast.AST) -> list[object]:
@@ -5655,6 +5734,15 @@ def _validate_test_kv_declarations_after(state: State) -> None:
             _require(
                 "kv_scope" in ast.unparse(call),
                 f"{label}: {path}:{call.lineno} sends a generation that names "
+                "no kv_scope",
+            )
+        # So does every generation it posts to a generation route over plain
+        # HTTP, in the body it posts or the dict it builds that body from.
+        bodies = _names_bound_to_kv_scoped_bodies(tree)
+        for call in _http_generations(tree):
+            _require(
+                _posts_a_line_of_work(call, bodies),
+                f"{label}: {path}:{call.lineno} posts a generation that names "
                 "no kv_scope",
             )
     # Every server a reviewed test starts declares the one full-length

@@ -169001,7 +169001,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '    async def _process_simple_streaming_events(\n'})},
  {'name': 'reviewed-tests-declare-what-they-need',
   'review_patch': 'patches/vllm-reviewed-tests-declare-what-they-need.patch',
-  'review_sha256': '97812fc209f99d079a1c7ea6606b8d22a47616c609c0acf10aa4e66f3031f4d6',
+  'review_sha256': '9586c5bb3a22418d445320b5cc601ade2308b6022e9268f3335dc3dcbe3c4d07',
   'files': ({'path': 'tests/conftest.py',
              'before_sha256': '9bd103ee369ded600a0cad2a5414a2337bcbc00ec86d66d039a8c14032deee42',
              'after_sha256': '6aa1c39d3d977ac381290eb00adb9a3c33fd34733c95623a07fd6c171d7840f4'},
@@ -169016,7 +169016,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'after_sha256': '5879353972adb96ecff43c8017432c5e3057fe344ab08dfa5bf63938249ad7c7'},
             {'path': 'tests/entrypoints/multimodal/openai/chat_completion/test_video.py',
              'before_sha256': '219e50f6556699d257807b5481ba6664169cd0dd716a59f7fd5969442da475ae',
-             'after_sha256': '86c58a7f4d155191d5dbeee20fc530c75fb080bc91fb8ce0f908c1f6ee600bd6'},
+             'after_sha256': 'dd312b34b30e807f233be0552297d556cc734f405ea23822c30f72e4ec58e556'},
             {'path': 'tests/entrypoints/multimodal/openai/chat_completion/test_vision.py',
              'before_sha256': '02bfb195fed75218c3c930867fc80a85f56737644e852f2072a1159ce41869a4',
              'after_sha256': 'ecbd63bc2e598338618a0093ac0754553c44e2f51b1a3ad88be87a464f7914be'},
@@ -169064,7 +169064,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'after_sha256': 'fdb50a6f217e552aaa98bb4b624e00829d1a4e06b8cf2a7b94708345750956c1'},
             {'path': 'tests/entrypoints/scale_out/render/test_render_multimodal.py',
              'before_sha256': '369b8b8c33d901e4864c34bed123af4cbf8e7c69d5ec82730788b30298018fa8',
-             'after_sha256': '8f368e4a09ebf5e8f42510b6d5438d51aee1170cc3c5df9aa939b797ceffcb19'},
+             'after_sha256': 'a0c38e8386ab16aa5d27d7c547d0ecc3af29a2dd6877901713488baa14782ab3'},
             {'path': 'tests/entrypoints/scale_out/token_in_token_out/test_serving_multimodal_tokens.py',
              'before_sha256': 'a3ce14b444a1e86bf3d8abfe707df20878ca08982c563cb89fce37bed26840d1',
              'after_sha256': 'ebbd87f88f6ee895608461c9bee4837af1a0eb818cf037c38627604fa75e8456'},
@@ -170184,6 +170184,29 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                       '\n'
                       'pytestmark = [pytest.mark.gpu, pytest.mark.network]\n'
                       '\n'
+                      '# The Qwen3.8 image contract (stage qwen38-vision-runtime), '
+                      'which this fork\n'
+                      '# applies to every model it serves, admits text and inline PNG '
+                      'image parts\n'
+                      '# only. A test that sends a video part is refused with the 400 '
+                      'the client\n'
+                      '# raises for it, and says so strictly: a change that lets it '
+                      'pass fails until\n'
+                      '# the mark goes.\n'
+                      'VIDEO_PART_REFUSED = pytest.mark.xfail(\n'
+                      '    strict=True,\n'
+                      '    raises=openai.BadRequestError,\n'
+                      '    reason=(\n'
+                      '        "Refused by the Qwen3.8 image contract (stage '
+                      'qwen38-vision-runtime), "\n'
+                      '        "which this fork applies to every model it serves: it '
+                      'admits text and "\n'
+                      '        "inline PNG image parts only, and this test sends a '
+                      'part of type "\n'
+                      '        "\'video_url\'."\n'
+                      '    ),\n'
+                      ')\n'
+                      '\n'
                       'MODEL_NAME = "llava-hf/llava-onevision-qwen2-0.5b-ov-hf"\n'
                       'MAXIMUM_VIDEOS = 3\n'
                       '\n',
@@ -170201,10 +170224,227 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '\n'
                              'pytestmark = [pytest.mark.gpu, pytest.mark.network]\n'
                              '\n'
+                             '# The Qwen3.8 image contract (stage '
+                             'qwen38-vision-runtime), which this fork\n'
+                             '# applies to every model it serves, admits text and '
+                             'inline PNG image parts\n'
+                             '# only. A test that sends a video part is refused with '
+                             'the 400 the client\n'
+                             '# raises for it, and says so strictly: a change that '
+                             'lets it pass fails until\n'
+                             '# the mark goes.\n'
+                             'VIDEO_PART_REFUSED = pytest.mark.xfail(\n'
+                             '    strict=True,\n'
+                             '    raises=openai.BadRequestError,\n'
+                             '    reason=(\n'
+                             '        "Refused by the Qwen3.8 image contract (stage '
+                             'qwen38-vision-runtime), "\n'
+                             '        "which this fork applies to every model it '
+                             'serves: it admits text and "\n'
+                             '        "inline PNG image parts only, and this test '
+                             'sends a part of type "\n'
+                             '        "\'video_url\'."\n'
+                             '    ),\n'
+                             ')\n'
+                             '\n'
                              'MODEL_NAME = '
                              '"llava-hf/llava-onevision-qwen2-0.5b-ov-hf"\n'
                              'MAXIMUM_VIDEOS = 3\n'
                              '\n'},
+            {'name': 'tests/entrypoints/multimodal/openai/chat_completion/test_video.py:landmark-2',
+             'path': 'tests/entrypoints/multimodal/openai/chat_completion/test_video.py',
+             'before': '    ]\n'
+                       '\n'
+                       '\n'
+                       '@pytest.mark.asyncio\n'
+                       '@pytest.mark.parametrize("model_name", [MODEL_NAME])\n'
+                       '@pytest.mark.parametrize("video_url", TEST_VIDEO_URLS)\n',
+             'after': '    ]\n'
+                      '\n'
+                      '\n'
+                      '@VIDEO_PART_REFUSED\n'
+                      '@pytest.mark.asyncio\n'
+                      '@pytest.mark.parametrize("model_name", [MODEL_NAME])\n'
+                      '@pytest.mark.parametrize("video_url", TEST_VIDEO_URLS)\n',
+             'review_before': '    ]\n'
+                              '\n'
+                              '\n'
+                              '@pytest.mark.asyncio\n'
+                              '@pytest.mark.parametrize("model_name", [MODEL_NAME])\n'
+                              '@pytest.mark.parametrize("video_url", '
+                              'TEST_VIDEO_URLS)\n',
+             'review_after': '    ]\n'
+                             '\n'
+                             '\n'
+                             '@VIDEO_PART_REFUSED\n'
+                             '@pytest.mark.asyncio\n'
+                             '@pytest.mark.parametrize("model_name", [MODEL_NAME])\n'
+                             '@pytest.mark.parametrize("video_url", '
+                             'TEST_VIDEO_URLS)\n'},
+            {'name': 'tests/entrypoints/multimodal/openai/chat_completion/test_video.py:landmark-3',
+             'path': 'tests/entrypoints/multimodal/openai/chat_completion/test_video.py',
+             'before': '    assert message.content is not None and '
+                       'len(message.content) >= 0\n'
+                       '\n'
+                       '\n'
+                       '@pytest.mark.asyncio\n'
+                       '@pytest.mark.parametrize("model_name", [MODEL_NAME])\n'
+                       '@pytest.mark.parametrize("video_url", [TEST_VIDEO_URLS[0]])\n',
+             'after': '    assert message.content is not None and len(message.content) '
+                      '>= 0\n'
+                      '\n'
+                      '\n'
+                      '@VIDEO_PART_REFUSED\n'
+                      '@pytest.mark.asyncio\n'
+                      '@pytest.mark.parametrize("model_name", [MODEL_NAME])\n'
+                      '@pytest.mark.parametrize("video_url", [TEST_VIDEO_URLS[0]])\n',
+             'review_before': '    assert message.content is not None and '
+                              'len(message.content) >= 0\n'
+                              '\n'
+                              '\n'
+                              '@pytest.mark.asyncio\n'
+                              '@pytest.mark.parametrize("model_name", [MODEL_NAME])\n'
+                              '@pytest.mark.parametrize("video_url", '
+                              '[TEST_VIDEO_URLS[0]])\n',
+             'review_after': '    assert message.content is not None and '
+                             'len(message.content) >= 0\n'
+                             '\n'
+                             '\n'
+                             '@VIDEO_PART_REFUSED\n'
+                             '@pytest.mark.asyncio\n'
+                             '@pytest.mark.parametrize("model_name", [MODEL_NAME])\n'
+                             '@pytest.mark.parametrize("video_url", '
+                             '[TEST_VIDEO_URLS[0]])\n'},
+            {'name': 'tests/entrypoints/multimodal/openai/chat_completion/test_video.py:landmark-4',
+             'path': 'tests/entrypoints/multimodal/openai/chat_completion/test_video.py',
+             'before': '    assert override_resp.usage.prompt_tokens < '
+                       'default_resp.usage.prompt_tokens\n'
+                       '\n'
+                       '\n'
+                       '@pytest.mark.asyncio\n'
+                       '@pytest.mark.parametrize("model_name", [MODEL_NAME])\n'
+                       '@pytest.mark.parametrize("video_url", [TEST_VIDEO_URLS[0]])\n',
+             'after': '    assert override_resp.usage.prompt_tokens < '
+                      'default_resp.usage.prompt_tokens\n'
+                      '\n'
+                      '\n'
+                      '@VIDEO_PART_REFUSED\n'
+                      '@pytest.mark.asyncio\n'
+                      '@pytest.mark.parametrize("model_name", [MODEL_NAME])\n'
+                      '@pytest.mark.parametrize("video_url", [TEST_VIDEO_URLS[0]])\n',
+             'review_before': '    assert override_resp.usage.prompt_tokens < '
+                              'default_resp.usage.prompt_tokens\n'
+                              '\n'
+                              '\n'
+                              '@pytest.mark.asyncio\n'
+                              '@pytest.mark.parametrize("model_name", [MODEL_NAME])\n'
+                              '@pytest.mark.parametrize("video_url", '
+                              '[TEST_VIDEO_URLS[0]])\n',
+             'review_after': '    assert override_resp.usage.prompt_tokens < '
+                             'default_resp.usage.prompt_tokens\n'
+                             '\n'
+                             '\n'
+                             '@VIDEO_PART_REFUSED\n'
+                             '@pytest.mark.asyncio\n'
+                             '@pytest.mark.parametrize("model_name", [MODEL_NAME])\n'
+                             '@pytest.mark.parametrize("video_url", '
+                             '[TEST_VIDEO_URLS[0]])\n'},
+            {'name': 'tests/entrypoints/multimodal/openai/chat_completion/test_video.py:landmark-5',
+             'path': 'tests/entrypoints/multimodal/openai/chat_completion/test_video.py',
+             'before': '        )\n'
+                       '\n'
+                       '\n'
+                       '@pytest.mark.asyncio\n'
+                       '@pytest.mark.parametrize("model_name", [MODEL_NAME])\n'
+                       '@pytest.mark.parametrize("video_url", TEST_VIDEO_URLS)\n',
+             'after': '        )\n'
+                      '\n'
+                      '\n'
+                      '@VIDEO_PART_REFUSED\n'
+                      '@pytest.mark.asyncio\n'
+                      '@pytest.mark.parametrize("model_name", [MODEL_NAME])\n'
+                      '@pytest.mark.parametrize("video_url", TEST_VIDEO_URLS)\n',
+             'review_before': '        )\n'
+                              '\n'
+                              '\n'
+                              '@pytest.mark.asyncio\n'
+                              '@pytest.mark.parametrize("model_name", [MODEL_NAME])\n'
+                              '@pytest.mark.parametrize("video_url", '
+                              'TEST_VIDEO_URLS)\n',
+             'review_after': '        )\n'
+                             '\n'
+                             '\n'
+                             '@VIDEO_PART_REFUSED\n'
+                             '@pytest.mark.asyncio\n'
+                             '@pytest.mark.parametrize("model_name", [MODEL_NAME])\n'
+                             '@pytest.mark.parametrize("video_url", '
+                             'TEST_VIDEO_URLS)\n'},
+            {'name': 'tests/entrypoints/multimodal/openai/chat_completion/test_video.py:landmark-6',
+             'path': 'tests/entrypoints/multimodal/openai/chat_completion/test_video.py',
+             'before': '    assert message.content is not None and '
+                       'len(message.content) >= 0\n'
+                       '\n'
+                       '\n'
+                       '@pytest.mark.asyncio\n'
+                       '@pytest.mark.parametrize("model_name", [MODEL_NAME])\n'
+                       '@pytest.mark.parametrize("video_url", TEST_VIDEO_URLS)\n',
+             'after': '    assert message.content is not None and len(message.content) '
+                      '>= 0\n'
+                      '\n'
+                      '\n'
+                      '@VIDEO_PART_REFUSED\n'
+                      '@pytest.mark.asyncio\n'
+                      '@pytest.mark.parametrize("model_name", [MODEL_NAME])\n'
+                      '@pytest.mark.parametrize("video_url", TEST_VIDEO_URLS)\n',
+             'review_before': '    assert message.content is not None and '
+                              'len(message.content) >= 0\n'
+                              '\n'
+                              '\n'
+                              '@pytest.mark.asyncio\n'
+                              '@pytest.mark.parametrize("model_name", [MODEL_NAME])\n'
+                              '@pytest.mark.parametrize("video_url", '
+                              'TEST_VIDEO_URLS)\n',
+             'review_after': '    assert message.content is not None and '
+                             'len(message.content) >= 0\n'
+                             '\n'
+                             '\n'
+                             '@VIDEO_PART_REFUSED\n'
+                             '@pytest.mark.asyncio\n'
+                             '@pytest.mark.parametrize("model_name", [MODEL_NAME])\n'
+                             '@pytest.mark.parametrize("video_url", '
+                             'TEST_VIDEO_URLS)\n'},
+            {'name': 'tests/entrypoints/multimodal/openai/chat_completion/test_video.py:landmark-7',
+             'path': 'tests/entrypoints/multimodal/openai/chat_completion/test_video.py',
+             'before': '    reruns_delay=5,\n'
+                       '    condition=current_platform.is_rocm(),\n'
+                       ')\n'
+                       'async def test_multi_video_input(\n'
+                       '    client: openai.AsyncOpenAI, model_name: str, video_urls: '
+                       'list[str]\n'
+                       '):\n',
+             'after': '    reruns_delay=5,\n'
+                      '    condition=current_platform.is_rocm(),\n'
+                      ')\n'
+                      '@VIDEO_PART_REFUSED\n'
+                      'async def test_multi_video_input(\n'
+                      '    client: openai.AsyncOpenAI, model_name: str, video_urls: '
+                      'list[str]\n'
+                      '):\n',
+             'review_before': '    reruns_delay=5,\n'
+                              '    condition=current_platform.is_rocm(),\n'
+                              ')\n'
+                              'async def test_multi_video_input(\n'
+                              '    client: openai.AsyncOpenAI, model_name: str, '
+                              'video_urls: list[str]\n'
+                              '):\n',
+             'review_after': '    reruns_delay=5,\n'
+                             '    condition=current_platform.is_rocm(),\n'
+                             ')\n'
+                             '@VIDEO_PART_REFUSED\n'
+                             'async def test_multi_video_input(\n'
+                             '    client: openai.AsyncOpenAI, model_name: str, '
+                             'video_urls: list[str]\n'
+                             '):\n'},
             {'name': 'tests/entrypoints/multimodal/openai/chat_completion/test_vision.py:landmark-1',
              'path': 'tests/entrypoints/multimodal/openai/chat_completion/test_vision.py',
              'before': '# SPDX-FileCopyrightText: Copyright contributors to the vLLM '
@@ -172107,13 +172347,34 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '\n'},
             {'name': 'tests/entrypoints/scale_out/render/test_render_multimodal.py:landmark-1',
              'path': 'tests/entrypoints/scale_out/render/test_render_multimodal.py',
-             'before': 'from tests.utils import RemoteOpenAIServer\n'
+             'before': '\n'
+                       '"""Multimodal tests for the /render endpoints that expose '
+                       'prompt preprocessing."""\n'
+                       '\n'
+                       'import httpx\n'
+                       'import pytest\n'
+                       'import pytest_asyncio\n'
+                       '\n'
+                       'from tests.utils import RemoteOpenAIServer\n'
                        'from vllm.multimodal.utils import encode_image_url\n'
                        '\n'
                        'VISION_MODEL_NAME = "Qwen/Qwen3-VL-2B-Instruct"\n'
                        '\n'
                        '\n',
-             'after': 'from tests.utils import RemoteOpenAIServer\n'
+             'after': '\n'
+                      '"""Multimodal tests for the /render endpoints that expose '
+                      'prompt preprocessing."""\n'
+                      '\n'
+                      'from io import BytesIO\n'
+                      '\n'
+                      'import httpx\n'
+                      'import pytest\n'
+                      'import pytest_asyncio\n'
+                      'from PIL import Image\n'
+                      '\n'
+                      'from tests.utils import RemoteOpenAIServer\n'
+                      'from vllm.assets.image import ImageAsset\n'
+                      'from vllm.multimodal.image import convert_image_mode\n'
                       'from vllm.multimodal.utils import encode_image_url\n'
                       '\n'
                       'pytestmark = [pytest.mark.gpu, pytest.mark.network]\n'
@@ -172121,13 +172382,34 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                       'VISION_MODEL_NAME = "Qwen/Qwen3-VL-2B-Instruct"\n'
                       '\n'
                       '\n',
-             'review_before': 'from tests.utils import RemoteOpenAIServer\n'
+             'review_before': '\n'
+                              '"""Multimodal tests for the /render endpoints that '
+                              'expose prompt preprocessing."""\n'
+                              '\n'
+                              'import httpx\n'
+                              'import pytest\n'
+                              'import pytest_asyncio\n'
+                              '\n'
+                              'from tests.utils import RemoteOpenAIServer\n'
                               'from vllm.multimodal.utils import encode_image_url\n'
                               '\n'
                               'VISION_MODEL_NAME = "Qwen/Qwen3-VL-2B-Instruct"\n'
                               '\n'
                               '\n',
-             'review_after': 'from tests.utils import RemoteOpenAIServer\n'
+             'review_after': '\n'
+                             '"""Multimodal tests for the /render endpoints that '
+                             'expose prompt preprocessing."""\n'
+                             '\n'
+                             'from io import BytesIO\n'
+                             '\n'
+                             'import httpx\n'
+                             'import pytest\n'
+                             'import pytest_asyncio\n'
+                             'from PIL import Image\n'
+                             '\n'
+                             'from tests.utils import RemoteOpenAIServer\n'
+                             'from vllm.assets.image import ImageAsset\n'
+                             'from vllm.multimodal.image import convert_image_mode\n'
                              'from vllm.multimodal.utils import encode_image_url\n'
                              '\n'
                              'pytestmark = [pytest.mark.gpu, pytest.mark.network]\n'
@@ -172135,6 +172417,170 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              'VISION_MODEL_NAME = "Qwen/Qwen3-VL-2B-Instruct"\n'
                              '\n'
                              '\n'},
+            {'name': 'tests/entrypoints/scale_out/render/test_render_multimodal.py:landmark-2',
+             'path': 'tests/entrypoints/scale_out/render/test_render_multimodal.py',
+             'before': '        yield remote_server\n'
+                       '\n'
+                       '\n'
+                       '@pytest_asyncio.fixture\n'
+                       'async def vision_client(vision_server):\n'
+                       '    async with httpx.AsyncClient(\n',
+             'after': '        yield remote_server\n'
+                      '\n'
+                      '\n'
+                      'def asset_image(name: str) -> Image.Image:\n'
+                      '    """The asset as a fetch decodes it, read from the asset '
+                      'store rather than\n'
+                      '    fetched: the image contract (stage qwen38-vision-runtime), '
+                      'which this fork\n'
+                      '    applies to every model it serves, refuses every image URL '
+                      'but an inline\n'
+                      "    PNG, the local asset server's included, and these tests "
+                      'render the inline\n'
+                      '    PNG form it admits."""\n'
+                      '    base, ext = name.rsplit(".", 1)\n'
+                      '    image = '
+                      'Image.open(BytesIO(ImageAsset(base).read_bytes(ext)))\n'
+                      '    image.load()\n'
+                      '    return convert_image_mode(image, "RGB")\n'
+                      '\n'
+                      '\n'
+                      '@pytest_asyncio.fixture\n'
+                      'async def vision_client(vision_server):\n'
+                      '    async with httpx.AsyncClient(\n',
+             'review_before': '        yield remote_server\n'
+                              '\n'
+                              '\n'
+                              '@pytest_asyncio.fixture\n'
+                              'async def vision_client(vision_server):\n'
+                              '    async with httpx.AsyncClient(\n',
+             'review_after': '        yield remote_server\n'
+                             '\n'
+                             '\n'
+                             'def asset_image(name: str) -> Image.Image:\n'
+                             '    """The asset as a fetch decodes it, read from the '
+                             'asset store rather than\n'
+                             '    fetched: the image contract (stage '
+                             'qwen38-vision-runtime), which this fork\n'
+                             '    applies to every model it serves, refuses every '
+                             'image URL but an inline\n'
+                             "    PNG, the local asset server's included, and these "
+                             'tests render the inline\n'
+                             '    PNG form it admits."""\n'
+                             '    base, ext = name.rsplit(".", 1)\n'
+                             '    image = '
+                             'Image.open(BytesIO(ImageAsset(base).read_bytes(ext)))\n'
+                             '    image.load()\n'
+                             '    return convert_image_mode(image, "RGB")\n'
+                             '\n'
+                             '\n'
+                             '@pytest_asyncio.fixture\n'
+                             'async def vision_client(vision_server):\n'
+                             '    async with httpx.AsyncClient(\n'},
+            {'name': 'tests/entrypoints/scale_out/render/test_render_multimodal.py:landmark-3',
+             'path': 'tests/entrypoints/scale_out/render/test_render_multimodal.py',
+             'before': '@pytest.mark.asyncio\n'
+                       'async def test_chat_completion_render_with_base64_image_url(\n'
+                       '    vision_client,\n'
+                       '    local_asset_server,\n'
+                       '):\n'
+                       '    """Render a multimodal chat request and verify tokens are '
+                       'returned."""\n'
+                       '\n'
+                       '    image = '
+                       'local_asset_server.get_image_asset("RGBA_comp.png")\n'
+                       '    data_url = encode_image_url(image, format="PNG")\n'
+                       '\n'
+                       '    assert data_url.startswith("data:image/")\n',
+             'after': '@pytest.mark.asyncio\n'
+                      'async def test_chat_completion_render_with_base64_image_url(\n'
+                      '    vision_client,\n'
+                      '):\n'
+                      '    """Render a multimodal chat request and verify tokens are '
+                      'returned."""\n'
+                      '\n'
+                      '    image = asset_image("RGBA_comp.png")\n'
+                      '    data_url = encode_image_url(image, format="PNG")\n'
+                      '\n'
+                      '    assert data_url.startswith("data:image/")\n',
+             'review_before': '@pytest.mark.asyncio\n'
+                              'async def '
+                              'test_chat_completion_render_with_base64_image_url(\n'
+                              '    vision_client,\n'
+                              '    local_asset_server,\n'
+                              '):\n'
+                              '    """Render a multimodal chat request and verify '
+                              'tokens are returned."""\n'
+                              '\n'
+                              '    image = '
+                              'local_asset_server.get_image_asset("RGBA_comp.png")\n'
+                              '    data_url = encode_image_url(image, format="PNG")\n'
+                              '\n'
+                              '    assert data_url.startswith("data:image/")\n',
+             'review_after': '@pytest.mark.asyncio\n'
+                             'async def '
+                             'test_chat_completion_render_with_base64_image_url(\n'
+                             '    vision_client,\n'
+                             '):\n'
+                             '    """Render a multimodal chat request and verify '
+                             'tokens are returned."""\n'
+                             '\n'
+                             '    image = asset_image("RGBA_comp.png")\n'
+                             '    data_url = encode_image_url(image, format="PNG")\n'
+                             '\n'
+                             '    assert data_url.startswith("data:image/")\n'},
+            {'name': 'tests/entrypoints/scale_out/render/test_render_multimodal.py:landmark-4',
+             'path': 'tests/entrypoints/scale_out/render/test_render_multimodal.py',
+             'before': '@pytest.mark.asyncio\n'
+                       'async def test_tokenize_matches_render_for_multimodal_input(\n'
+                       '    vision_client,\n'
+                       '    local_asset_server,\n'
+                       '):\n'
+                       '    """`/tokenize` should match `/v1/chat/completions/render` '
+                       'token output."""\n'
+                       '\n'
+                       '    image = '
+                       'local_asset_server.get_image_asset("RGBA_comp.png")\n'
+                       '    data_url = encode_image_url(image, format="PNG")\n'
+                       '\n'
+                       '    messages = [\n',
+             'after': '@pytest.mark.asyncio\n'
+                      'async def test_tokenize_matches_render_for_multimodal_input(\n'
+                      '    vision_client,\n'
+                      '):\n'
+                      '    """`/tokenize` should match `/v1/chat/completions/render` '
+                      'token output."""\n'
+                      '\n'
+                      '    image = asset_image("RGBA_comp.png")\n'
+                      '    data_url = encode_image_url(image, format="PNG")\n'
+                      '\n'
+                      '    messages = [\n',
+             'review_before': '@pytest.mark.asyncio\n'
+                              'async def '
+                              'test_tokenize_matches_render_for_multimodal_input(\n'
+                              '    vision_client,\n'
+                              '    local_asset_server,\n'
+                              '):\n'
+                              '    """`/tokenize` should match '
+                              '`/v1/chat/completions/render` token output."""\n'
+                              '\n'
+                              '    image = '
+                              'local_asset_server.get_image_asset("RGBA_comp.png")\n'
+                              '    data_url = encode_image_url(image, format="PNG")\n'
+                              '\n'
+                              '    messages = [\n',
+             'review_after': '@pytest.mark.asyncio\n'
+                             'async def '
+                             'test_tokenize_matches_render_for_multimodal_input(\n'
+                             '    vision_client,\n'
+                             '):\n'
+                             '    """`/tokenize` should match '
+                             '`/v1/chat/completions/render` token output."""\n'
+                             '\n'
+                             '    image = asset_image("RGBA_comp.png")\n'
+                             '    data_url = encode_image_url(image, format="PNG")\n'
+                             '\n'
+                             '    messages = [\n'},
             {'name': 'tests/entrypoints/scale_out/token_in_token_out/test_serving_multimodal_tokens.py:landmark-1',
              'path': 'tests/entrypoints/scale_out/token_in_token_out/test_serving_multimodal_tokens.py',
              'before': 'from tests.utils import RemoteOpenAIServer\n'
@@ -185562,7 +186008,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '        return tool_parser.adjust_request(request)\n'})},
  {'name': 'reviewed-tests-declare-their-kv-pool-and-line-of-work',
   'review_patch': 'patches/vllm-reviewed-tests-declare-their-kv-pool-and-line-of-work.patch',
-  'review_sha256': 'c867113765a39ebf3abcc2c189db32569ebdba6ba93a17fc0f236916e05227ff',
+  'review_sha256': '1f5fd8bd4f956a7af253baee0456b7f257d94b698492653c324f21a6450f455e',
   'files': ({'path': 'tests/conftest.py',
              'before_sha256': '6aa1c39d3d977ac381290eb00adb9a3c33fd34733c95623a07fd6c171d7840f4',
              'after_sha256': '7bf257c6565e7084c7acfc18a834267889be6e2ddc8d6356db8a4dcc88993429'},
@@ -185570,8 +186016,8 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'before_sha256': 'dadd64f6ff63dda16d458bcaac5bbb9b342a5f5e98245fd470b98649db4dcc61',
              'after_sha256': '6d8a3ac9f55831bb01230d6b022519fc85c54667014c8973871c8e05bdbae3df'},
             {'path': 'tests/entrypoints/multimodal/openai/chat_completion/test_video.py',
-             'before_sha256': '86c58a7f4d155191d5dbeee20fc530c75fb080bc91fb8ce0f908c1f6ee600bd6',
-             'after_sha256': '9c8fd2d9ba33910f305e143e4a1bf4d8b34f6fd4f99c220c5b5045afdab6a800'},
+             'before_sha256': 'dd312b34b30e807f233be0552297d556cc734f405ea23822c30f72e4ec58e556',
+             'after_sha256': 'f85c167192eab8fcc6df4b3fb850643d2292313291257152e573f14e41d6304f'},
             {'path': 'tests/entrypoints/multimodal/openai/chat_completion/test_vision.py',
              'before_sha256': 'ecbd63bc2e598338618a0093ac0754553c44e2f51b1a3ad88be87a464f7914be',
              'after_sha256': 'a8a8719981618007944543be9e43f867e54c5421427100d8f7aa5e07b5aa3980'},
@@ -185606,8 +186052,8 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'before_sha256': '06c8c0e02ca5c829a89f97414cd45420ca83e6245b0942b5e4f13433485e6b9c',
              'after_sha256': '963286500da346e77d09419167a1e5f0762ffb4feebb72a68576dc3984eb2061'},
             {'path': 'tests/entrypoints/scale_out/render/test_render_multimodal.py',
-             'before_sha256': '8f368e4a09ebf5e8f42510b6d5438d51aee1170cc3c5df9aa939b797ceffcb19',
-             'after_sha256': 'b9b311ecee08e93eac0274c1dc9ea657311ff973b3961021e64b68f634ea3ddc'},
+             'before_sha256': 'a0c38e8386ab16aa5d27d7c547d0ecc3af29a2dd6877901713488baa14782ab3',
+             'after_sha256': '76276e1ab58e1cf2d35968dfec4202707bf5bf1fc46fb0f1fc285da313010abd'},
             {'path': 'tests/entrypoints/scale_out/token_in_token_out/test_serving_multimodal_tokens.py',
              'before_sha256': 'ebbd87f88f6ee895608461c9bee4837af1a0eb818cf037c38627604fa75e8456',
              'after_sha256': '2f9ca2bf1faf18608198dff2e76abdbed94ee221505f65339f1e2dbf89118d50'},
@@ -185637,7 +186083,10 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'after_sha256': '3c49672d83d8f0c568afd4ae4d26f080640737e03abb31c497a037b2b47e7978'},
             {'path': 'tests/v1/simple_kv_offload/test_integration.py',
              'before_sha256': '430c9a9e40ca17452465846f5bd0a7405bb782b8e4a73154e1b0496e6369701d',
-             'after_sha256': 'c3f265ff9864ab1ac15a1c29feaf757e6609dd620e57a52820308600469de19e'}),
+             'after_sha256': 'c3f265ff9864ab1ac15a1c29feaf757e6609dd620e57a52820308600469de19e'},
+            {'path': 'tests/evals/gsm8k/test_gsm8k_offloading.py',
+             'before_sha256': 'fcd7ca13bb9d06cf7c8062e6d9217fac6f61678dfa46458fde1564940312f8ed',
+             'after_sha256': '51d8b8b52bcf75a14a75d4ffcb6b978785c3ca72c4e4d166256b56daea9726cc'}),
   'edits': ({'name': 'tests/conftest.py:landmark-1',
              'path': 'tests/conftest.py',
              'before': 'import socket\n'
@@ -192798,7 +193247,97 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '            # Eager mode: GPU hit ensures store '
                              'completion is processed.\n'
                              '            llm.generate(prompts, sampling_params, '
-                             'use_tqdm=False)\n'})})
+                             'use_tqdm=False)\n'},
+            {'name': 'tests/evals/gsm8k/test_gsm8k_offloading.py:landmark-1',
+             'path': 'tests/evals/gsm8k/test_gsm8k_offloading.py',
+             'before': '\n'
+                       'import json\n'
+                       'import time\n'
+                       'from dataclasses import dataclass, field\n'
+                       '\n'
+                       'import pytest\n',
+             'after': '\n'
+                      'import json\n'
+                      'import time\n'
+                      'import uuid\n'
+                      'from dataclasses import dataclass, field\n'
+                      '\n'
+                      'import pytest\n',
+             'review_before': '\n'
+                              'import json\n'
+                              'import time\n'
+                              'from dataclasses import dataclass, field\n'
+                              '\n'
+                              'import pytest\n',
+             'review_after': '\n'
+                             'import json\n'
+                             'import time\n'
+                             'import uuid\n'
+                             'from dataclasses import dataclass, field\n'
+                             '\n'
+                             'import pytest\n'},
+            {'name': 'tests/evals/gsm8k/test_gsm8k_offloading.py:landmark-2',
+             'path': 'tests/evals/gsm8k/test_gsm8k_offloading.py',
+             'before': '\n'
+                       '\n'
+                       'def _force_engine_step(base_url: str) -> None:\n'
+                       '    """Force an engine step so completed offload transfers get '
+                       'processed."""\n'
+                       '    requests.post(\n'
+                       '        f"{base_url}/v1/completions",\n'
+                       '        json={"prompt": "0", "max_tokens": 1, "temperature": '
+                       '0},\n'
+                       '        timeout=60,\n'
+                       '    ).raise_for_status()\n'
+                       '\n',
+             'after': '\n'
+                      '\n'
+                      'def _force_engine_step(base_url: str) -> None:\n'
+                      '    """Force an engine step so completed offload transfers get '
+                      'processed. The\n'
+                      '    step is a generation of its own, so it names a new line of '
+                      'work."""\n'
+                      '    requests.post(\n'
+                      '        f"{base_url}/v1/completions",\n'
+                      '        json={\n'
+                      '            "prompt": "0",\n'
+                      '            "max_tokens": 1,\n'
+                      '            "temperature": 0,\n'
+                      '            "kv_scope": str(uuid.uuid4()),\n'
+                      '        },\n'
+                      '        timeout=60,\n'
+                      '    ).raise_for_status()\n'
+                      '\n',
+             'review_before': '\n'
+                              '\n'
+                              'def _force_engine_step(base_url: str) -> None:\n'
+                              '    """Force an engine step so completed offload '
+                              'transfers get processed."""\n'
+                              '    requests.post(\n'
+                              '        f"{base_url}/v1/completions",\n'
+                              '        json={"prompt": "0", "max_tokens": 1, '
+                              '"temperature": 0},\n'
+                              '        timeout=60,\n'
+                              '    ).raise_for_status()\n'
+                              '\n',
+             'review_after': '\n'
+                             '\n'
+                             'def _force_engine_step(base_url: str) -> None:\n'
+                             '    """Force an engine step so completed offload '
+                             'transfers get processed. The\n'
+                             '    step is a generation of its own, so it names a new '
+                             'line of work."""\n'
+                             '    requests.post(\n'
+                             '        f"{base_url}/v1/completions",\n'
+                             '        json={\n'
+                             '            "prompt": "0",\n'
+                             '            "max_tokens": 1,\n'
+                             '            "temperature": 0,\n'
+                             '            "kv_scope": str(uuid.uuid4()),\n'
+                             '        },\n'
+                             '        timeout=60,\n'
+                             '    ).raise_for_status()\n'
+                             '\n'})})
 
 FINAL_FILES = {'tests/benchmarks/test_custom_image_dataset.py': 'fe1335948a03c5dd4c4673b5925cebd27d46a5956832092bebbbd53d47993bac',
  'tests/config/test_config_utils.py': '4f5ea0399cc3b4f9603df07e2cc26d32e1eddf6b98a36c0f30d580321879c038',
@@ -192808,7 +193347,7 @@ FINAL_FILES = {'tests/benchmarks/test_custom_image_dataset.py': 'fe1335948a03c5d
  'tests/distributed/test_rocm_quick_reduce.py': '6d8a3ac9f55831bb01230d6b022519fc85c54667014c8973871c8e05bdbae3df',
  'tests/engine/test_arg_utils.py': '5879353972adb96ecff43c8017432c5e3057fe344ab08dfa5bf63938249ad7c7',
  'tests/entrypoints/anthropic/test_anthropic_messages_conversion.py': '30e03a0608325ec676971d1a02a04512004a3d61cb07875cbb36458162a94007',
- 'tests/entrypoints/multimodal/openai/chat_completion/test_video.py': '9c8fd2d9ba33910f305e143e4a1bf4d8b34f6fd4f99c220c5b5045afdab6a800',
+ 'tests/entrypoints/multimodal/openai/chat_completion/test_video.py': 'f85c167192eab8fcc6df4b3fb850643d2292313291257152e573f14e41d6304f',
  'tests/entrypoints/multimodal/openai/chat_completion/test_vision.py': 'a8a8719981618007944543be9e43f867e54c5421427100d8f7aa5e07b5aa3980',
  'tests/entrypoints/openai/chat_completion/test_chat_completion.py': '608cd35acc6c1efaf3940729f0a16a80bb455e3efda3a9203576c60ed7e4c4fe',
  'tests/entrypoints/openai/chat_completion/test_chat_error.py': 'f5088c958198a96bde2046d0729a9c7ac33b07e30052ad1abac171d1e440776b',
@@ -192843,7 +193382,7 @@ FINAL_FILES = {'tests/benchmarks/test_custom_image_dataset.py': 'fe1335948a03c5d
  'tests/entrypoints/scale_out/derender/test_derender_parity.py': '963286500da346e77d09419167a1e5f0762ffb4feebb72a68576dc3984eb2061',
  'tests/entrypoints/scale_out/derender/test_derender_stream.py': 'fdb50a6f217e552aaa98bb4b624e00829d1a4e06b8cf2a7b94708345750956c1',
  'tests/entrypoints/scale_out/derender/test_terminal_metadata.py': '500ca243d68c1490ac9bbf733242e1559a0a6977f23865472d0ac68d3d077da5',
- 'tests/entrypoints/scale_out/render/test_render_multimodal.py': 'b9b311ecee08e93eac0274c1dc9ea657311ff973b3961021e64b68f634ea3ddc',
+ 'tests/entrypoints/scale_out/render/test_render_multimodal.py': '76276e1ab58e1cf2d35968dfec4202707bf5bf1fc46fb0f1fc285da313010abd',
  'tests/entrypoints/scale_out/token_in_token_out/test_generate_stream.py': '13b1be9e04274bb00e881b08e5eeb3927429567f0392e8db65b469f26aa2b464',
  'tests/entrypoints/scale_out/token_in_token_out/test_protocol.py': 'fc3d4cb03caedf41942409f0e93ec59e3a07ce511af798c10e87eaca104115c5',
  'tests/entrypoints/scale_out/token_in_token_out/test_raw_images.py': 'dfb4cedbe71434bf0999d32c93ac5314a1b7956fe57f5af9b8288f676ab0877d',
@@ -192857,7 +193396,7 @@ FINAL_FILES = {'tests/benchmarks/test_custom_image_dataset.py': 'fe1335948a03c5d
  'tests/entrypoints/test_kv_scope_protocol.py': '30dfe8005dcb5431f094f7344dd44d5ed928bbd4a55f08a7433738abfd6502cf',
  'tests/entrypoints/unit_tests/test_chat_utils.py': 'e02897375e418bc4cf3cd188c259cfe22f42136a351b7b0bc992b3b7c171b28f',
  'tests/evals/gsm8k/gsm8k_eval.py': '88b6c1e47e5a805b93e7ce1731a3e5414c53a6a3a6e29a504c4abc8b4832ab63',
- 'tests/evals/gsm8k/test_gsm8k_offloading.py': 'fcd7ca13bb9d06cf7c8062e6d9217fac6f61678dfa46458fde1564940312f8ed',
+ 'tests/evals/gsm8k/test_gsm8k_offloading.py': '51d8b8b52bcf75a14a75d4ffcb6b978785c3ca72c4e4d166256b56daea9726cc',
  'tests/model_executor/kernels/test_nvfp4_native_selection.py': '734053c7d0594ac215a3305105aaf122315b5ae2f2ca8d91ed35d73a18c20f90',
  'tests/models/language/pooling/test_reward.py': 'bb24a60b6184c26fae0ad7aa393dd96f3297ba25840ff9f1f2fc453c4de4209c',
  'tests/multimodal/media/test_connector.py': '4221d7f6b2dd9950a627aa60d24ce7763af1782bf2fa626c94f9882df1135d07',

@@ -267,18 +267,82 @@ index 7e82694e486e84a823220b12cbe3bb593ea9ef91..eef1090a7be7e3a54e4dc0251902307e
          """--device-ids tolerates whitespace around commas."""
          parser = FlexibleArgumentParser()
 diff --git a/tests/entrypoints/multimodal/openai/chat_completion/test_video.py b/tests/entrypoints/multimodal/openai/chat_completion/test_video.py
-index a88f2dc6399366348de3e8b1e3cd088f3473991d..fc373939a3c86e35fd1aeee031a7cde18b9119d0 100644
+index a88f2dc6399366348de3e8b1e3cd088f3473991d..78c7f0d8d865b273d409b18cf87aea3ff96363f7 100644
 --- a/tests/entrypoints/multimodal/openai/chat_completion/test_video.py
 +++ b/tests/entrypoints/multimodal/openai/chat_completion/test_video.py
-@@ -12,6 +12,8 @@ from vllm.assets.base import VLLM_S3_BUCKET_URL
+@@ -12,6 +12,24 @@ from vllm.assets.base import VLLM_S3_BUCKET_URL
  from vllm.multimodal.utils import encode_video_url, fetch_video
  from vllm.platforms import current_platform
  
 +pytestmark = [pytest.mark.gpu, pytest.mark.network]
 +
++# The Qwen3.8 image contract (stage qwen38-vision-runtime), which this fork
++# applies to every model it serves, admits text and inline PNG image parts
++# only. A test that sends a video part is refused with the 400 the client
++# raises for it, and says so strictly: a change that lets it pass fails until
++# the mark goes.
++VIDEO_PART_REFUSED = pytest.mark.xfail(
++    strict=True,
++    raises=openai.BadRequestError,
++    reason=(
++        "Refused by the Qwen3.8 image contract (stage qwen38-vision-runtime), "
++        "which this fork applies to every model it serves: it admits text and "
++        "inline PNG image parts only, and this test sends a part of type "
++        "'video_url'."
++    ),
++)
++
  MODEL_NAME = "llava-hf/llava-onevision-qwen2-0.5b-ov-hf"
  MAXIMUM_VIDEOS = 3
  
+@@ -87,6 +105,7 @@ def dummy_messages_from_video_url(
+     ]
+ 
+ 
++@VIDEO_PART_REFUSED
+ @pytest.mark.asyncio
+ @pytest.mark.parametrize("model_name", [MODEL_NAME])
+ @pytest.mark.parametrize("video_url", TEST_VIDEO_URLS)
+@@ -129,6 +148,7 @@ async def test_single_chat_session_video(
+     assert message.content is not None and len(message.content) >= 0
+ 
+ 
++@VIDEO_PART_REFUSED
+ @pytest.mark.asyncio
+ @pytest.mark.parametrize("model_name", [MODEL_NAME])
+ @pytest.mark.parametrize("video_url", [TEST_VIDEO_URLS[0]])
+@@ -162,6 +182,7 @@ async def test_request_media_io_kwargs_override_uses_fewer_video_frames(
+     assert override_resp.usage.prompt_tokens < default_resp.usage.prompt_tokens
+ 
+ 
++@VIDEO_PART_REFUSED
+ @pytest.mark.asyncio
+ @pytest.mark.parametrize("model_name", [MODEL_NAME])
+ @pytest.mark.parametrize("video_url", [TEST_VIDEO_URLS[0]])
+@@ -222,6 +243,7 @@ async def test_error_on_invalid_video_url_type(
+         )
+ 
+ 
++@VIDEO_PART_REFUSED
+ @pytest.mark.asyncio
+ @pytest.mark.parametrize("model_name", [MODEL_NAME])
+ @pytest.mark.parametrize("video_url", TEST_VIDEO_URLS)
+@@ -268,6 +290,7 @@ async def test_single_chat_session_video_base64encoded(
+     assert message.content is not None and len(message.content) >= 0
+ 
+ 
++@VIDEO_PART_REFUSED
+ @pytest.mark.asyncio
+ @pytest.mark.parametrize("model_name", [MODEL_NAME])
+ @pytest.mark.parametrize("video_url", TEST_VIDEO_URLS)
+@@ -321,6 +344,7 @@ async def test_chat_streaming_video(
+     reruns_delay=5,
+     condition=current_platform.is_rocm(),
+ )
++@VIDEO_PART_REFUSED
+ async def test_multi_video_input(
+     client: openai.AsyncOpenAI, model_name: str, video_urls: list[str]
+ ):
 diff --git a/tests/entrypoints/multimodal/openai/chat_completion/test_vision.py b/tests/entrypoints/multimodal/openai/chat_completion/test_vision.py
 index efe45ee482ccd1d5866b9fee360f9dda090122e7..5a560595c50562f24c72ce561c690493b8aff081 100644
 --- a/tests/entrypoints/multimodal/openai/chat_completion/test_vision.py
@@ -838,11 +902,23 @@ index 2772b787ef9ef6d4c0cd37fab4496d3c1c6b5470..c7f4f783d288099ab9dd36bba968863a
  
  
 diff --git a/tests/entrypoints/scale_out/render/test_render_multimodal.py b/tests/entrypoints/scale_out/render/test_render_multimodal.py
-index aa47a0a60f447fb20d3983cedbbffee5c9a6afbb..acbd99f8c193303bc75f5d2e19516506c246fe72 100644
+index aa47a0a60f447fb20d3983cedbbffee5c9a6afbb..1f2136d08e2d1c1255b3aed872cfede8498bb5f3 100644
 --- a/tests/entrypoints/scale_out/render/test_render_multimodal.py
 +++ b/tests/entrypoints/scale_out/render/test_render_multimodal.py
-@@ -10,6 +10,8 @@ import pytest_asyncio
+@@ -3,13 +3,20 @@
+ 
+ """Multimodal tests for the /render endpoints that expose prompt preprocessing."""
+ 
++from io import BytesIO
++
+ import httpx
+ import pytest
+ import pytest_asyncio
++from PIL import Image
+ 
  from tests.utils import RemoteOpenAIServer
++from vllm.assets.image import ImageAsset
++from vllm.multimodal.image import convert_image_mode
  from vllm.multimodal.utils import encode_image_url
  
 +pytestmark = [pytest.mark.gpu, pytest.mark.network]
@@ -850,6 +926,51 @@ index aa47a0a60f447fb20d3983cedbbffee5c9a6afbb..acbd99f8c193303bc75f5d2e19516506
  VISION_MODEL_NAME = "Qwen/Qwen3-VL-2B-Instruct"
  
  
+@@ -39,6 +46,18 @@ def vision_server():
+         yield remote_server
+ 
+ 
++def asset_image(name: str) -> Image.Image:
++    """The asset as a fetch decodes it, read from the asset store rather than
++    fetched: the image contract (stage qwen38-vision-runtime), which this fork
++    applies to every model it serves, refuses every image URL but an inline
++    PNG, the local asset server's included, and these tests render the inline
++    PNG form it admits."""
++    base, ext = name.rsplit(".", 1)
++    image = Image.open(BytesIO(ImageAsset(base).read_bytes(ext)))
++    image.load()
++    return convert_image_mode(image, "RGB")
++
++
+ @pytest_asyncio.fixture
+ async def vision_client(vision_server):
+     async with httpx.AsyncClient(
+@@ -50,11 +69,10 @@ async def vision_client(vision_server):
+ @pytest.mark.asyncio
+ async def test_chat_completion_render_with_base64_image_url(
+     vision_client,
+-    local_asset_server,
+ ):
+     """Render a multimodal chat request and verify tokens are returned."""
+ 
+-    image = local_asset_server.get_image_asset("RGBA_comp.png")
++    image = asset_image("RGBA_comp.png")
+     data_url = encode_image_url(image, format="PNG")
+ 
+     assert data_url.startswith("data:image/")
+@@ -94,11 +112,10 @@ async def test_chat_completion_render_with_base64_image_url(
+ @pytest.mark.asyncio
+ async def test_tokenize_matches_render_for_multimodal_input(
+     vision_client,
+-    local_asset_server,
+ ):
+     """`/tokenize` should match `/v1/chat/completions/render` token output."""
+ 
+-    image = local_asset_server.get_image_asset("RGBA_comp.png")
++    image = asset_image("RGBA_comp.png")
+     data_url = encode_image_url(image, format="PNG")
+ 
+     messages = [
 diff --git a/tests/entrypoints/scale_out/token_in_token_out/test_serving_multimodal_tokens.py b/tests/entrypoints/scale_out/token_in_token_out/test_serving_multimodal_tokens.py
 index 2c1c49d16d57ef11b0230c0dad49f98bbaa4899e..0ca8d49051703a19fd917318f323d375008e9727 100644
 --- a/tests/entrypoints/scale_out/token_in_token_out/test_serving_multimodal_tokens.py

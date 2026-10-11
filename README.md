@@ -185,8 +185,10 @@ line of work (`kv_scope`) and asks for one sequence; `VllmRunner` names a new
 line for each prompt it generates for. Those tests need the GPU, so `check`
 runs none of them. The contract of the stage that declares them holds what can
 be read without running them: in every reviewed test, each `LLM` and
-`vllm_runner` declares its pool and each OpenAI-client generation names its
-`kv_scope`; in the reviewed tests that start an engine, each server's
+`vllm_runner` declares its pool, and each OpenAI-client generation and each
+generation posted to a generation route over plain HTTP names its `kv_scope`
+(in the body it posts or the dict it builds that body from); in the reviewed
+tests that start an engine, each server's
 arguments and each engine configuration declare the pool too, and each request
 built by hand and each offline engine's sampling parameters name the
 `kv_scope`. Only `build` finds an engine start or a generation that reading does
@@ -470,11 +472,11 @@ It is intentionally reconstructed by the ordered, reviewed semantic transformati
 | patches/vllm-chat-stream-carries-every-token-logprob.patch | 4109946906aa1db81f3df76b9ddc2a611756d71f0dda41cfff430ee5bbd7a86b |
 | patches/vllm-chat-messages-read-by-one-rule.patch | 5b8648ba48900da0cffc9b57c34cf723f9829d4ee79111fa5f1145528afa6f3a |
 | patches/vllm-responses-refuses-what-it-cannot-honour.patch | eb7495a9eae9ad46cd5466d5f61354619012feba5b4bf79bcff6956b19af0cff |
-| patches/vllm-reviewed-tests-declare-what-they-need.patch | 97812fc209f99d079a1c7ea6606b8d22a47616c609c0acf10aa4e66f3031f4d6 |
+| patches/vllm-reviewed-tests-declare-what-they-need.patch | 9586c5bb3a22418d445320b5cc601ade2308b6022e9268f3335dc3dcbe3c4d07 |
 | patches/vllm-priority-is-refused-where-nothing-orders-by-it.patch | 96346e5bf71726008f4449389d91a18531fd57fe63f930b2400e059ab168571a |
 | patches/vllm-forced-tool-choice-is-held-through-reasoning.patch | a07e81d8e4b0a4d354f46886b09c1f4ab4d2e7309b9f1ae8864ef798bb29ff0e |
 | patches/vllm-qwen-format-is-served-as-one-engine.patch | 13b974924d9dcbaa832986f9430948958d50e27f26665bae49b19d0d44b616d4 |
-| patches/vllm-reviewed-tests-declare-their-kv-pool-and-line-of-work.patch | c867113765a39ebf3abcc2c189db32569ebdba6ba93a17fc0f236916e05227ff |
+| patches/vllm-reviewed-tests-declare-their-kv-pool-and-line-of-work.patch | 1f5fd8bd4f956a7af253baee0456b7f257d94b698492653c324f21a6450f455e |
 
 The reconstructed tree's runtime-source and test changes, new files and
 deletions are counted by ./scripts/build-vllm.sh check, which derives and prints
