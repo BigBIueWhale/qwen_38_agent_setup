@@ -91782,7 +91782,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '                        request_id=internal_req_id,\n'})},
  {'name': 'tool-output-completion',
   'review_patch': 'patches/vllm-tool-output-completion.patch',
-  'review_sha256': '8e175a50c65e54ca27a2ee3bf6caa937f4c45b5827b4f9d8f132cd8f9cc709c2',
+  'review_sha256': 'd316e9c93efd68b1940d93e924bfff0bde744f884a0cd429510f52abe8c349e3',
   'files': ({'path': 'tests/entrypoints/openai/chat_completion/test_parallel_tool_call_integrity.py',
              'before_sha256': 'a4a6547338dbf625e3041e2578f2a8e314aa14d1520468c69ee17ff22998d9a2',
              'after_sha256': 'e290f2c4df7bd842594db1fb4e66bf713bc6ff653cbadc8877958a955c0fa4c4'},
@@ -91869,10 +91869,10 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'after_sha256': '7a3a5bcbec68207c6cf594cef51fa347b99388d8ee8a8d786f9eec0bd0c5bb16'},
             {'path': 'tests/parser/engine/test_parser_engine.py',
              'before_sha256': 'e78d3a02da16759ee0418fee58ff2c550ca29a9dc0035bd892ebd4fae7369066',
-             'after_sha256': 'd6f09273319ee719e853da50f6c7cbe29fa9283ab09440f764fa278d1f66b959'},
+             'after_sha256': '5a01ccf4af79d53800b5f30b2995a1f25c0706dc24283052e8e6d95a1a10b5ed'},
             {'path': 'vllm/parser/harmony.py',
              'before_sha256': '9dbaf2b2797e36864780267660c63a479a1d9953f58e24d7d66c9d3f47f39685',
-             'after_sha256': 'ad25f6c46c2840e238a6ca98390fb260cdba6806860fc225dfea1a7704342a10'}),
+             'after_sha256': '83973205ef1694965e2ba1d6f8209325e5dad98aa0cd2c4c06786d521d61b14c'}),
   'edits': ({'name': 'tests/entrypoints/openai/chat_completion/test_parallel_tool_call_integrity.py:landmark-1',
              'path': 'tests/entrypoints/openai/chat_completion/test_parallel_tool_call_integrity.py',
              'before': '    return serving\n'
@@ -98856,6 +98856,116 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '    def _legacy_extract_tool_calls(\n'},
             {'name': 'tests/parser/engine/test_parser_engine.py:landmark-1',
              'path': 'tests/parser/engine/test_parser_engine.py',
+             'before': '\n'
+                       'import pytest\n'
+                       'import regex as re\n'
+                       '\n'
+                       'from tests.parser.engine.conftest import make_mock_tokenizer\n'
+                       'from vllm.entrypoints.openai.chat_completion.protocol import '
+                       '(\n',
+             'after': '\n'
+                      'import pytest\n'
+                      'import regex as re\n'
+                      'from openai_harmony import HarmonyError\n'
+                      '\n'
+                      'from tests.parser.engine.conftest import make_mock_tokenizer\n'
+                      'from vllm.entrypoints.openai.chat_completion.protocol import '
+                      '(\n',
+             'review_before': '\n'
+                              'import pytest\n'
+                              'import regex as re\n'
+                              '\n'
+                              'from tests.parser.engine.conftest import '
+                              'make_mock_tokenizer\n'
+                              'from vllm.entrypoints.openai.chat_completion.protocol '
+                              'import (\n',
+             'review_after': '\n'
+                             'import pytest\n'
+                             'import regex as re\n'
+                             'from openai_harmony import HarmonyError\n'
+                             '\n'
+                             'from tests.parser.engine.conftest import '
+                             'make_mock_tokenizer\n'
+                             'from vllm.entrypoints.openai.chat_completion.protocol '
+                             'import (\n'},
+            {'name': 'tests/parser/engine/test_parser_engine.py:landmark-2',
+             'path': 'tests/parser/engine/test_parser_engine.py',
+             'before': '    DeltaToolCall,\n'
+                       '    FunctionDefinition,\n'
+                       ')\n'
+                       'from vllm.parser.abstract_parser import DelegatingParser\n'
+                       'from vllm.parser.engine.adapters import make_adapters\n'
+                       'from vllm.parser.engine.events import EventType, '
+                       'SemanticEvent\n',
+             'after': '    DeltaToolCall,\n'
+                      '    FunctionDefinition,\n'
+                      ')\n'
+                      'from vllm.entrypoints.serve.exception_handling.error_response '
+                      'import (\n'
+                      '    create_error_response,\n'
+                      ')\n'
+                      'from vllm.exceptions import VLLMUnprocessableEntityError\n'
+                      'from vllm.parser.abstract_parser import DelegatingParser\n'
+                      'from vllm.parser.engine.adapters import make_adapters\n'
+                      'from vllm.parser.engine.events import EventType, '
+                      'SemanticEvent\n',
+             'review_before': '    DeltaToolCall,\n'
+                              '    FunctionDefinition,\n'
+                              ')\n'
+                              'from vllm.parser.abstract_parser import '
+                              'DelegatingParser\n'
+                              'from vllm.parser.engine.adapters import make_adapters\n'
+                              'from vllm.parser.engine.events import EventType, '
+                              'SemanticEvent\n',
+             'review_after': '    DeltaToolCall,\n'
+                             '    FunctionDefinition,\n'
+                             ')\n'
+                             'from '
+                             'vllm.entrypoints.serve.exception_handling.error_response '
+                             'import (\n'
+                             '    create_error_response,\n'
+                             ')\n'
+                             'from vllm.exceptions import '
+                             'VLLMUnprocessableEntityError\n'
+                             'from vllm.parser.abstract_parser import '
+                             'DelegatingParser\n'
+                             'from vllm.parser.engine.adapters import make_adapters\n'
+                             'from vllm.parser.engine.events import EventType, '
+                             'SemanticEvent\n'},
+            {'name': 'tests/parser/engine/test_parser_engine.py:landmark-3',
+             'path': 'tests/parser/engine/test_parser_engine.py',
+             'before': '    TokenTerminal,\n'
+                       '    Transition,\n'
+                       ')\n'
+                       '\n'
+                       '# ── Shared test configs '
+                       '──────────────────────────────────────────────\n'
+                       '\n',
+             'after': '    TokenTerminal,\n'
+                      '    Transition,\n'
+                      ')\n'
+                      'from vllm.parser.harmony import HarmonyParser\n'
+                      '\n'
+                      '# ── Shared test configs '
+                      '──────────────────────────────────────────────\n'
+                      '\n',
+             'review_before': '    TokenTerminal,\n'
+                              '    Transition,\n'
+                              ')\n'
+                              '\n'
+                              '# ── Shared test configs '
+                              '──────────────────────────────────────────────\n'
+                              '\n',
+             'review_after': '    TokenTerminal,\n'
+                             '    Transition,\n'
+                             ')\n'
+                             'from vllm.parser.harmony import HarmonyParser\n'
+                             '\n'
+                             '# ── Shared test configs '
+                             '──────────────────────────────────────────────\n'
+                             '\n'},
+            {'name': 'tests/parser/engine/test_parser_engine.py:landmark-4',
+             'path': 'tests/parser/engine/test_parser_engine.py',
              'before': '    return req\n'
                        '\n'
                        '\n'
@@ -98889,6 +98999,88 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                       '                model_output_token_ids=(),\n'
                       '            ):\n'
                       '                raise AssertionError("no route calls parse")\n'
+                      '\n'
+                      '\n'
+                      'class _RefusingHarmonyReader:\n'
+                      '    """Harmony\'s streamable reader, refusing one token as the '
+                      'format does: a\n'
+                      '    second end of turn, where only the start of a new message '
+                      'may stand."""\n'
+                      '\n'
+                      '    current_channel = "final"\n'
+                      '    current_recipient = None\n'
+                      '    last_content_delta = ""\n'
+                      '    messages: list = []\n'
+                      '\n'
+                      '    def __init__(self, refused: int) -> None:\n'
+                      '        self.refused = refused\n'
+                      '        self.ended = False\n'
+                      '\n'
+                      '    def process(self, token_id: int) -> None:\n'
+                      '        if token_id == self.refused and self.ended:\n'
+                      '            raise HarmonyError(\n'
+                      '                f"Unexpected token {token_id} while expecting '
+                      'start token 200006"\n'
+                      '            )\n'
+                      '        self.ended = token_id == self.refused\n'
+                      '\n'
+                      '\n'
+                      'def _harmony_parser_reading_with(reader: '
+                      '_RefusingHarmonyReader) -> HarmonyParser:\n'
+                      '    parser = HarmonyParser.__new__(HarmonyParser)\n'
+                      '    parser._parser = reader\n'
+                      '    parser._num_processed_messages = 0\n'
+                      '    parser._current_message_tokens = []\n'
+                      '    return parser\n'
+                      '\n'
+                      '\n'
+                      'def '
+                      'test_a_harmony_generation_its_reader_refuses_goes_back_to_its_author():\n'
+                      '    """Harmony\'s reader refuses a token the format does not '
+                      'allow where it\n'
+                      "    stands. The generation is the model's and the server did "
+                      'not fail, so the\n'
+                      '    read is refused as unprocessable -- a 422 naming the token '
+                      'and the\n'
+                      "    reader's reason -- on the parse of a whole generation and "
+                      'on a stream\n'
+                      "    alike, and never escapes as the reader's RuntimeError, a "
+                      '500."""\n'
+                      '    request = _make_delegating_request()\n'
+                      '    end_of_turn = 200002\n'
+                      '    pattern = (\n'
+                      '        rf"Harmony\'s reader refused token {end_of_turn} of the '
+                      'model\'s "\n'
+                      '        r"generation \\(Unexpected token 200002 while expecting '
+                      'start token "\n'
+                      '        r"200006\\)"\n'
+                      '    )\n'
+                      '\n'
+                      '    whole = '
+                      '_harmony_parser_reading_with(_RefusingHarmonyReader(end_of_turn))\n'
+                      '    with pytest.raises(VLLMUnprocessableEntityError, '
+                      'match=pattern) as refused:\n'
+                      '        whole.parse_output(\n'
+                      '            "",\n'
+                      '            request,\n'
+                      '            prompt_token_ids=[],\n'
+                      '            finish_reason="stop",\n'
+                      '            stop_reason=None,\n'
+                      '            model_output_token_ids=[1, end_of_turn, '
+                      'end_of_turn],\n'
+                      '        )\n'
+                      '    error = create_error_response(refused.value).error\n'
+                      '    assert (error.code, error.type) == (422, '
+                      '"UnprocessableEntityError")\n'
+                      '\n'
+                      '    stream = '
+                      '_harmony_parser_reading_with(_RefusingHarmonyReader(end_of_turn))\n'
+                      '    stream.parse_delta("", [1, end_of_turn], request, [], '
+                      'finished=False)\n'
+                      '    with pytest.raises(VLLMUnprocessableEntityError, '
+                      'match=pattern):\n'
+                      '        stream.parse_delta("", [end_of_turn], request, [], '
+                      'finished=True)\n'
                       '\n'
                       '\n'
                       'class TestAdapterFinishOnStreamEnd:\n'
@@ -98931,13 +99123,96 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              'parse")\n'
                              '\n'
                              '\n'
+                             'class _RefusingHarmonyReader:\n'
+                             '    """Harmony\'s streamable reader, refusing one token '
+                             'as the format does: a\n'
+                             '    second end of turn, where only the start of a new '
+                             'message may stand."""\n'
+                             '\n'
+                             '    current_channel = "final"\n'
+                             '    current_recipient = None\n'
+                             '    last_content_delta = ""\n'
+                             '    messages: list = []\n'
+                             '\n'
+                             '    def __init__(self, refused: int) -> None:\n'
+                             '        self.refused = refused\n'
+                             '        self.ended = False\n'
+                             '\n'
+                             '    def process(self, token_id: int) -> None:\n'
+                             '        if token_id == self.refused and self.ended:\n'
+                             '            raise HarmonyError(\n'
+                             '                f"Unexpected token {token_id} while '
+                             'expecting start token 200006"\n'
+                             '            )\n'
+                             '        self.ended = token_id == self.refused\n'
+                             '\n'
+                             '\n'
+                             'def _harmony_parser_reading_with(reader: '
+                             '_RefusingHarmonyReader) -> HarmonyParser:\n'
+                             '    parser = HarmonyParser.__new__(HarmonyParser)\n'
+                             '    parser._parser = reader\n'
+                             '    parser._num_processed_messages = 0\n'
+                             '    parser._current_message_tokens = []\n'
+                             '    return parser\n'
+                             '\n'
+                             '\n'
+                             'def '
+                             'test_a_harmony_generation_its_reader_refuses_goes_back_to_its_author():\n'
+                             '    """Harmony\'s reader refuses a token the format does '
+                             'not allow where it\n'
+                             "    stands. The generation is the model's and the server "
+                             'did not fail, so the\n'
+                             '    read is refused as unprocessable -- a 422 naming the '
+                             'token and the\n'
+                             "    reader's reason -- on the parse of a whole "
+                             'generation and on a stream\n'
+                             "    alike, and never escapes as the reader's "
+                             'RuntimeError, a 500."""\n'
+                             '    request = _make_delegating_request()\n'
+                             '    end_of_turn = 200002\n'
+                             '    pattern = (\n'
+                             '        rf"Harmony\'s reader refused token {end_of_turn} '
+                             'of the model\'s "\n'
+                             '        r"generation \\(Unexpected token 200002 while '
+                             'expecting start token "\n'
+                             '        r"200006\\)"\n'
+                             '    )\n'
+                             '\n'
+                             '    whole = '
+                             '_harmony_parser_reading_with(_RefusingHarmonyReader(end_of_turn))\n'
+                             '    with pytest.raises(VLLMUnprocessableEntityError, '
+                             'match=pattern) as refused:\n'
+                             '        whole.parse_output(\n'
+                             '            "",\n'
+                             '            request,\n'
+                             '            prompt_token_ids=[],\n'
+                             '            finish_reason="stop",\n'
+                             '            stop_reason=None,\n'
+                             '            model_output_token_ids=[1, end_of_turn, '
+                             'end_of_turn],\n'
+                             '        )\n'
+                             '    error = create_error_response(refused.value).error\n'
+                             '    assert (error.code, error.type) == (422, '
+                             '"UnprocessableEntityError")\n'
+                             '\n'
+                             '    stream = '
+                             '_harmony_parser_reading_with(_RefusingHarmonyReader(end_of_turn))\n'
+                             '    stream.parse_delta("", [1, end_of_turn], request, '
+                             '[], finished=False)\n'
+                             '    with pytest.raises(VLLMUnprocessableEntityError, '
+                             'match=pattern):\n'
+                             '        stream.parse_delta("", [end_of_turn], request, '
+                             '[], finished=True)\n'
+                             '\n'
+                             '\n'
                              'class TestAdapterFinishOnStreamEnd:\n'
                              '    """Engine adapters must flush buffered text when '
                              'streaming ends.\n'
                              '\n'},
             {'name': 'vllm/parser/harmony.py:landmark-1',
              'path': 'vllm/parser/harmony.py',
-             'before': ')\n'
+             'before': '    is_function_recipient,\n'
+                       ')\n'
                        'from vllm.entrypoints.openai.responses.protocol import '
                        'ResponsesRequest\n'
                        'from vllm.logger import init_logger\n'
@@ -98947,9 +99222,11 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                        'from vllm.sampling_params import StructuredOutputsParams\n'
                        'from vllm.tool_parsers.gptoss_tool_parser import '
                        'GptOssToolParser\n',
-             'after': ')\n'
+             'after': '    is_function_recipient,\n'
+                      ')\n'
                       'from vllm.entrypoints.openai.responses.protocol import '
                       'ResponsesRequest\n'
+                      'from vllm.exceptions import VLLMUnprocessableEntityError\n'
                       'from vllm.logger import init_logger\n'
                       'from vllm.parser.abstract_parser import DelegatingParser, '
                       'Parser\n'
@@ -98958,7 +99235,8 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                       'from vllm.sampling_params import StructuredOutputsParams\n'
                       'from vllm.tool_parsers.gptoss_tool_parser import '
                       'GptOssToolParser\n',
-             'review_before': ')\n'
+             'review_before': '    is_function_recipient,\n'
+                              ')\n'
                               'from vllm.entrypoints.openai.responses.protocol import '
                               'ResponsesRequest\n'
                               'from vllm.logger import init_logger\n'
@@ -98970,9 +99248,12 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                               'StructuredOutputsParams\n'
                               'from vllm.tool_parsers.gptoss_tool_parser import '
                               'GptOssToolParser\n',
-             'review_after': ')\n'
+             'review_after': '    is_function_recipient,\n'
+                             ')\n'
                              'from vllm.entrypoints.openai.responses.protocol import '
                              'ResponsesRequest\n'
+                             'from vllm.exceptions import '
+                             'VLLMUnprocessableEntityError\n'
                              'from vllm.logger import init_logger\n'
                              'from vllm.parser.abstract_parser import '
                              'DelegatingParser, Parser\n'
@@ -99039,7 +99320,85 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '\n'
                              '    def parse_delta(\n'
                              '        self,\n'
-                             '        delta_text: str,\n'})},
+                             '        delta_text: str,\n'},
+            {'name': 'vllm/parser/harmony.py:landmark-3',
+             'path': 'vllm/parser/harmony.py',
+             'before': '        segments: list[Segment] = []\n'
+                       '        reasoning_token_count = 0\n'
+                       '        for token_id in token_ids:\n'
+                       '            self._harmony_parser.process(token_id)\n'
+                       '            channel = self._harmony_parser.current_channel\n'
+                       '            recipient = self._normalize_recipient(\n'
+                       '                self._harmony_parser.current_recipient\n',
+             'after': '        segments: list[Segment] = []\n'
+                      '        reasoning_token_count = 0\n'
+                      '        for token_id in token_ids:\n'
+                      '            try:\n'
+                      '                self._harmony_parser.process(token_id)\n'
+                      '            except HarmonyError as exc:\n'
+                      "                # Harmony's reader refuses a token the format "
+                      'does not allow\n'
+                      '                # where it stands. Nothing the server did '
+                      'failed: the\n'
+                      '                # generation is not a sequence of Harmony '
+                      'messages, so none of\n'
+                      "                # it can be returned as the model's messages, "
+                      'and it goes back\n'
+                      '                # to its author, as the parse of a whole '
+                      'generation and a\n'
+                      '                # stream alike.\n'
+                      '                raise VLLMUnprocessableEntityError(\n'
+                      '                    f"Harmony\'s reader refused token '
+                      '{token_id} of the model\'s "\n'
+                      '                    f"generation ({exc}). The generation is not '
+                      'a sequence of "\n'
+                      '                    "Harmony messages, so no message of it can '
+                      'be returned. "\n'
+                      '                    "Generate the response again."\n'
+                      '                ) from exc\n'
+                      '            channel = self._harmony_parser.current_channel\n'
+                      '            recipient = self._normalize_recipient(\n'
+                      '                self._harmony_parser.current_recipient\n',
+             'review_before': '        segments: list[Segment] = []\n'
+                              '        reasoning_token_count = 0\n'
+                              '        for token_id in token_ids:\n'
+                              '            self._harmony_parser.process(token_id)\n'
+                              '            channel = '
+                              'self._harmony_parser.current_channel\n'
+                              '            recipient = self._normalize_recipient(\n'
+                              '                '
+                              'self._harmony_parser.current_recipient\n',
+             'review_after': '        segments: list[Segment] = []\n'
+                             '        reasoning_token_count = 0\n'
+                             '        for token_id in token_ids:\n'
+                             '            try:\n'
+                             '                self._harmony_parser.process(token_id)\n'
+                             '            except HarmonyError as exc:\n'
+                             "                # Harmony's reader refuses a token the "
+                             'format does not allow\n'
+                             '                # where it stands. Nothing the server '
+                             'did failed: the\n'
+                             '                # generation is not a sequence of '
+                             'Harmony messages, so none of\n'
+                             "                # it can be returned as the model's "
+                             'messages, and it goes back\n'
+                             '                # to its author, as the parse of a whole '
+                             'generation and a\n'
+                             '                # stream alike.\n'
+                             '                raise VLLMUnprocessableEntityError(\n'
+                             '                    f"Harmony\'s reader refused token '
+                             '{token_id} of the model\'s "\n'
+                             '                    f"generation ({exc}). The generation '
+                             'is not a sequence of "\n'
+                             '                    "Harmony messages, so no message of '
+                             'it can be returned. "\n'
+                             '                    "Generate the response again."\n'
+                             '                ) from exc\n'
+                             '            channel = '
+                             'self._harmony_parser.current_channel\n'
+                             '            recipient = self._normalize_recipient(\n'
+                             '                '
+                             'self._harmony_parser.current_recipient\n'})},
  {'name': 'one-way-thinking-boundary',
   'review_patch': 'patches/vllm-one-way-thinking-boundary.patch',
   'review_sha256': '0d438c545d4d49f159dd76e6d709e43fad0434c4a8e46c1abd330d7ee87ff9d3',
@@ -108210,7 +108569,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              'SCHEMA_CASES = [\n'})},
  {'name': 'qwen-owned-tool-grammar',
   'review_patch': 'patches/vllm-qwen-owned-tool-grammar.patch',
-  'review_sha256': '5b8ea0438841b644a458226f2f8f2fe7bc3c596d2c2d2966a183d96593f8f6cc',
+  'review_sha256': 'd081081a31d3fdc74c52dcb03c37a7bfd0487a7b185535eb64934c6016eb3f69',
   'files': ({'path': 'vllm/tool_parsers/structural_tag_registry.py',
              'before_sha256': 'b6ddd5a890f31922b2f23cc7b84fd39b42783f65c8db121ba3d402b1e3266288',
              'after_sha256': '3ecad1cf14c4b586fdcc4b86d143d7aa033f39fced0f5971b231aac237b74aa3'},
@@ -108227,8 +108586,8 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'before_sha256': 'bd67af994d9d155b88a2071f180a6fd56fc67cbe5c423090b215568f632c5bca',
              'after_sha256': 'da1a123dd3df8e22cfdf5b5fa10c13198cc82b295294d0fb5933beff09e2b86f'},
             {'path': 'vllm/parser/harmony.py',
-             'before_sha256': 'ad25f6c46c2840e238a6ca98390fb260cdba6806860fc225dfea1a7704342a10',
-             'after_sha256': '6a72529cb4c3a8b31a8be07c309f3faeff2421f3f1a53d08a28f116d02d18231'},
+             'before_sha256': '83973205ef1694965e2ba1d6f8209325e5dad98aa0cd2c4c06786d521d61b14c',
+             'after_sha256': '913bad63411a4323e8ceaaf2c257f5ca56a4c4683d33195708d07e04f6f46310'},
             {'path': 'vllm/parser/mistral.py',
              'before_sha256': '7a3a5bcbec68207c6cf594cef51fa347b99388d8ee8a8d786f9eec0bd0c5bb16',
              'after_sha256': '50126604b512f6a993e03137c8f5fd5f002925be66653653c0db2d60b98a7022'},
@@ -136516,7 +136875,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              'int:\n'})},
  {'name': 'generated-tokens-survive-parsing',
   'review_patch': 'patches/vllm-generated-tokens-survive-parsing.patch',
-  'review_sha256': 'e33f731ec7fd55180715a9e6af456151fc7931d3d156f605499c0f5e16cb0cfd',
+  'review_sha256': '3ba024b45d8f49106edb82da9cb9e4ea1c2c1abe55d0de4d6245947f1056a5f4',
   'files': ({'path': 'tests/parser/engine/test_deepseek_v4.py',
              'before_sha256': '6de6f7aaa3e8ff7fb058ac933cbf9ab2467a78bbe63659763729cbaa0bb488b4',
              'after_sha256': 'c4b1aad15dbaef851b7c76cd4e6a97e90df3316629dcb3fbf89da7473ec2953c'},
@@ -136524,8 +136883,8 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'before_sha256': '1d0512d35446d2ae4c7c045bfa5b81fd07f24c8678ec1509c0ecdf49f2441305',
              'after_sha256': '572f6a6e5f448861276bf272ec8b4be14434a9fd31312d087230f682a18f5e3e'},
             {'path': 'tests/parser/engine/test_parser_engine.py',
-             'before_sha256': 'd6f09273319ee719e853da50f6c7cbe29fa9283ab09440f764fa278d1f66b959',
-             'after_sha256': '21edc5f3b5ff0981ef63574f90e6c3050a633baf0e50ff2c6f071f0375b5b06a'},
+             'before_sha256': '5a01ccf4af79d53800b5f30b2995a1f25c0706dc24283052e8e6d95a1a10b5ed',
+             'after_sha256': 'bec5009c6f7a197ab9bb08ec5ca6c0a81b6c90a410b26ea950e2a2fe0cc887f2'},
             {'path': 'tests/parser/engine/test_qwen3_reasoning.py',
              'before_sha256': '60a31db16f2b621403b9b2b5259407a44a5ce1e9e79b62e2c27f1cf505a4db21',
              'after_sha256': '66b57e6eb6563bf5210ed864baf0658a5683dec42f30d0b9fb671cceeee1051f'},
@@ -149161,10 +149520,10 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '            rf_type = (\n'})},
  {'name': 'derender-text-is-the-detokenizers',
   'review_patch': 'patches/vllm-derender-text-is-the-detokenizers.patch',
-  'review_sha256': 'a64bc4a8b753f1f3f563f92e4742e14f81d9a89a7ee5966368ad065bea6ef73f',
+  'review_sha256': '4d8f1ba48144cd820bfc8e1a1ec81cd410840f5e45efddfed38ce4f3245b09a2',
   'files': ({'path': 'tests/entrypoints/scale_out/derender/test_derender.py',
              'before_sha256': '3416a07fdc8241799d3ea888295eaaafe4cf01d569195e2f0351af793c63928b',
-             'after_sha256': '210db8e1b18615c08fd072c37ca80357148c14ed205b55fb3b68e0a01d592055'},
+             'after_sha256': '2d66a88c56934f15341084121f4dd464cba01aceb70225b6e74c92191794583a'},
             {'path': 'tests/entrypoints/scale_out/derender/test_derender_parity.py',
              'before_sha256': '024f6ad050104c1ca6e10b48dafa5a216afa2c0bf9eedc70b7320d2b492d50cc',
              'after_sha256': 'a0a88cd6a9b67b3d29d107053f22d623f4df07f9460b07ebfb0e2c417922441c'},
@@ -149781,6 +150140,97 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '    )\n'},
             {'name': 'tests/entrypoints/scale_out/derender/test_derender.py:landmark-12',
              'path': 'tests/entrypoints/scale_out/derender/test_derender.py',
+             'before': 'def _harmony_extract_assistant_ids(\n'
+                       '    tokenizer, assistant_msg: dict, user_content: str = '
+                       '"test"\n'
+                       ') -> list[int]:\n'
+                       '    """Extract assistant token IDs via apply_chat_template '
+                       'diff."""\n'
+                       '    prompt = [{"role": "user", "content": user_content}]\n'
+                       '    full = prompt + [assistant_msg]\n'
+                       '    text_prompt = tokenizer.apply_chat_template(\n',
+             'after': 'def _harmony_extract_assistant_ids(\n'
+                      '    tokenizer, assistant_msg: dict, user_content: str = "test"\n'
+                      ') -> list[int]:\n'
+                      '    """Extract assistant token IDs via apply_chat_template '
+                      'diff, up to the end\n'
+                      '    of turn the template ends the final message with: the '
+                      "model's end of\n"
+                      '    turn, which _e2e_generate_response appends as the generate '
+                      'route returns\n'
+                      '    it, once."""\n'
+                      '    prompt = [{"role": "user", "content": user_content}]\n'
+                      '    full = prompt + [assistant_msg]\n'
+                      '    text_prompt = tokenizer.apply_chat_template(\n',
+             'review_before': 'def _harmony_extract_assistant_ids(\n'
+                              '    tokenizer, assistant_msg: dict, user_content: str = '
+                              '"test"\n'
+                              ') -> list[int]:\n'
+                              '    """Extract assistant token IDs via '
+                              'apply_chat_template diff."""\n'
+                              '    prompt = [{"role": "user", "content": '
+                              'user_content}]\n'
+                              '    full = prompt + [assistant_msg]\n'
+                              '    text_prompt = tokenizer.apply_chat_template(\n',
+             'review_after': 'def _harmony_extract_assistant_ids(\n'
+                             '    tokenizer, assistant_msg: dict, user_content: str = '
+                             '"test"\n'
+                             ') -> list[int]:\n'
+                             '    """Extract assistant token IDs via '
+                             'apply_chat_template diff, up to the end\n'
+                             '    of turn the template ends the final message with: '
+                             "the model's end of\n"
+                             '    turn, which _e2e_generate_response appends as the '
+                             'generate route returns\n'
+                             '    it, once."""\n'
+                             '    prompt = [{"role": "user", "content": '
+                             'user_content}]\n'
+                             '    full = prompt + [assistant_msg]\n'
+                             '    text_prompt = tokenizer.apply_chat_template(\n'},
+            {'name': 'tests/entrypoints/scale_out/derender/test_derender.py:landmark-13',
+             'path': 'tests/entrypoints/scale_out/derender/test_derender.py',
+             'before': '    assistant_ids = list(full_ids[len(prompt_ids) :])\n'
+                       '    if not assistant_ids:\n'
+                       '        pytest.skip("Could not extract assistant tokens for '
+                       'Harmony")\n'
+                       '    return assistant_ids\n'
+                       '\n'
+                       '\n'
+                       '@pytest.mark.asyncio\n',
+             'after': '    assistant_ids = list(full_ids[len(prompt_ids) :])\n'
+                      '    if not assistant_ids:\n'
+                      '        pytest.skip("Could not extract assistant tokens for '
+                      'Harmony")\n'
+                      '    assert assistant_ids[-1] == tokenizer.eos_token_id, '
+                      'tokenizer.decode(\n'
+                      '        assistant_ids[-4:]\n'
+                      '    )\n'
+                      '    return assistant_ids[:-1]\n'
+                      '\n'
+                      '\n'
+                      '@pytest.mark.asyncio\n',
+             'review_before': '    assistant_ids = list(full_ids[len(prompt_ids) :])\n'
+                              '    if not assistant_ids:\n'
+                              '        pytest.skip("Could not extract assistant tokens '
+                              'for Harmony")\n'
+                              '    return assistant_ids\n'
+                              '\n'
+                              '\n'
+                              '@pytest.mark.asyncio\n',
+             'review_after': '    assistant_ids = list(full_ids[len(prompt_ids) :])\n'
+                             '    if not assistant_ids:\n'
+                             '        pytest.skip("Could not extract assistant tokens '
+                             'for Harmony")\n'
+                             '    assert assistant_ids[-1] == tokenizer.eos_token_id, '
+                             'tokenizer.decode(\n'
+                             '        assistant_ids[-4:]\n'
+                             '    )\n'
+                             '    return assistant_ids[:-1]\n'
+                             '\n'
+                             '\n'
+                             '@pytest.mark.asyncio\n'},
+            {'name': 'tests/entrypoints/scale_out/derender/test_derender.py:landmark-14',
+             'path': 'tests/entrypoints/scale_out/derender/test_derender.py',
              'before': '\n'
                        '    resp = await harmony_client.post(\n'
                        '        "/v1/chat/completions/derender",\n'
@@ -149826,7 +150276,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '            "prompt_tokens": len(gen_req["token_ids"]),\n'
                              '            "chat_request": {\n'
                              '                "model": HARMONY_MODEL,\n'},
-            {'name': 'tests/entrypoints/scale_out/derender/test_derender.py:landmark-13',
+            {'name': 'tests/entrypoints/scale_out/derender/test_derender.py:landmark-15',
              'path': 'tests/entrypoints/scale_out/derender/test_derender.py',
              'before': '\n'
                        '    resp = await harmony_client.post(\n'
@@ -168551,7 +169001,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '    async def _process_simple_streaming_events(\n'})},
  {'name': 'reviewed-tests-declare-what-they-need',
   'review_patch': 'patches/vllm-reviewed-tests-declare-what-they-need.patch',
-  'review_sha256': '9a95e9f948f9a9f5d57abcfa94f0480a3ba544e3e059a1fef507add6270b836e',
+  'review_sha256': '97812fc209f99d079a1c7ea6606b8d22a47616c609c0acf10aa4e66f3031f4d6',
   'files': ({'path': 'tests/conftest.py',
              'before_sha256': '9bd103ee369ded600a0cad2a5414a2337bcbc00ec86d66d039a8c14032deee42',
              'after_sha256': '6aa1c39d3d977ac381290eb00adb9a3c33fd34733c95623a07fd6c171d7840f4'},
@@ -168604,8 +169054,8 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'before_sha256': '9d7986c1809c366eca7abf45609d61ae60f8f96110f768b3b2266a6f0dd6f865',
              'after_sha256': 'bbe89b4652b36e28936121be97cfd2892b8bb1d162df5966607d6421d43d43aa'},
             {'path': 'tests/entrypoints/scale_out/derender/test_derender.py',
-             'before_sha256': '210db8e1b18615c08fd072c37ca80357148c14ed205b55fb3b68e0a01d592055',
-             'after_sha256': '4becee9b27f66899e3fdaadc32d55cc9e4c7fa7ca86ef74b1fa1e99af13370da'},
+             'before_sha256': '2d66a88c56934f15341084121f4dd464cba01aceb70225b6e74c92191794583a',
+             'after_sha256': 'af6988a9e6808f5e71202da05e5c53ec01852839ff491aeeb57321f4b1c09673'},
             {'path': 'tests/entrypoints/scale_out/derender/test_derender_parity.py',
              'before_sha256': 'a0a88cd6a9b67b3d29d107053f22d623f4df07f9460b07ebfb0e2c417922441c',
              'after_sha256': '06c8c0e02ca5c829a89f97414cd45420ca83e6245b0942b5e4f13433485e6b9c'},
@@ -179645,7 +180095,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '\n'})},
  {'name': 'forced-tool-choice-is-held-through-reasoning',
   'review_patch': 'patches/vllm-forced-tool-choice-is-held-through-reasoning.patch',
-  'review_sha256': 'b8df16c9d3d33d2d9f57cdd045cdfaaeb9b6e6c3056b1fff95187214a8e6aa01',
+  'review_sha256': 'a07e81d8e4b0a4d354f46886b09c1f4ab4d2e7309b9f1ae8864ef798bb29ff0e',
   'files': ({'path': 'tests/v1/structured_output/test_forced_choice_holds_through_reasoning.py',
              'before_sha256': None,
              'after_sha256': '17f54d7b4e48c1ab130660d11c61358ff81d6226cc53708de3e9c63e6e38869a'},
@@ -179659,8 +180109,8 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'before_sha256': 'c16a765917aa45519a82c681def062a50a9a653e13c353cd6eb0468a7ae1fc0f',
              'after_sha256': 'e4456bd2cbfcd29ef89115fd6d196a1b3f2041628b0a38683014c4e8edeab418'},
             {'path': 'vllm/parser/harmony.py',
-             'before_sha256': '6a72529cb4c3a8b31a8be07c309f3faeff2421f3f1a53d08a28f116d02d18231',
-             'after_sha256': 'c6e3eaf8ae56a01f9a0230b4483d5852381660517cc251c4226ccec5c7f56e3f'},
+             'before_sha256': '913bad63411a4323e8ceaaf2c257f5ca56a4c4683d33195708d07e04f6f46310',
+             'after_sha256': '4c0ff12626e349ac663bc9c4f46d196ab9a1df49b2b6f492bf70f7f12ed587b1'},
             {'path': 'vllm/parser/mistral.py',
              'before_sha256': 'ad2f1229f172cacedce5de96693bc27e98f800cad2e5fb4ca3286de650f24552',
              'after_sha256': '5beb61717a4afca899bffcf8da2bd58efb44ab80972bca37a49f2ccf6b41f456'},
@@ -192389,7 +192839,7 @@ FINAL_FILES = {'tests/benchmarks/test_custom_image_dataset.py': 'fe1335948a03c5d
  'tests/entrypoints/openai/test_render_token_offsets.py': '405e6e5592d4178fde073482558bb491fe201e3a3b706c25df104b136b8197a1',
  'tests/entrypoints/openai/test_return_tokens_as_ids.py': '10b2eb35bd767bf215fe5ea9f31fc664219f45db4a40299096f5455be0932f1e',
  'tests/entrypoints/openai/test_session_id.py': '7d7df0cc79804e8275eacffdae1ea7f10717fcd981bd08155b296ab7d5f7c4f3',
- 'tests/entrypoints/scale_out/derender/test_derender.py': '4becee9b27f66899e3fdaadc32d55cc9e4c7fa7ca86ef74b1fa1e99af13370da',
+ 'tests/entrypoints/scale_out/derender/test_derender.py': 'af6988a9e6808f5e71202da05e5c53ec01852839ff491aeeb57321f4b1c09673',
  'tests/entrypoints/scale_out/derender/test_derender_parity.py': '963286500da346e77d09419167a1e5f0762ffb4feebb72a68576dc3984eb2061',
  'tests/entrypoints/scale_out/derender/test_derender_stream.py': 'fdb50a6f217e552aaa98bb4b624e00829d1a4e06b8cf2a7b94708345750956c1',
  'tests/entrypoints/scale_out/derender/test_terminal_metadata.py': '500ca243d68c1490ac9bbf733242e1559a0a6977f23865472d0ac68d3d077da5',
@@ -192422,7 +192872,7 @@ FINAL_FILES = {'tests/benchmarks/test_custom_image_dataset.py': 'fe1335948a03c5d
  'tests/parser/engine/test_engine.py': 'acf3128470532aa0f07ee5d3749824a48e11cc44df78e4550a9b622a8fb05c0b',
  'tests/parser/engine/test_gemma4_streaming_reasoning.py': 'e491dbb881f33dfddbb07cb8fbebc6e5f6196c58a4b027cf04ba8095ea52f82e',
  'tests/parser/engine/test_nemotron_v3.py': '65b1be9ad64bd16e08cea6d6886a33169aae31933c918587ea9e4ea8167975c5',
- 'tests/parser/engine/test_parser_engine.py': '21edc5f3b5ff0981ef63574f90e6c3050a633baf0e50ff2c6f071f0375b5b06a',
+ 'tests/parser/engine/test_parser_engine.py': 'bec5009c6f7a197ab9bb08ec5ca6c0a81b6c90a410b26ea950e2a2fe0cc887f2',
  'tests/parser/engine/test_qwen3.py': 'e2de6d03656c4fe5c8ba34fcfc17690eb5f12ed2e5dc4542507ddd496a141ec5',
  'tests/parser/engine/test_qwen3_reasoning.py': '22ffc106ef527b9eb0dc2bfe18aa3521d776038e4cbd7cd82266a09bc663da0a',
  'tests/parser/engine/test_qwen_terminal_authority.py': '15b1a503148a15e51bfc85798c7964342cc611e3dfb5451734020513259f8dad',
@@ -192568,7 +193018,7 @@ FINAL_FILES = {'tests/benchmarks/test_custom_image_dataset.py': 'fe1335948a03c5d
  'vllm/parser/engine/token_id_scanner.py': '8e0f784b533cbc72801e4eef787cf96ec0e221e4c9d55098ee89b9bcb088059c',
  'vllm/parser/gemma4.py': '8c9988dc7fd71ffb19c90b435d8b0b1d80b24cb9a383562a6ce5184cae571928',
  'vllm/parser/glm47_moe.py': 'b0c121dddf46e6c74ee6cae1d47eccddbdd0e1622e2f41b985e4e06bd017ed73',
- 'vllm/parser/harmony.py': 'c6e3eaf8ae56a01f9a0230b4483d5852381660517cc251c4226ccec5c7f56e3f',
+ 'vllm/parser/harmony.py': '4c0ff12626e349ac663bc9c4f46d196ab9a1df49b2b6f492bf70f7f12ed587b1',
  'vllm/parser/inkling.py': 'cf2cf56da08af417457b76cf9a335b5724d2d75855906e957c83069171ff2354',
  'vllm/parser/kimi_k2.py': '45e79bcf8dfe770fd43a5943c0df1128b2254c3298777c25111e86812365fa0a',
  'vllm/parser/kimi_k3.py': '3568a92c47069aab37b11a11a4bd0fe1b38216cc667106f440a6b0742f7d9659',

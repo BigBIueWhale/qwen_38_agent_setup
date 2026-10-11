@@ -2198,10 +2198,37 @@ index 761183af0c665cb1ae9e0655fb79d3a5bb5483b3..57c681ba22f5753a08874bda6fd7bace
  
      def _legacy_extract_tool_calls(
 diff --git a/tests/parser/engine/test_parser_engine.py b/tests/parser/engine/test_parser_engine.py
-index 23751d7ad0c2c8c3080ab10206439528ceaa148c..c999a3fcbf3f888df1241145de5cdec8dc136080 100644
+index 23751d7ad0c2c8c3080ab10206439528ceaa148c..47fe3fe980933c7a066dd9e51ee76984e3426313 100644
 --- a/tests/parser/engine/test_parser_engine.py
 +++ b/tests/parser/engine/test_parser_engine.py
-@@ -930,6 +930,25 @@ def _make_delegating_request():
+@@ -13,6 +13,7 @@ from unittest.mock import MagicMock
+ 
+ import pytest
+ import regex as re
++from openai_harmony import HarmonyError
+ 
+ from tests.parser.engine.conftest import make_mock_tokenizer
+ from vllm.entrypoints.openai.chat_completion.protocol import (
+@@ -24,6 +25,10 @@ from vllm.entrypoints.openai.engine.protocol import (
+     DeltaToolCall,
+     FunctionDefinition,
+ )
++from vllm.entrypoints.serve.exception_handling.error_response import (
++    create_error_response,
++)
++from vllm.exceptions import VLLMUnprocessableEntityError
+ from vllm.parser.abstract_parser import DelegatingParser
+ from vllm.parser.engine.adapters import make_adapters
+ from vllm.parser.engine.events import EventType, SemanticEvent
+@@ -34,6 +39,7 @@ from vllm.parser.engine.parser_engine_config import (
+     TokenTerminal,
+     Transition,
+ )
++from vllm.parser.harmony import HarmonyParser
+ 
+ # ── Shared test configs ──────────────────────────────────────────────
+ 
+@@ -930,6 +936,87 @@ def _make_delegating_request():
      return req
  
  
@@ -2224,23 +2251,87 @@ index 23751d7ad0c2c8c3080ab10206439528ceaa148c..c999a3fcbf3f888df1241145de5cdec8
 +                raise AssertionError("no route calls parse")
 +
 +
++class _RefusingHarmonyReader:
++    """Harmony's streamable reader, refusing one token as the format does: a
++    second end of turn, where only the start of a new message may stand."""
++
++    current_channel = "final"
++    current_recipient = None
++    last_content_delta = ""
++    messages: list = []
++
++    def __init__(self, refused: int) -> None:
++        self.refused = refused
++        self.ended = False
++
++    def process(self, token_id: int) -> None:
++        if token_id == self.refused and self.ended:
++            raise HarmonyError(
++                f"Unexpected token {token_id} while expecting start token 200006"
++            )
++        self.ended = token_id == self.refused
++
++
++def _harmony_parser_reading_with(reader: _RefusingHarmonyReader) -> HarmonyParser:
++    parser = HarmonyParser.__new__(HarmonyParser)
++    parser._parser = reader
++    parser._num_processed_messages = 0
++    parser._current_message_tokens = []
++    return parser
++
++
++def test_a_harmony_generation_its_reader_refuses_goes_back_to_its_author():
++    """Harmony's reader refuses a token the format does not allow where it
++    stands. The generation is the model's and the server did not fail, so the
++    read is refused as unprocessable -- a 422 naming the token and the
++    reader's reason -- on the parse of a whole generation and on a stream
++    alike, and never escapes as the reader's RuntimeError, a 500."""
++    request = _make_delegating_request()
++    end_of_turn = 200002
++    pattern = (
++        rf"Harmony's reader refused token {end_of_turn} of the model's "
++        r"generation \(Unexpected token 200002 while expecting start token "
++        r"200006\)"
++    )
++
++    whole = _harmony_parser_reading_with(_RefusingHarmonyReader(end_of_turn))
++    with pytest.raises(VLLMUnprocessableEntityError, match=pattern) as refused:
++        whole.parse_output(
++            "",
++            request,
++            prompt_token_ids=[],
++            finish_reason="stop",
++            stop_reason=None,
++            model_output_token_ids=[1, end_of_turn, end_of_turn],
++        )
++    error = create_error_response(refused.value).error
++    assert (error.code, error.type) == (422, "UnprocessableEntityError")
++
++    stream = _harmony_parser_reading_with(_RefusingHarmonyReader(end_of_turn))
++    stream.parse_delta("", [1, end_of_turn], request, [], finished=False)
++    with pytest.raises(VLLMUnprocessableEntityError, match=pattern):
++        stream.parse_delta("", [end_of_turn], request, [], finished=True)
++
++
  class TestAdapterFinishOnStreamEnd:
      """Engine adapters must flush buffered text when streaming ends.
  
 diff --git a/vllm/parser/harmony.py b/vllm/parser/harmony.py
-index c0be3ea0da9b4e7cffcab96c1415132e6a2df045..3f127c68460f87ec09269face0d8c6854bb882a7 100644
+index c0be3ea0da9b4e7cffcab96c1415132e6a2df045..fddbb05eceb6cd9b560014eff8b67d8723bd7c9a 100644
 --- a/vllm/parser/harmony.py
 +++ b/vllm/parser/harmony.py
-@@ -43,7 +43,7 @@ from vllm.entrypoints.openai.parser.harmony_utils import (
+@@ -42,8 +42,9 @@ from vllm.entrypoints.openai.parser.harmony_utils import (
+     is_function_recipient,
  )
  from vllm.entrypoints.openai.responses.protocol import ResponsesRequest
++from vllm.exceptions import VLLMUnprocessableEntityError
  from vllm.logger import init_logger
 -from vllm.parser.abstract_parser import DelegatingParser
 +from vllm.parser.abstract_parser import DelegatingParser, Parser
  from vllm.reasoning.gptoss_reasoning_parser import GptOssReasoningParser
  from vllm.sampling_params import StructuredOutputsParams
  from vllm.tool_parsers.gptoss_tool_parser import GptOssToolParser
-@@ -234,6 +234,15 @@ class HarmonyParser(DelegatingParser):
+@@ -234,6 +235,15 @@ class HarmonyParser(DelegatingParser):
          content = "\n".join(content_parts) or None
          return reasoning, content, tool_calls or None
  
@@ -2256,3 +2347,26 @@ index c0be3ea0da9b4e7cffcab96c1415132e6a2df045..3f127c68460f87ec09269face0d8c685
      def parse_delta(
          self,
          delta_text: str,
+@@ -335,7 +345,21 @@ class HarmonyParser(DelegatingParser):
+         segments: list[Segment] = []
+         reasoning_token_count = 0
+         for token_id in token_ids:
+-            self._harmony_parser.process(token_id)
++            try:
++                self._harmony_parser.process(token_id)
++            except HarmonyError as exc:
++                # Harmony's reader refuses a token the format does not allow
++                # where it stands. Nothing the server did failed: the
++                # generation is not a sequence of Harmony messages, so none of
++                # it can be returned as the model's messages, and it goes back
++                # to its author, as the parse of a whole generation and a
++                # stream alike.
++                raise VLLMUnprocessableEntityError(
++                    f"Harmony's reader refused token {token_id} of the model's "
++                    f"generation ({exc}). The generation is not a sequence of "
++                    "Harmony messages, so no message of it can be returned. "
++                    "Generate the response again."
++                ) from exc
+             channel = self._harmony_parser.current_channel
+             recipient = self._normalize_recipient(
+                 self._harmony_parser.current_recipient

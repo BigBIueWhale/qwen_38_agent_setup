@@ -3378,8 +3378,15 @@ def _validate_tool_completion_after(state: State) -> None:
         "cls.parse_output is DelegatingParser.parse_output",
         "raise TypeError(",
     ), label=label)
+    # A token Harmony's reader refuses is the model's generation going back to
+    # its author, a 422, on a whole parse and a stream alike.
+    _require_in_symbol(state, "vllm/parser/harmony.py", "HarmonyParser.process_chunk", (
+        "except HarmonyError as exc:",
+        "raise VLLMUnprocessableEntityError(",
+    ), label=label)
     require_python_symbols(state, "tests/parser/engine/test_parser_engine.py", {
         "test_a_delegating_parser_reading_its_own_output_names_its_parse_output": None,
+        "test_a_harmony_generation_its_reader_refuses_goes_back_to_its_author": None,
     }, label=label)
     # The terminal reaches every override of the extraction, as the ids do.
     _require_in_symbol(state, "vllm/parser/kimi_k3.py", "KimiK3Parser._extract_tool_calls", (
@@ -4657,6 +4664,14 @@ def _validate_derender_stop_text_after(state: State) -> None:
             "test_derender_refuses_a_stop_its_ids_do_not_end_on": None,
             "test_a_contradicted_stop_is_a_400_naming_the_choice": None,
         }, label=label)
+    # The E2E generations end on the model's end of turn once, as the
+    # generate route returns them: Harmony's template already ends the final
+    # message with it, so its helper stops before it.
+    _require_in_symbol(state, "tests/entrypoints/scale_out/derender/test_derender.py",
+        "_harmony_extract_assistant_ids", (
+            "assert assistant_ids[-1] == tokenizer.eos_token_id",
+            "return assistant_ids[:-1]",
+        ), label=label)
 
 def _validate_output_constraint_beside_tools_before(state: State) -> None:
     label = "Output constraint beside tool calls precondition"

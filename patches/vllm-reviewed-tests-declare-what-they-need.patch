@@ -799,7 +799,7 @@ index 05a36febad0cce1445d331859a772479379e2522..0a8c2cc3d4fefdf18f2c48e24b4e6628
  
  
 diff --git a/tests/entrypoints/scale_out/derender/test_derender.py b/tests/entrypoints/scale_out/derender/test_derender.py
-index 61e2614a81287f1ffbbe1f9d085e8233c4394611..316bb16039f85c8b4eec380159740692b4e32fdc 100644
+index fdafb809d1b72ac1a59e43caa3bcdd295c623fd4..db00f731bc1aae7db3e1d5da258a438c52fc7699 100644
 --- a/tests/entrypoints/scale_out/derender/test_derender.py
 +++ b/tests/entrypoints/scale_out/derender/test_derender.py
 @@ -10,6 +10,8 @@ import pytest_asyncio

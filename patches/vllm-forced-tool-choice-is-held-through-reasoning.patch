@@ -541,10 +541,10 @@ index 96871b30f620bd804e5936caede4378f9eb41c18..3e1ff6136d3523fdfd6e38edba5a328e
          return request
  
 diff --git a/vllm/parser/harmony.py b/vllm/parser/harmony.py
-index 0aaf3fe7a52e48b4cd2b3d2f40c3cf63028efb2a..ab36b66ad275d904622abcf15e2c2a81974e4e5b 100644
+index 27f8f29104bf787fcd7bf7e1bc372ee64fab6f9d..f603fe5d17064d1450d917461684137b57595a8c 100644
 --- a/vllm/parser/harmony.py
 +++ b/vllm/parser/harmony.py
-@@ -379,10 +379,13 @@ class HarmonyParser(DelegatingParser):
+@@ -394,10 +394,13 @@ class HarmonyParser(DelegatingParser):
          )
  
      def adjust_request(

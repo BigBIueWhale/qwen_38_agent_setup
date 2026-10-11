@@ -1,5 +1,5 @@
 diff --git a/tests/entrypoints/scale_out/derender/test_derender.py b/tests/entrypoints/scale_out/derender/test_derender.py
-index c0e5210dc0bedb6297851b28cd2b31bc0f477b0d..61e2614a81287f1ffbbe1f9d085e8233c4394611 100644
+index c0e5210dc0bedb6297851b28cd2b31bc0f477b0d..fdafb809d1b72ac1a59e43caa3bcdd295c623fd4 100644
 --- a/tests/entrypoints/scale_out/derender/test_derender.py
 +++ b/tests/entrypoints/scale_out/derender/test_derender.py
 @@ -48,11 +48,13 @@ async def _render_chat(client: httpx.AsyncClient) -> dict:
@@ -146,7 +146,31 @@ index c0e5210dc0bedb6297851b28cd2b31bc0f477b0d..61e2614a81287f1ffbbe1f9d085e8233
              "prompt_tokens": len(gen_req["token_ids"]),
          },
      )
-@@ -1089,7 +1111,9 @@ async def test_e2e_harmony_plain_roundtrip(harmony_client, harmony_tokenizer):
+@@ -1059,7 +1081,10 @@ def harmony_tokenizer():
+ def _harmony_extract_assistant_ids(
+     tokenizer, assistant_msg: dict, user_content: str = "test"
+ ) -> list[int]:
+-    """Extract assistant token IDs via apply_chat_template diff."""
++    """Extract assistant token IDs via apply_chat_template diff, up to the end
++    of turn the template ends the final message with: the model's end of
++    turn, which _e2e_generate_response appends as the generate route returns
++    it, once."""
+     prompt = [{"role": "user", "content": user_content}]
+     full = prompt + [assistant_msg]
+     text_prompt = tokenizer.apply_chat_template(
+@@ -1073,7 +1098,10 @@ def _harmony_extract_assistant_ids(
+     assistant_ids = list(full_ids[len(prompt_ids) :])
+     if not assistant_ids:
+         pytest.skip("Could not extract assistant tokens for Harmony")
+-    return assistant_ids
++    assert assistant_ids[-1] == tokenizer.eos_token_id, tokenizer.decode(
++        assistant_ids[-4:]
++    )
++    return assistant_ids[:-1]
+ 
+ 
+ @pytest.mark.asyncio
+@@ -1089,7 +1117,9 @@ async def test_e2e_harmony_plain_roundtrip(harmony_client, harmony_tokenizer):
          "/v1/chat/completions/derender",
          json={
              "model": HARMONY_MODEL,
@@ -157,7 +181,7 @@ index c0e5210dc0bedb6297851b28cd2b31bc0f477b0d..61e2614a81287f1ffbbe1f9d085e8233
              "prompt_tokens": len(gen_req["token_ids"]),
              "chat_request": {
                  "model": HARMONY_MODEL,
-@@ -1126,7 +1150,9 @@ async def test_e2e_harmony_reasoning(harmony_client, harmony_tokenizer):
+@@ -1126,7 +1156,9 @@ async def test_e2e_harmony_reasoning(harmony_client, harmony_tokenizer):
          "/v1/chat/completions/derender",
          json={
              "model": HARMONY_MODEL,
