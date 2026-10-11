@@ -2727,6 +2727,15 @@ def _validate_sampling_resolution_after(state: State) -> None:
     completion = "vllm/entrypoints/openai/completion/protocol.py"
     require_text(state, completion, "max_tokens: int | None = None", label=label)
     forbid_text(state, completion, "normalize_null_max_tokens", label=label)
+    # The request keeps max_tokens as the caller sent it, so the responses
+    # built from it read an unset one as a request that generates.
+    forbid_text(state, "vllm/entrypoints/openai/completion/serving.py",
+        "assert request.max_tokens is not None", label=label)
+    require_python_symbols(state,
+        "tests/entrypoints/openai/completion/test_completion_error.py", {
+            "test_completion_without_max_tokens_is_answered": None,
+            "test_completion_stream_without_max_tokens_is_answered": None,
+        }, label=label)
     for surface in ("chat_completion", "completion"):
         require_text(state, f"vllm/entrypoints/openai/{surface}/protocol.py",
             "presence_penalty: float | None = None", label=label)

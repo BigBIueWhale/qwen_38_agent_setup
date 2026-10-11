@@ -224,7 +224,7 @@ diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tes
 diff --git a/tests/entrypoints/openai/completion/test_completion_error.py b/tests/entrypoints/openai/completion/test_completion_error.py
 --- a/tests/entrypoints/openai/completion/test_completion_error.py
 +++ b/tests/entrypoints/openai/completion/test_completion_error.py
-@@ -232,7 +232,10 @@
+@@ -294,7 +294,10 @@
      async def mock_generate(*args, **kwargs):
          yield request_output
  
@@ -236,7 +236,7 @@ diff --git a/tests/entrypoints/openai/completion/test_completion_error.py b/test
  
      request = CompletionRequest(
          model=MODEL_NAME,
-@@ -391,7 +394,10 @@
+@@ -453,7 +456,10 @@
          yield request_output_1
          yield request_output_2
  

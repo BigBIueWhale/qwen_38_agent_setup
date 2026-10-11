@@ -431,7 +431,7 @@ It is intentionally reconstructed by the ordered, reviewed semantic transformati
 | patches/vllm-responses-history-integrity.patch | d2c6343087fc287eb6afe315cdfb9caa2909de140c82b57ee9d0c3ed9473983c |
 | patches/vllm-responses-stream-identity.patch | 9a3f1fb54f3e22f3df621ab681e675f7a916849bdceb6e555242df29d6028095 |
 | patches/vllm-anthropic-terminal-metadata.patch | 532d0087c42445ffa19f0d1ce190fd72b9eb238fda4100f17aa071af598dee6c |
-| patches/vllm-generation-sampling-resolution.patch | 8fb1c0311f4e7faa03780914d609bbb109fb609e759eb07196bac2040adfea84 |
+| patches/vllm-generation-sampling-resolution.patch | c651b66f9818aebb5250eea01fcaab3ba982e52e9d9313d0e4f967a20599d019 |
 | patches/vllm-sampling-decoding-boundary.patch | e5909686b9aa4e591a35e66bcd78fb0fbc7b0ea56bf2210779d934d86c7b28c8 |
 | patches/vllm-token-generation-result-integrity.patch | bcb8e56c7f9f53563c16bc3adb8fc10796d0463ac5b85e52ecb367948efbb93e |
 | patches/vllm-raw-image-token-transport.patch | 7ff7f7fdc9d72fec7948de4cd8968e157756345ab8487281a36689ed3aa82a63 |
@@ -446,7 +446,7 @@ It is intentionally reconstructed by the ordered, reviewed semantic transformati
 | patches/vllm-qwen-canonical-parameter-framing.patch | d438f9106c4a989d64837c21f5491d946065e6721570ad47664513347f150064 |
 | patches/vllm-qwen-owned-tool-grammar.patch | 5b8ea0438841b644a458226f2f8f2fe7bc3c596d2c2d2966a183d96593f8f6cc |
 | patches/vllm-qwen-unique-tool-parameters.patch | a85108911b0e12757c5f88e2b3a8d4356e9a37c17f866a54049ef6aa6da42074 |
-| patches/vllm-generation-admission-before-response.patch | 6418c42eb3fca2492473e5411f9463d21d1473a0cc55187a2a9a530ddfc44b86 |
+| patches/vllm-generation-admission-before-response.patch | a9360d999f4c69c48c914a5854e3ab07d333a2f9f022b65dec78882470c4f2af |
 | patches/vllm-kv-scope-single-flight.patch | b84b915c38e2c1d32b278bf88dcd5ac7228b9a680b746e2842783dbe1942540a |
 | patches/vllm-template-authored-control-tokens.patch | 2a6e8b31826cf06d52acb3c87cae0c6c68a7acc2c8f01dd7848bc5e948977228 |
 | patches/vllm-nvfp4-native-kernel-required.patch | 9d9ce188b6670d687a725c4cdca37478f9dc78ef9f19685ddbcf5e9edd53b8b7 |
@@ -470,7 +470,7 @@ It is intentionally reconstructed by the ordered, reviewed semantic transformati
 | patches/vllm-chat-stream-carries-every-token-logprob.patch | 4109946906aa1db81f3df76b9ddc2a611756d71f0dda41cfff430ee5bbd7a86b |
 | patches/vllm-chat-messages-read-by-one-rule.patch | 5b8648ba48900da0cffc9b57c34cf723f9829d4ee79111fa5f1145528afa6f3a |
 | patches/vllm-responses-refuses-what-it-cannot-honour.patch | eb7495a9eae9ad46cd5466d5f61354619012feba5b4bf79bcff6956b19af0cff |
-| patches/vllm-reviewed-tests-declare-what-they-need.patch | 3b9337ccac0e377b4694d82f2732d8bd4f68f8f59f03c0a0d8a1ea0e3eb04a41 |
+| patches/vllm-reviewed-tests-declare-what-they-need.patch | 9a95e9f948f9a9f5d57abcfa94f0480a3ba544e3e059a1fef507add6270b836e |
 | patches/vllm-priority-is-refused-where-nothing-orders-by-it.patch | 96346e5bf71726008f4449389d91a18531fd57fe63f930b2400e059ab168571a |
 | patches/vllm-forced-tool-choice-is-held-through-reasoning.patch | b8df16c9d3d33d2d9f57cdd045cdfaaeb9b6e6c3056b1fff95187214a8e6aa01 |
 | patches/vllm-qwen-format-is-served-as-one-engine.patch | 13b974924d9dcbaa832986f9430948958d50e27f26665bae49b19d0d44b616d4 |

@@ -916,3 +916,101 @@ diff --git a/vllm/entrypoints/scale_out/token_in_token_out/serving.py b/vllm/ent
  
          include_usage, include_continuous_usage = should_include_usage(
              request.stream_options, False
+diff --git a/tests/entrypoints/openai/completion/test_completion_error.py b/tests/entrypoints/openai/completion/test_completion_error.py
+--- a/tests/entrypoints/openai/completion/test_completion_error.py
++++ b/tests/entrypoints/openai/completion/test_completion_error.py
+@@ -1,6 +1,7 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+ 
++import json
+ from dataclasses import dataclass, field
+ from typing import Any
+ from unittest.mock import AsyncMock, MagicMock
+@@ -178,6 +179,67 @@
+     assert enabled_response.metrics.time_to_first_token_ms == pytest.approx(500.0)
+ 
+ 
++@pytest.mark.parametrize("echo", [False, True])
++def test_completion_without_max_tokens_is_answered(echo: bool):
++    """A completion that omits max_tokens is answered: the server resolves its
++    budget, and the response is built from the request as the caller sent it,
++    whose max_tokens stays unset. Echoing it echoes the prompt and then what
++    was generated, as for any request that generates."""
++    request = CompletionRequest(model=MODEL_NAME, prompt="Test prompt", echo=echo)
++    assert request.max_tokens is None
++    serving = _build_minimal_metrics_serving_completion(
++        enable_per_request_metrics=False
++    )
++    response = serving.request_output_to_completion_response(
++        [_make_metrics_request_output()],
++        request,
++        "cmpl-test-id",
++        0,
++        MODEL_NAME,
++        None,
++        RequestResponseMetadata(request_id="cmpl-test-id"),
++    )
++    assert response.choices[0].text == ("Test promptHello" if echo else "Hello")
++    assert response.choices[0].finish_reason == "stop"
++
++
++@pytest.mark.parametrize("echo", [False, True])
++@pytest.mark.asyncio
++async def test_completion_stream_without_max_tokens_is_answered(echo: bool):
++    """The same request streamed: its chunks carry the text, and no error."""
++    request = CompletionRequest(
++        model=MODEL_NAME, prompt="Test prompt", echo=echo, stream=True
++    )
++    assert request.max_tokens is None
++    serving = _build_minimal_metrics_serving_completion(
++        enable_per_request_metrics=False
++    )
++    serving.enable_force_include_usage = False
++
++    async def results():
++        yield 0, _make_metrics_request_output()
++
++    chunks = [
++        chunk
++        async for chunk in serving.completion_stream_generator(
++            request,
++            [],
++            results(),
++            "cmpl-test-id",
++            0,
++            MODEL_NAME,
++            1,
++            None,
++            RequestResponseMetadata(request_id="cmpl-test-id"),
++        )
++    ]
++    assert chunks[-1] == "data: [DONE]\n\n"
++    events = [json.loads(chunk[len("data: ") :]) for chunk in chunks[:-1]]
++    assert all("error" not in event for event in events), events
++    text = "".join(event["choices"][0]["text"] for event in events)
++    assert text == ("Test promptHello" if echo else "Hello")
++
++
+ def test_completion_per_request_metrics_suppressed_for_multiple_prompts():
+     serving = _build_minimal_metrics_serving_completion(enable_per_request_metrics=True)
+     response = serving.request_output_to_completion_response(
+diff --git a/vllm/entrypoints/openai/completion/serving.py b/vllm/entrypoints/openai/completion/serving.py
+--- a/vllm/entrypoints/openai/completion/serving.py
++++ b/vllm/entrypoints/openai/completion/serving.py
+@@ -336,7 +336,6 @@
+                     # with the echo implementation.
+                     prompt_token_ids_to_return: list[int] | None = None
+ 
+-                    assert request.max_tokens is not None
+                     if request.echo and not has_echoed[i]:
+                         assert prompt_token_ids is not None
+                         if request.return_token_ids:
+@@ -527,7 +526,6 @@
+             for output in final_res.outputs:
+                 self._raise_if_error(output.finish_reason, request_id)
+ 
+-                assert request.max_tokens is not None
+                 if request.echo:
+                     if request.return_token_ids:
+                         prompt_text = ""

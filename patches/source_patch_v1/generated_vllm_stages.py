@@ -72986,7 +72986,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              'converter.")\n'})},
  {'name': 'generation-sampling-resolution',
   'review_patch': 'patches/vllm-generation-sampling-resolution.patch',
-  'review_sha256': '8fb1c0311f4e7faa03780914d609bbb109fb609e759eb07196bac2040adfea84',
+  'review_sha256': 'c651b66f9818aebb5250eea01fcaab3ba982e52e9d9313d0e4f967a20599d019',
   'files': ({'path': 'tests/entrypoints/openai/test_render_token_offsets.py',
              'before_sha256': '223426750879932311a2f26377300df68ac13b2de1332c667c56b3bffb245b75',
              'after_sha256': '405e6e5592d4178fde073482558bb491fe201e3a3b706c25df104b136b8197a1'},
@@ -73013,7 +73013,13 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'after_sha256': 'ba343601ac6265ccff7b71b94a63c1f18ddfe3deab66f7d26935b1669499bc78'},
             {'path': 'vllm/entrypoints/scale_out/token_in_token_out/serving.py',
              'before_sha256': 'c0e27a111beb8854f91a34e840b25f76ea97042a6f68068b41dcedb366928532',
-             'after_sha256': 'e5d29b141f4fafd89eebdbefe0d507ab97fe7d7b569021bbfb3219231ef220da'}),
+             'after_sha256': 'e5d29b141f4fafd89eebdbefe0d507ab97fe7d7b569021bbfb3219231ef220da'},
+            {'path': 'tests/entrypoints/openai/completion/test_completion_error.py',
+             'before_sha256': 'e28d0c0cb33a00089c1a14476f79d14b24f6580728eb083f8e89f76963ee8038',
+             'after_sha256': 'd0bc646b7f58d2e4dfadbfda7b82d3b82fe7b8f3124ccd098380812133c788dd'},
+            {'path': 'vllm/entrypoints/openai/completion/serving.py',
+             'before_sha256': 'c4348ccaf254e4a6b729f9c452aa02f899df64a1fb6d3ab7b7dde199f53dff40',
+             'after_sha256': '8bd1a54d6a12097a8beebfbcb1c191837b9729edc11405feb1e404b5097e40a2'}),
   'edits': ({'name': 'tests/entrypoints/openai/test_render_token_offsets.py:landmark-1',
              'path': 'tests/entrypoints/openai/test_render_token_offsets.py',
              'before': '    )\n'
@@ -75831,7 +75837,309 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '\n'
                              '        include_usage, include_continuous_usage = '
                              'should_include_usage(\n'
-                             '            request.stream_options, False\n'})},
+                             '            request.stream_options, False\n'},
+            {'name': 'tests/entrypoints/openai/completion/test_completion_error.py:landmark-1',
+             'path': 'tests/entrypoints/openai/completion/test_completion_error.py',
+             'before': '# SPDX-License-Identifier: Apache-2.0\n'
+                       '# SPDX-FileCopyrightText: Copyright contributors to the vLLM '
+                       'project\n'
+                       '\n'
+                       'from dataclasses import dataclass, field\n'
+                       'from typing import Any\n'
+                       'from unittest.mock import AsyncMock, MagicMock\n',
+             'after': '# SPDX-License-Identifier: Apache-2.0\n'
+                      '# SPDX-FileCopyrightText: Copyright contributors to the vLLM '
+                      'project\n'
+                      '\n'
+                      'import json\n'
+                      'from dataclasses import dataclass, field\n'
+                      'from typing import Any\n'
+                      'from unittest.mock import AsyncMock, MagicMock\n',
+             'review_before': '# SPDX-License-Identifier: Apache-2.0\n'
+                              '# SPDX-FileCopyrightText: Copyright contributors to the '
+                              'vLLM project\n'
+                              '\n'
+                              'from dataclasses import dataclass, field\n'
+                              'from typing import Any\n'
+                              'from unittest.mock import AsyncMock, MagicMock\n',
+             'review_after': '# SPDX-License-Identifier: Apache-2.0\n'
+                             '# SPDX-FileCopyrightText: Copyright contributors to the '
+                             'vLLM project\n'
+                             '\n'
+                             'import json\n'
+                             'from dataclasses import dataclass, field\n'
+                             'from typing import Any\n'
+                             'from unittest.mock import AsyncMock, MagicMock\n'},
+            {'name': 'tests/entrypoints/openai/completion/test_completion_error.py:landmark-2',
+             'path': 'tests/entrypoints/openai/completion/test_completion_error.py',
+             'before': '    assert enabled_response.metrics.time_to_first_token_ms == '
+                       'pytest.approx(500.0)\n'
+                       '\n'
+                       '\n'
+                       'def '
+                       'test_completion_per_request_metrics_suppressed_for_multiple_prompts():\n'
+                       '    serving = '
+                       '_build_minimal_metrics_serving_completion(enable_per_request_metrics=True)\n'
+                       '    response = '
+                       'serving.request_output_to_completion_response(\n',
+             'after': '    assert enabled_response.metrics.time_to_first_token_ms == '
+                      'pytest.approx(500.0)\n'
+                      '\n'
+                      '\n'
+                      '@pytest.mark.parametrize("echo", [False, True])\n'
+                      'def test_completion_without_max_tokens_is_answered(echo: '
+                      'bool):\n'
+                      '    """A completion that omits max_tokens is answered: the '
+                      'server resolves its\n'
+                      '    budget, and the response is built from the request as the '
+                      'caller sent it,\n'
+                      '    whose max_tokens stays unset. Echoing it echoes the prompt '
+                      'and then what\n'
+                      '    was generated, as for any request that generates."""\n'
+                      '    request = CompletionRequest(model=MODEL_NAME, prompt="Test '
+                      'prompt", echo=echo)\n'
+                      '    assert request.max_tokens is None\n'
+                      '    serving = _build_minimal_metrics_serving_completion(\n'
+                      '        enable_per_request_metrics=False\n'
+                      '    )\n'
+                      '    response = serving.request_output_to_completion_response(\n'
+                      '        [_make_metrics_request_output()],\n'
+                      '        request,\n'
+                      '        "cmpl-test-id",\n'
+                      '        0,\n'
+                      '        MODEL_NAME,\n'
+                      '        None,\n'
+                      '        RequestResponseMetadata(request_id="cmpl-test-id"),\n'
+                      '    )\n'
+                      '    assert response.choices[0].text == ("Test promptHello" if '
+                      'echo else "Hello")\n'
+                      '    assert response.choices[0].finish_reason == "stop"\n'
+                      '\n'
+                      '\n'
+                      '@pytest.mark.parametrize("echo", [False, True])\n'
+                      '@pytest.mark.asyncio\n'
+                      'async def '
+                      'test_completion_stream_without_max_tokens_is_answered(echo: '
+                      'bool):\n'
+                      '    """The same request streamed: its chunks carry the text, '
+                      'and no error."""\n'
+                      '    request = CompletionRequest(\n'
+                      '        model=MODEL_NAME, prompt="Test prompt", echo=echo, '
+                      'stream=True\n'
+                      '    )\n'
+                      '    assert request.max_tokens is None\n'
+                      '    serving = _build_minimal_metrics_serving_completion(\n'
+                      '        enable_per_request_metrics=False\n'
+                      '    )\n'
+                      '    serving.enable_force_include_usage = False\n'
+                      '\n'
+                      '    async def results():\n'
+                      '        yield 0, _make_metrics_request_output()\n'
+                      '\n'
+                      '    chunks = [\n'
+                      '        chunk\n'
+                      '        async for chunk in '
+                      'serving.completion_stream_generator(\n'
+                      '            request,\n'
+                      '            [],\n'
+                      '            results(),\n'
+                      '            "cmpl-test-id",\n'
+                      '            0,\n'
+                      '            MODEL_NAME,\n'
+                      '            1,\n'
+                      '            None,\n'
+                      '            '
+                      'RequestResponseMetadata(request_id="cmpl-test-id"),\n'
+                      '        )\n'
+                      '    ]\n'
+                      '    assert chunks[-1] == "data: [DONE]\\n\\n"\n'
+                      '    events = [json.loads(chunk[len("data: ") :]) for chunk in '
+                      'chunks[:-1]]\n'
+                      '    assert all("error" not in event for event in events), '
+                      'events\n'
+                      '    text = "".join(event["choices"][0]["text"] for event in '
+                      'events)\n'
+                      '    assert text == ("Test promptHello" if echo else "Hello")\n'
+                      '\n'
+                      '\n'
+                      'def '
+                      'test_completion_per_request_metrics_suppressed_for_multiple_prompts():\n'
+                      '    serving = '
+                      '_build_minimal_metrics_serving_completion(enable_per_request_metrics=True)\n'
+                      '    response = serving.request_output_to_completion_response(\n',
+             'review_before': '    assert '
+                              'enabled_response.metrics.time_to_first_token_ms == '
+                              'pytest.approx(500.0)\n'
+                              '\n'
+                              '\n'
+                              'def '
+                              'test_completion_per_request_metrics_suppressed_for_multiple_prompts():\n'
+                              '    serving = '
+                              '_build_minimal_metrics_serving_completion(enable_per_request_metrics=True)\n'
+                              '    response = '
+                              'serving.request_output_to_completion_response(\n',
+             'review_after': '    assert '
+                             'enabled_response.metrics.time_to_first_token_ms == '
+                             'pytest.approx(500.0)\n'
+                             '\n'
+                             '\n'
+                             '@pytest.mark.parametrize("echo", [False, True])\n'
+                             'def test_completion_without_max_tokens_is_answered(echo: '
+                             'bool):\n'
+                             '    """A completion that omits max_tokens is answered: '
+                             'the server resolves its\n'
+                             '    budget, and the response is built from the request '
+                             'as the caller sent it,\n'
+                             '    whose max_tokens stays unset. Echoing it echoes the '
+                             'prompt and then what\n'
+                             '    was generated, as for any request that '
+                             'generates."""\n'
+                             '    request = CompletionRequest(model=MODEL_NAME, '
+                             'prompt="Test prompt", echo=echo)\n'
+                             '    assert request.max_tokens is None\n'
+                             '    serving = '
+                             '_build_minimal_metrics_serving_completion(\n'
+                             '        enable_per_request_metrics=False\n'
+                             '    )\n'
+                             '    response = '
+                             'serving.request_output_to_completion_response(\n'
+                             '        [_make_metrics_request_output()],\n'
+                             '        request,\n'
+                             '        "cmpl-test-id",\n'
+                             '        0,\n'
+                             '        MODEL_NAME,\n'
+                             '        None,\n'
+                             '        '
+                             'RequestResponseMetadata(request_id="cmpl-test-id"),\n'
+                             '    )\n'
+                             '    assert response.choices[0].text == ("Test '
+                             'promptHello" if echo else "Hello")\n'
+                             '    assert response.choices[0].finish_reason == "stop"\n'
+                             '\n'
+                             '\n'
+                             '@pytest.mark.parametrize("echo", [False, True])\n'
+                             '@pytest.mark.asyncio\n'
+                             'async def '
+                             'test_completion_stream_without_max_tokens_is_answered(echo: '
+                             'bool):\n'
+                             '    """The same request streamed: its chunks carry the '
+                             'text, and no error."""\n'
+                             '    request = CompletionRequest(\n'
+                             '        model=MODEL_NAME, prompt="Test prompt", '
+                             'echo=echo, stream=True\n'
+                             '    )\n'
+                             '    assert request.max_tokens is None\n'
+                             '    serving = '
+                             '_build_minimal_metrics_serving_completion(\n'
+                             '        enable_per_request_metrics=False\n'
+                             '    )\n'
+                             '    serving.enable_force_include_usage = False\n'
+                             '\n'
+                             '    async def results():\n'
+                             '        yield 0, _make_metrics_request_output()\n'
+                             '\n'
+                             '    chunks = [\n'
+                             '        chunk\n'
+                             '        async for chunk in '
+                             'serving.completion_stream_generator(\n'
+                             '            request,\n'
+                             '            [],\n'
+                             '            results(),\n'
+                             '            "cmpl-test-id",\n'
+                             '            0,\n'
+                             '            MODEL_NAME,\n'
+                             '            1,\n'
+                             '            None,\n'
+                             '            '
+                             'RequestResponseMetadata(request_id="cmpl-test-id"),\n'
+                             '        )\n'
+                             '    ]\n'
+                             '    assert chunks[-1] == "data: [DONE]\\n\\n"\n'
+                             '    events = [json.loads(chunk[len("data: ") :]) for '
+                             'chunk in chunks[:-1]]\n'
+                             '    assert all("error" not in event for event in '
+                             'events), events\n'
+                             '    text = "".join(event["choices"][0]["text"] for event '
+                             'in events)\n'
+                             '    assert text == ("Test promptHello" if echo else '
+                             '"Hello")\n'
+                             '\n'
+                             '\n'
+                             'def '
+                             'test_completion_per_request_metrics_suppressed_for_multiple_prompts():\n'
+                             '    serving = '
+                             '_build_minimal_metrics_serving_completion(enable_per_request_metrics=True)\n'
+                             '    response = '
+                             'serving.request_output_to_completion_response(\n'},
+            {'name': 'vllm/entrypoints/openai/completion/serving.py:landmark-1',
+             'path': 'vllm/entrypoints/openai/completion/serving.py',
+             'before': '                    # with the echo implementation.\n'
+                       '                    prompt_token_ids_to_return: list[int] | '
+                       'None = None\n'
+                       '\n'
+                       '                    assert request.max_tokens is not None\n'
+                       '                    if request.echo and not has_echoed[i]:\n'
+                       '                        assert prompt_token_ids is not None\n'
+                       '                        if request.return_token_ids:\n',
+             'after': '                    # with the echo implementation.\n'
+                      '                    prompt_token_ids_to_return: list[int] | '
+                      'None = None\n'
+                      '\n'
+                      '                    if request.echo and not has_echoed[i]:\n'
+                      '                        assert prompt_token_ids is not None\n'
+                      '                        if request.return_token_ids:\n',
+             'review_before': '                    # with the echo implementation.\n'
+                              '                    prompt_token_ids_to_return: '
+                              'list[int] | None = None\n'
+                              '\n'
+                              '                    assert request.max_tokens is not '
+                              'None\n'
+                              '                    if request.echo and not '
+                              'has_echoed[i]:\n'
+                              '                        assert prompt_token_ids is not '
+                              'None\n'
+                              '                        if request.return_token_ids:\n',
+             'review_after': '                    # with the echo implementation.\n'
+                             '                    prompt_token_ids_to_return: '
+                             'list[int] | None = None\n'
+                             '\n'
+                             '                    if request.echo and not '
+                             'has_echoed[i]:\n'
+                             '                        assert prompt_token_ids is not '
+                             'None\n'
+                             '                        if request.return_token_ids:\n'},
+            {'name': 'vllm/entrypoints/openai/completion/serving.py:landmark-2',
+             'path': 'vllm/entrypoints/openai/completion/serving.py',
+             'before': '            for output in final_res.outputs:\n'
+                       '                self._raise_if_error(output.finish_reason, '
+                       'request_id)\n'
+                       '\n'
+                       '                assert request.max_tokens is not None\n'
+                       '                if request.echo:\n'
+                       '                    if request.return_token_ids:\n'
+                       '                        prompt_text = ""\n',
+             'after': '            for output in final_res.outputs:\n'
+                      '                self._raise_if_error(output.finish_reason, '
+                      'request_id)\n'
+                      '\n'
+                      '                if request.echo:\n'
+                      '                    if request.return_token_ids:\n'
+                      '                        prompt_text = ""\n',
+             'review_before': '            for output in final_res.outputs:\n'
+                              '                '
+                              'self._raise_if_error(output.finish_reason, request_id)\n'
+                              '\n'
+                              '                assert request.max_tokens is not None\n'
+                              '                if request.echo:\n'
+                              '                    if request.return_token_ids:\n'
+                              '                        prompt_text = ""\n',
+             'review_after': '            for output in final_res.outputs:\n'
+                             '                '
+                             'self._raise_if_error(output.finish_reason, request_id)\n'
+                             '\n'
+                             '                if request.echo:\n'
+                             '                    if request.return_token_ids:\n'
+                             '                        prompt_text = ""\n'})},
  {'name': 'sampling-decoding-boundary',
   'review_patch': 'patches/vllm-sampling-decoding-boundary.patch',
   'review_sha256': 'e5909686b9aa4e591a35e66bcd78fb0fbc7b0ea56bf2210779d934d86c7b28c8',
@@ -75866,8 +76174,8 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'before_sha256': 'af51ee290f1a98d8284bb678ad082927056b1a9e03389509e923ea632d8b8ed0',
              'after_sha256': 'a92405770e6d4f3b3732b0a42ebdc335441a448be9fc2ce4f92b02d16e6e0ca2'},
             {'path': 'vllm/entrypoints/openai/completion/serving.py',
-             'before_sha256': 'c4348ccaf254e4a6b729f9c452aa02f899df64a1fb6d3ab7b7dde199f53dff40',
-             'after_sha256': '6b4747502ecb32467626e54041e7e0cd276e064dd714554c58b8ebe4cdc3736b'},
+             'before_sha256': '8bd1a54d6a12097a8beebfbcb1c191837b9729edc11405feb1e404b5097e40a2',
+             'after_sha256': '4068b4a32974f7ce60ad80982478dd7166ccf85a4a888cb8cb803e23bb81b0d8'},
             {'path': 'vllm/entrypoints/openai/engine/protocol.py',
              'before_sha256': '716a4fb99d7ecdd59b9085390591f9380f3b00524ce2d08011443787aaf5dc75',
              'after_sha256': 'e38f310d54fcb0d1529af2fe9e404aaff4f2a593c6b3390d69a93a1b9a5f7f62'},
@@ -113355,7 +113663,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              'chunk_size):\n'})},
  {'name': 'generation-admission-before-response',
   'review_patch': 'patches/vllm-generation-admission-before-response.patch',
-  'review_sha256': '6418c42eb3fca2492473e5411f9463d21d1473a0cc55187a2a9a530ddfc44b86',
+  'review_sha256': 'a9360d999f4c69c48c914a5854e3ab07d333a2f9f022b65dec78882470c4f2af',
   'files': ({'path': 'tests/entrypoints/openai/chat_completion/test_chat_error.py',
              'before_sha256': '51bface90cf08e565fc599f9b44f135db1ec337aa40cd7897dbd9820c4cc0c84',
              'after_sha256': '5b457424bc6887292dd00bc3620e7881ebe8ef1e04b2fe1d34dcefd8b29a23d8'},
@@ -113363,8 +113671,8 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'before_sha256': '8afbbc4ffe2554ba2cf3d8bd064dd90288ee2c2c9558987326ced3decc5b3c1a',
              'after_sha256': '122e19868d0fda4015e1ff572d66add3a1aecd970ed927b73bf2b5345902f81c'},
             {'path': 'tests/entrypoints/openai/completion/test_completion_error.py',
-             'before_sha256': 'e28d0c0cb33a00089c1a14476f79d14b24f6580728eb083f8e89f76963ee8038',
-             'after_sha256': 'a0f5377bbf39bf9d411452353aa7aa8afb3eb6c6d583c9bcaf95df0e469a9749'},
+             'before_sha256': 'd0bc646b7f58d2e4dfadbfda7b82d3b82fe7b8f3124ccd098380812133c788dd',
+             'after_sha256': 'dd52f015ea2c680416db4ea02138bb7bae8acc5390092e417409f2d9917b0212'},
             {'path': 'tests/entrypoints/openai/completion/test_lora_resolvers.py',
              'before_sha256': '21980f23ab75134d4570f7aa8cdbec6a9280b6e59681db52d0f0cffc59c31c7e',
              'after_sha256': '8dd3116102f4e1287364b9bd967a1e5aa3bc93eea2dfb4b7277cb16733781f4c'},
@@ -113396,8 +113704,8 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'before_sha256': '687376f2b69595fc739dc1cce71810aefe53d8cb9a02aa2e8f9eec690f0cef66',
              'after_sha256': '5a75f7b5c7fdbdfc02116396ad45938a60350633fedeb06a40b01cbb65e76c96'},
             {'path': 'vllm/entrypoints/openai/completion/serving.py',
-             'before_sha256': '6b4747502ecb32467626e54041e7e0cd276e064dd714554c58b8ebe4cdc3736b',
-             'after_sha256': '47877f22727b674109b923e182471aa9948c75e22502b184b02a9882df4a54c5'},
+             'before_sha256': '4068b4a32974f7ce60ad80982478dd7166ccf85a4a888cb8cb803e23bb81b0d8',
+             'after_sha256': '62fbce0e3424e693ba8b9afbb54b204113ee4f467de7c52ff5d268a584a275b1'},
             {'path': 'vllm/entrypoints/openai/responses/protocol.py',
              'before_sha256': '7c75cab3318aae562788f06d6565779a4a87557966e7166ee8a35fe8de2b1efd',
              'after_sha256': '031b0873611fe4cfdf7aadd37511cc6689787cdaa72d6bee76087d6102601b43'},
@@ -168243,7 +168551,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '    async def _process_simple_streaming_events(\n'})},
  {'name': 'reviewed-tests-declare-what-they-need',
   'review_patch': 'patches/vllm-reviewed-tests-declare-what-they-need.patch',
-  'review_sha256': '3b9337ccac0e377b4694d82f2732d8bd4f68f8f59f03c0a0d8a1ea0e3eb04a41',
+  'review_sha256': '9a95e9f948f9a9f5d57abcfa94f0480a3ba544e3e059a1fef507add6270b836e',
   'files': ({'path': 'tests/conftest.py',
              'before_sha256': '9bd103ee369ded600a0cad2a5414a2337bcbc00ec86d66d039a8c14032deee42',
              'after_sha256': '6aa1c39d3d977ac381290eb00adb9a3c33fd34733c95623a07fd6c171d7840f4'},
@@ -168278,8 +168586,8 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'before_sha256': 'd9a783cc90cb99dc9c280cbe0e6fe043d116189b5ba61c05de13856ea7808c3f',
              'after_sha256': '5b4991347df09cfc302379508d1608694272944d57951a96fd481f02ddf4f0dd'},
             {'path': 'tests/entrypoints/openai/completion/test_completion_error.py',
-             'before_sha256': 'a0f5377bbf39bf9d411452353aa7aa8afb3eb6c6d583c9bcaf95df0e469a9749',
-             'after_sha256': 'b7c91a0ca544efd42598dab44e58e7d3cc2694e19c46d4e5190d42dd68e1df3e'},
+             'before_sha256': 'dd52f015ea2c680416db4ea02138bb7bae8acc5390092e417409f2d9917b0212',
+             'after_sha256': '55bf408fa397b2e3482a81e8a4e2d525965251cbceb08f9f6c603df960d39098'},
             {'path': 'tests/entrypoints/openai/completion/test_lora_resolvers.py',
              'before_sha256': '8dd3116102f4e1287364b9bd967a1e5aa3bc93eea2dfb4b7277cb16733781f4c',
              'after_sha256': 'd157e99119b91f01848d3c3241164b3c29cb78006f81378b7479d8e620b70d54'},
@@ -192060,7 +192368,7 @@ FINAL_FILES = {'tests/benchmarks/test_custom_image_dataset.py': 'fe1335948a03c5d
  'tests/entrypoints/openai/chat_completion/test_serving_chat.py': '83509cb242f8bee33dbd5f6397934f8f35085860d188a30e8420fed05bf0d273',
  'tests/entrypoints/openai/chat_completion/test_unspecified_tool_choice.py': 'd8e14d07b3c11672fd6aa08beb861e780b4296ca114a0cc3e1a6fb80489711a7',
  'tests/entrypoints/openai/completion/test_completion.py': '110896229cf38f7a72c64fff8eda2b53af467a50c8cabb118978a764fc82d184',
- 'tests/entrypoints/openai/completion/test_completion_error.py': 'b7c91a0ca544efd42598dab44e58e7d3cc2694e19c46d4e5190d42dd68e1df3e',
+ 'tests/entrypoints/openai/completion/test_completion_error.py': '55bf408fa397b2e3482a81e8a4e2d525965251cbceb08f9f6c603df960d39098',
  'tests/entrypoints/openai/completion/test_lora_resolvers.py': 'd157e99119b91f01848d3c3241164b3c29cb78006f81378b7479d8e620b70d54',
  'tests/entrypoints/openai/responses/conftest.py': 'd73d4f11e295c3589273a44412cba928595a005c80466e5042fb54125a11bc97',
  'tests/entrypoints/openai/responses/test_basic.py': '3e3c333aa3bf6b18a2210601a41c67b0c1aa944990d2aa3d5359a80f6b24a5de',
@@ -192217,7 +192525,7 @@ FINAL_FILES = {'tests/benchmarks/test_custom_image_dataset.py': 'fe1335948a03c5d
  'vllm/entrypoints/openai/cli_args.py': '2c74b481652e1b7154df7836a98eb3ef1377092dc8ac4ae02095160907b5e36e',
  'vllm/entrypoints/openai/completion/api_router.py': '95f7e88069d896bb2a616a50ca3c3c9d1fd1b2314b785b87696ad936fd205363',
  'vllm/entrypoints/openai/completion/protocol.py': 'a92405770e6d4f3b3732b0a42ebdc335441a448be9fc2ce4f92b02d16e6e0ca2',
- 'vllm/entrypoints/openai/completion/serving.py': '47877f22727b674109b923e182471aa9948c75e22502b184b02a9882df4a54c5',
+ 'vllm/entrypoints/openai/completion/serving.py': '62fbce0e3424e693ba8b9afbb54b204113ee4f467de7c52ff5d268a584a275b1',
  'vllm/entrypoints/openai/engine/protocol.py': '5b4d42420eef25af7e5c98d5fe49ebaaea2399d677cc94db7fc07c36f7da5151',
  'vllm/entrypoints/openai/responses/context.py': '2b84c0d0e733057b80e93075bbeae0a16a9a6a6274ad0b15d1506d1c77ce7a24',
  'vllm/entrypoints/openai/responses/protocol.py': '5717b9b12990227472abc32dfcde585352f8702355f32b7eb401ba5cbe28c77c',

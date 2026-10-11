@@ -698,10 +698,10 @@ index 90fdf07e18c2c23d99a24638576b27ef72a19651..d10757d517ffe42cc35243182c7ba333
  MODEL_NAME = "facebook/opt-125m"
  
 diff --git a/tests/entrypoints/openai/completion/test_completion_error.py b/tests/entrypoints/openai/completion/test_completion_error.py
-index 6e91cf0547a95014af8bbc2cd9eb9c77737b52b1..808b192436afae5879366334838627e03c83e268 100644
+index 13426db80f4bc0e6a1fdcda7274fedbedc26d620..bc71da812e410fe7fd64da0ea4a2bc63a0ce7aaf 100644
 --- a/tests/entrypoints/openai/completion/test_completion_error.py
 +++ b/tests/entrypoints/openai/completion/test_completion_error.py
-@@ -196,6 +196,7 @@ def test_completion_per_request_metrics_suppressed_for_multiple_prompts():
+@@ -258,6 +258,7 @@ def test_completion_per_request_metrics_suppressed_for_multiple_prompts():
      assert response.metrics is None
  
  
@@ -709,7 +709,7 @@ index 6e91cf0547a95014af8bbc2cd9eb9c77737b52b1..808b192436afae5879366334838627e0
  @pytest.mark.asyncio
  async def test_completion_error_non_stream():
      """test finish_reason='error' returns 500 InternalServerError (non-streaming)"""
-@@ -248,6 +249,7 @@ async def test_completion_error_non_stream():
+@@ -310,6 +311,7 @@ async def test_completion_error_non_stream():
          await serving_completion.create_completion(request)
  
  
@@ -717,7 +717,7 @@ index 6e91cf0547a95014af8bbc2cd9eb9c77737b52b1..808b192436afae5879366334838627e0
  @pytest.mark.asyncio
  async def test_openai_completion_keeps_mm_cache_for_engine_execution():
      mock_engine = MagicMock(spec=AsyncLLM)
-@@ -305,6 +307,7 @@ def _build_serving_render(engine: AsyncLLM) -> ServingRender:
+@@ -367,6 +369,7 @@ def _build_serving_render(engine: AsyncLLM) -> ServingRender:
      return serving_render
  
  
@@ -725,7 +725,7 @@ index 6e91cf0547a95014af8bbc2cd9eb9c77737b52b1..808b192436afae5879366334838627e0
  @pytest.mark.asyncio
  async def test_renderer_only_completion_request_skips_mm_cache():
      mock_engine = MagicMock(spec=AsyncLLM)
-@@ -335,6 +338,7 @@ async def test_renderer_only_completion_request_skips_mm_cache():
+@@ -397,6 +400,7 @@ async def test_renderer_only_completion_request_skips_mm_cache():
      )
  
  
