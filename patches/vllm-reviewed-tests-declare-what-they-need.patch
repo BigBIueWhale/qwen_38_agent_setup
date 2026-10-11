@@ -572,7 +572,7 @@ index 4418be27896135a53ac14e0a005abf2f65d475d7..46741c14efb261e5447b3f60ceedf6df
  async def test_logprob_token_ids_default_behavior_unchanged(server):
      """Without `logprob_token_ids`, the response carries the natural top-k
 diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
-index 8aa78549b99dd867b008c8caeec75e410d5f7bd2..3665637c480c64cfd75efd742d2b827f8acbc676 100644
+index 785f3a865d03118219b8a87384d3ede933e7209b..c645770c8e238db504e3010a1b579b890b63c526 100644
 --- a/tests/entrypoints/openai/chat_completion/test_serving_chat.py
 +++ b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
 @@ -166,6 +166,8 @@ async def gptoss_speculative_client(gptoss_speculative_server):
@@ -602,7 +602,7 @@ index 8aa78549b99dd867b008c8caeec75e410d5f7bd2..3665637c480c64cfd75efd742d2b827f
      @pytest.mark.asyncio
      async def test_gpt_oss_tool_message_array_content(
          self, gptoss_client: OpenAI, with_tool_parser: bool
-@@ -415,6 +421,8 @@ class TestGPTOSSChat:
+@@ -423,6 +429,8 @@ class TestGPTOSSChat:
          assert response_multi_array is not None
          assert response_multi_array.choices[0].message is not None
  
@@ -611,7 +611,7 @@ index 8aa78549b99dd867b008c8caeec75e410d5f7bd2..3665637c480c64cfd75efd742d2b827f
      @pytest.mark.asyncio
      async def test_gpt_oss_tool_choice_none(
          self,
-@@ -480,6 +488,8 @@ class TestGPTOSSChat:
+@@ -488,6 +496,8 @@ class TestGPTOSSChat:
  
  
  class TestGPTOSSSpeculativeChat:
@@ -620,7 +620,7 @@ index 8aa78549b99dd867b008c8caeec75e410d5f7bd2..3665637c480c64cfd75efd742d2b827f
      @pytest.mark.asyncio
      async def test_gpt_oss_speculative_reasoning_leakage(
          self,
-@@ -914,6 +924,7 @@ def test_mm_prompt_tokens_details():
+@@ -922,6 +932,7 @@ def test_mm_prompt_tokens_details():
      assert details.multimodal_tokens == {"image": 600, "video": 1200}
  
  
@@ -628,7 +628,7 @@ index 8aa78549b99dd867b008c8caeec75e410d5f7bd2..3665637c480c64cfd75efd742d2b827f
  @pytest.mark.asyncio
  async def test_serving_chat_returns_correct_model_name():
      mock_engine = MagicMock(spec=AsyncLLM)
-@@ -943,6 +954,7 @@ async def test_serving_chat_returns_correct_model_name():
+@@ -951,6 +962,7 @@ async def test_serving_chat_returns_correct_model_name():
      assert await serving_chat.create_chat_completion(req) == MODEL_NAME
  
  
@@ -636,7 +636,7 @@ index 8aa78549b99dd867b008c8caeec75e410d5f7bd2..3665637c480c64cfd75efd742d2b827f
  @pytest.mark.asyncio
  @pytest.mark.parametrize("include_reasoning", [True, False])
  async def test_include_reasoning_leaves_the_reasoning_state_to_the_prompt(
-@@ -970,6 +982,7 @@ async def test_include_reasoning_leaves_the_reasoning_state_to_the_prompt(
+@@ -978,6 +990,7 @@ async def test_include_reasoning_leaves_the_reasoning_state_to_the_prompt(
      assert mock_engine.admit.call_args.kwargs["reasoning_ended"] is False
  
  
@@ -644,7 +644,7 @@ index 8aa78549b99dd867b008c8caeec75e410d5f7bd2..3665637c480c64cfd75efd742d2b827f
  @pytest.mark.asyncio
  async def test_serving_chat_should_set_correct_max_tokens():
      mock_engine = MagicMock(spec=AsyncLLM)
-@@ -1202,6 +1215,7 @@ async def test_serving_chat_mistral_token_ids_prompt_too_long_is_rejected():
+@@ -1210,6 +1223,7 @@ async def test_serving_chat_mistral_token_ids_prompt_too_long_is_rejected():
          await serving_chat.create_chat_completion(req)
  
  
@@ -652,7 +652,7 @@ index 8aa78549b99dd867b008c8caeec75e410d5f7bd2..3665637c480c64cfd75efd742d2b827f
  @pytest.mark.asyncio
  async def test_serving_chat_could_load_correct_generation_config():
      mock_model_config = MockModelConfig()
-@@ -1249,6 +1263,7 @@ async def test_serving_chat_could_load_correct_generation_config():
+@@ -1257,6 +1271,7 @@ async def test_serving_chat_could_load_correct_generation_config():
      assert mock_engine.admit.call_args.args[1].repetition_penalty == 1.05
  
  
@@ -660,7 +660,7 @@ index 8aa78549b99dd867b008c8caeec75e410d5f7bd2..3665637c480c64cfd75efd742d2b827f
  @pytest.mark.parametrize("model_type", ["gpt_oss", "any"])
  @pytest.mark.asyncio
  async def test_serving_chat_did_set_correct_cache_salt(model_type):
-@@ -1301,6 +1316,7 @@ async def test_serving_chat_did_set_correct_cache_salt(model_type):
+@@ -1309,6 +1324,7 @@ async def test_serving_chat_did_set_correct_cache_salt(model_type):
      assert captured_inputs[0]["cache_salt"] == "test_salt"
  
  
@@ -668,7 +668,7 @@ index 8aa78549b99dd867b008c8caeec75e410d5f7bd2..3665637c480c64cfd75efd742d2b827f
  @pytest.mark.asyncio
  async def test_serving_chat_data_parallel_rank_extraction():
      """Test that data_parallel_rank is properly extracted from header and
-@@ -1530,6 +1546,7 @@ class TestServingChatWithHarmony:
+@@ -1538,6 +1554,7 @@ class TestServingChatWithHarmony:
              return await accumulate_streaming_response(result)
          return await result
  
@@ -676,7 +676,7 @@ index 8aa78549b99dd867b008c8caeec75e410d5f7bd2..3665637c480c64cfd75efd742d2b827f
      @pytest.mark.asyncio
      @pytest.mark.parametrize(
          "include_reasoning", [True, False], ids=["with_reasoning", "no_reasoning"]
-@@ -1596,6 +1613,7 @@ class TestServingChatWithHarmony:
+@@ -1604,6 +1621,7 @@ class TestServingChatWithHarmony:
              expected_input_messages_2,
          )
  
@@ -684,7 +684,7 @@ index 8aa78549b99dd867b008c8caeec75e410d5f7bd2..3665637c480c64cfd75efd742d2b827f
      @pytest.mark.asyncio
      async def test_system_message_without_tools(self, serving_chat, stream):
          """Leading system message produces a developer message with
-@@ -1618,6 +1636,7 @@ class TestServingChatWithHarmony:
+@@ -1626,6 +1644,7 @@ class TestServingChatWithHarmony:
              ],
          )
  
@@ -692,7 +692,7 @@ index 8aa78549b99dd867b008c8caeec75e410d5f7bd2..3665637c480c64cfd75efd742d2b827f
      @pytest.mark.asyncio
      async def test_system_message_with_tools(self, serving_chat, stream, weather_tools):
          """Leading system message is folded into the developer message
-@@ -1643,6 +1662,7 @@ class TestServingChatWithHarmony:
+@@ -1651,6 +1670,7 @@ class TestServingChatWithHarmony:
              ],
          )
  
@@ -700,7 +700,7 @@ index 8aa78549b99dd867b008c8caeec75e410d5f7bd2..3665637c480c64cfd75efd742d2b827f
      @pytest.mark.asyncio
      async def test_tool_call_response_with_content(
          self, serving_chat, stream, weather_tools, weather_messages_start
-@@ -1726,6 +1746,7 @@ class TestServingChatWithHarmony:
+@@ -1734,6 +1754,7 @@ class TestServingChatWithHarmony:
              ],
          )
  
@@ -708,7 +708,7 @@ index 8aa78549b99dd867b008c8caeec75e410d5f7bd2..3665637c480c64cfd75efd742d2b827f
      @pytest.mark.asyncio
      async def test_multi_turn_tools_and_reasoning(
          self, serving_chat, stream, weather_tools, weather_messages_start
-@@ -1941,6 +1962,7 @@ class TestServingChatWithHarmony:
+@@ -1949,6 +1970,7 @@ class TestServingChatWithHarmony:
              ],
          )
  
@@ -716,7 +716,7 @@ index 8aa78549b99dd867b008c8caeec75e410d5f7bd2..3665637c480c64cfd75efd742d2b827f
      @pytest.mark.asyncio
      async def test_non_tool_reasoning(self, serving_chat):
          messages: list[dict[str, Any]] = [
-@@ -1974,6 +1996,7 @@ class TestServingChatWithHarmony:
+@@ -1982,6 +2004,7 @@ class TestServingChatWithHarmony:
              ],
          )
  
@@ -724,7 +724,7 @@ index 8aa78549b99dd867b008c8caeec75e410d5f7bd2..3665637c480c64cfd75efd742d2b827f
      @pytest.mark.asyncio
      async def test_non_tool_reasoning_empty_content(self, serving_chat):
          messages: list[dict[str, Any]] = [
-@@ -2003,6 +2026,7 @@ class TestServingChatWithHarmony:
+@@ -2011,6 +2034,7 @@ class TestServingChatWithHarmony:
              ],
          )
  
@@ -732,7 +732,7 @@ index 8aa78549b99dd867b008c8caeec75e410d5f7bd2..3665637c480c64cfd75efd742d2b827f
      @pytest.mark.asyncio
      async def test_non_tool_reasoning_empty_content_list(self, serving_chat):
          messages: list[dict[str, Any]] = [
-@@ -2033,6 +2057,7 @@ class TestServingChatWithHarmony:
+@@ -2041,6 +2065,7 @@ class TestServingChatWithHarmony:
          )
  
  
@@ -740,7 +740,7 @@ index 8aa78549b99dd867b008c8caeec75e410d5f7bd2..3665637c480c64cfd75efd742d2b827f
  @pytest.mark.asyncio
  async def test_tool_choice_validation_without_parser():
      """Test that tool_choice='required' or a named tool without a tool parser
-@@ -2115,6 +2140,7 @@ async def test_tool_choice_validation_without_parser():
+@@ -2123,6 +2148,7 @@ async def test_tool_choice_validation_without_parser():
      assert "ChatCompletionNamedToolChoiceParam" not in named_message
  
  

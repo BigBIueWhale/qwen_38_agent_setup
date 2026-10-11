@@ -544,3 +544,142 @@ index 46c4046082..63432b1759 100644
  class SamplingParams(
      PydanticMsgspecMixin,
      msgspec.Struct,
+diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
+index 1d6919e9c8..d70588e586 100644
+--- a/tests/entrypoints/openai/chat_completion/test_serving_chat.py
++++ b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
+@@ -293,7 +293,9 @@ class TestGPTOSSChat:
+     async def test_gpt_oss_tool_message_array_content(
+         self, gptoss_client: OpenAI, with_tool_parser: bool
+     ):
+-        """Test that tool messages support both string and array content formats."""
++        """Test that tool messages support both string and array content formats.
++
++        Each result names the call it answers, as a chat tool result must."""
+         if not with_tool_parser:
+             pytest.skip("skip non-tool for array content tests")
+ 
+@@ -331,7 +333,11 @@ class TestGPTOSSChat:
+                     }
+                 ],
+             },
+-            {"role": "tool", "content": "The weather in Paris, TX is sunny, 22°C"},
++            {
++                "role": "tool",
++                "tool_call_id": "call_123",
++                "content": "The weather in Paris, TX is sunny, 22°C",
++            },
+         ]
+ 
+         response_string = await gptoss_client.chat.completions.create(
+@@ -362,6 +368,7 @@ class TestGPTOSSChat:
+             },
+             {
+                 "role": "tool",
++                "tool_call_id": "call_456",
+                 "content": [
+                     {"type": "text", "text": "f2e897a7-2705-4337-8193-2a8f57b81618"}
+                 ],
+@@ -396,6 +403,7 @@ class TestGPTOSSChat:
+             },
+             {
+                 "role": "tool",
++                "tool_call_id": "call_789",
+                 "content": [
+                     {"type": "text", "text": "Weather data: "},
+                     {"type": "text", "text": "Austin, TX - Partly cloudy, 25°C"},
+diff --git a/tests/entrypoints/openai/chat_completion/test_tool_result_correlation.py b/tests/entrypoints/openai/chat_completion/test_tool_result_correlation.py
+new file mode 100644
+index 0000000000..3304bb97a6
+--- /dev/null
++++ b/tests/entrypoints/openai/chat_completion/test_tool_result_correlation.py
+@@ -0,0 +1,89 @@
++# SPDX-License-Identifier: Apache-2.0
++# SPDX-FileCopyrightText: Copyright contributors to the vLLM project
++"""A tool result names the call it answers, in the order the calls were made.
++
++A chat request's tool history is rendered by position, so each call the
++assistant made has exactly one result, naming it by tool_call_id, before any
++other message. A request that breaks that is refused while it is built, with a
++400 naming where the caller sent the offending message, whatever the model.
++"""
++
++import pytest
++
++from vllm.entrypoints.openai.chat_completion.protocol import ChatCompletionRequest
++from vllm.entrypoints.serve.exception_handling.error_response import (
++    create_error_response,
++)
++from vllm.exceptions import VLLMValidationError
++
++
++def _call(call_id: str) -> dict:
++    return {
++        "id": call_id,
++        "type": "function",
++        "function": {"name": "get_weather", "arguments": '{"city": "Paris"}'},
++    }
++
++
++def _history(*results: dict, calls: tuple[str, ...] = ("call_123",)) -> list[dict]:
++    return [
++        {"role": "user", "content": "What's the weather in Paris?"},
++        {"role": "assistant", "tool_calls": [_call(call_id) for call_id in calls]},
++        *results,
++    ]
++
++
++@pytest.mark.parametrize(
++    "content",
++    ["Sunny, 22°C", [{"type": "text", "text": "Sunny, 22°C"}]],
++    ids=["string", "array"],
++)
++def test_a_tool_result_that_names_its_call_is_admitted(content):
++    request = ChatCompletionRequest(
++        model="m",
++        messages=_history(
++            {"role": "tool", "tool_call_id": "call_123", "content": content}
++        ),
++    )
++    assert request.messages[2]["tool_call_id"] == "call_123"
++
++
++@pytest.mark.parametrize(
++    ("messages", "refusal"),
++    [
++        (
++            _history({"role": "tool", "content": "Sunny"}),
++            "Tool result at messages[2] is missing tool_call_id; "
++            "expected 'call_123'.",
++        ),
++        (
++            _history({"role": "tool", "tool_call_id": "call_9", "content": "Sunny"}),
++            "Tool result at messages[2] has tool_call_id 'call_9'; "
++            "expected 'call_123' to preserve declared parallel-call order.",
++        ),
++        (
++            _history(
++                {"role": "tool", "tool_call_id": "call_2", "content": "Rain"},
++                {"role": "tool", "tool_call_id": "call_1", "content": "Sunny"},
++                calls=("call_1", "call_2"),
++            ),
++            "Tool result at messages[2] has tool_call_id 'call_2'; "
++            "expected 'call_1' to preserve declared parallel-call order.",
++        ),
++        (
++            [
++                {"role": "user", "content": "What's the weather in Paris?"},
++                {"role": "tool", "tool_call_id": "call_123", "content": "Sunny"},
++            ],
++            "Tool result at messages[1] is orphaned; no preceding assistant "
++            "tool call is awaiting a result.",
++        ),
++    ],
++    ids=["missing", "another-call", "out-of-order", "orphaned"],
++)
++def test_a_tool_result_that_does_not_name_its_call_is_a_400(messages, refusal):
++    with pytest.raises(VLLMValidationError) as refused:
++        ChatCompletionRequest(model="m", messages=messages)
++    assert str(refused.value) == f"{refusal} (parameter=messages)"
++    error = create_error_response(refused.value).error
++    assert (error.code, error.type, error.param) == (400, "BadRequestError", "messages")

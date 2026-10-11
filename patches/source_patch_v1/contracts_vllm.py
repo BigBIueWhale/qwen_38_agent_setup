@@ -428,6 +428,15 @@ def _validate_defaults_after(state: State) -> None:
         "no complete result sequence",
     ):
         _require(invariant in correlation, f"{label}: missing tool-history gate {invariant!r}")
+    # The chat request refuses, as it is built, a tool result that does not
+    # name the call it answers in order, and admits one that does.
+    require_python_symbols(state,
+        "tests/entrypoints/openai/chat_completion/test_tool_result_correlation.py", {
+            "test_a_tool_result_that_names_its_call_is_admitted": ("content",),
+            "test_a_tool_result_that_does_not_name_its_call_is_a_400": (
+                "messages", "refusal",
+            ),
+        }, label=label)
     sampling = _symbol_source(
         state, chat, "ChatCompletionRequest.to_sampling_params", label=label
     )

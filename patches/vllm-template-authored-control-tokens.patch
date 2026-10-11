@@ -1913,7 +1913,7 @@ diff --git a/tests/entrypoints/openai/chat_completion/test_chat_completion.py b/
 diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
 --- a/tests/entrypoints/openai/chat_completion/test_serving_chat.py
 +++ b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
-@@ -2319,32 +2319,30 @@
+@@ -2327,32 +2327,30 @@
          )
  
  

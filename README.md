@@ -408,7 +408,7 @@ It is intentionally reconstructed by the ordered, reviewed semantic transformati
 |---|---|
 | patches/vllm-turboquant-k8v4-direct-workspace.patch | a9721067f1a7ee9497a4bd51e47e3a474561189e881b4704bfc4beac8ea48380 |
 | patches/vllm-enforce-auto-tool-schema.patch | 4f75c793a9c2cdcfb2fd0768ba49a4e34748d3a37d8392b07d3592ca50939c07 |
-| patches/vllm-qwen38-agent-defaults-and-thinking.patch | bdba0512ed3c997e259856a2909d61bd24b87cf262f4f3a62875a8354a380a0a |
+| patches/vllm-qwen38-agent-defaults-and-thinking.patch | a87f99e29c13fce2db3d6f9af2e38468383ed1d406ab1eebcdeb39840f7a433b |
 | patches/vllm-qwen38-separate-final-response-budget.patch | f2d88c9ec42e62dcb079d77136d8cbb11443a12304d632924c2e0071098e2b00 |
 | patches/vllm-qwen-implicit-tool-grammar-boundary.patch | d231c6e2e7040c4cd4b38432cb8c794805afddbf2c6e4f7ff6febb78e3fd9f48 |
 | patches/vllm-anthropic-validation-http400.patch | 2950d1e6659bc961aeb55e8061fad84ee8f9b1295dfb6793f9efa365d28432e5 |
@@ -448,35 +448,35 @@ It is intentionally reconstructed by the ordered, reviewed semantic transformati
 | patches/vllm-qwen-canonical-parameter-framing.patch | d438f9106c4a989d64837c21f5491d946065e6721570ad47664513347f150064 |
 | patches/vllm-qwen-owned-tool-grammar.patch | d081081a31d3fdc74c52dcb03c37a7bfd0487a7b185535eb64934c6016eb3f69 |
 | patches/vllm-qwen-unique-tool-parameters.patch | a85108911b0e12757c5f88e2b3a8d4356e9a37c17f866a54049ef6aa6da42074 |
-| patches/vllm-generation-admission-before-response.patch | a9360d999f4c69c48c914a5854e3ab07d333a2f9f022b65dec78882470c4f2af |
+| patches/vllm-generation-admission-before-response.patch | c3d197cdbe166b8f4a24596775297c6755a51dd7dd9af6b511f6b03ba357ebe2 |
 | patches/vllm-kv-scope-single-flight.patch | b84b915c38e2c1d32b278bf88dcd5ac7228b9a680b746e2842783dbe1942540a |
-| patches/vllm-template-authored-control-tokens.patch | 2a6e8b31826cf06d52acb3c87cae0c6c68a7acc2c8f01dd7848bc5e948977228 |
+| patches/vllm-template-authored-control-tokens.patch | 96dd50fe1c738b4211901f9dd041396b0afc69511ff9877bc1d0d1369d84d1df |
 | patches/vllm-nvfp4-native-kernel-required.patch | 9d9ce188b6670d687a725c4cdca37478f9dc78ef9f19685ddbcf5e9edd53b8b7 |
 | patches/vllm-qwen-arguments-read-by-grammar.patch | 8e66284107f33305459b322d930d686a5ae859c9d3f033c79cc58a759028c7ca |
 | patches/vllm-startup-plan-admission-bound.patch | 1d84af83471624421b048587487d40675e87a4ecdc14c24d084518a0d21a5ff0 |
 | patches/vllm-template-refusals-name-their-parameter.patch | 1f428332be39e4fb7f3c7f7eb5d6e3297f5dc70638fcd7f81d69b32f69d1fa26 |
 | patches/vllm-qwen-repeated-parameter-refusal.patch | c33acb95bc8e9954695a101afb44b944782b6d7461a1176ad7c9a1b1323fdd03 |
 | patches/vllm-generated-tokens-survive-parsing.patch | 3ba024b45d8f49106edb82da9cb9e4ea1c2c1abe55d0de4d6245947f1056a5f4 |
-| patches/vllm-include-reasoning-shapes-the-response.patch | 00d15da5d2e028a036f98427b149148f535f5a87282dc80801802c0bf31518c0 |
+| patches/vllm-include-reasoning-shapes-the-response.patch | 572f3538786b5e1c9df14988b5dac00411a507d4a2d8dc7d6fc4d12bbc97690d |
 | patches/vllm-unspecified-tool-choice-is-the-default.patch | ca12d7491b3635e6a970ff7f47c0624fc189e3f1bec97a08822f67227b4e1f20 |
 | patches/vllm-call-only-answer-keeps-the-blank-line.patch | ee0a60323a8369fd240d876d8a9cdb3028123e5e944bdfa2a75d485284d7b2c8 |
-| patches/vllm-responses-tools-are-one-function-list.patch | b9202e06e280398811f9602bcb9928d4bc83fa0a8cce3e3a10c8ba8b813542bb |
+| patches/vllm-responses-tools-are-one-function-list.patch | 118a75e952188c4b659912e0a781486678c87a62caeb80438edb26de4b36096d |
 | patches/vllm-batch-parse-starts-where-the-prompt-leaves.patch | dfb567c2dc26619754aa5d3e9475e1176ee6c1cf62956aea6d54d0c4a9d3e1b4 |
 | patches/vllm-derender-text-is-the-detokenizers.patch | 4d8f1ba48144cd820bfc8e1a1ec81cd410840f5e45efddfed38ce4f3245b09a2 |
 | patches/vllm-output-constraints-refused-beside-tool-calls.patch | 63c51d73a14b6e26114ce09f634833fa3a5f7663c6b5b4c746559ceb6d4ad3f2 |
 | patches/vllm-batch-invariance-substitutes-no-nvfp4-kernel.patch | c79baaee0a51275f5f522d266fe6b315c200e6951920c2454d5c80cadbb92f44 |
 | patches/vllm-render-carries-every-image-chat-renders.patch | fffaffa0ad8a75f44fd701347c33325eab00e33e4e3aff1e4d004ad6305c20db |
-| patches/vllm-rendered-prompts-are-never-truncated.patch | a62aea0bab292cc0b6bd6ead81470ba5417d3cd2ff5d8c03d4ae9241ec08986a |
+| patches/vllm-rendered-prompts-are-never-truncated.patch | da95a9111aa39163dc344439ab699478fa0149b844135d23fc918ff1be8817c7 |
 | patches/vllm-kv-transfer-params-are-declared.patch | 79fdec1387802c9fcd952c1b0094598f5d0853bc75401e5040701feab4ea4f14 |
 | patches/vllm-responses-refuses-tools-the-template-is-never-given.patch | 5c3106c820032060101e732329f2d234c9c3c84bcd5e21c4e05ebf55679aecd2 |
-| patches/vllm-chat-stream-carries-every-token-logprob.patch | 4109946906aa1db81f3df76b9ddc2a611756d71f0dda41cfff430ee5bbd7a86b |
+| patches/vllm-chat-stream-carries-every-token-logprob.patch | 082f2ffa9c5999287d3bac99831a6c8aa9083246d6396b7b521972b94cb2ef79 |
 | patches/vllm-chat-messages-read-by-one-rule.patch | 5b8648ba48900da0cffc9b57c34cf723f9829d4ee79111fa5f1145528afa6f3a |
 | patches/vllm-responses-refuses-what-it-cannot-honour.patch | eb7495a9eae9ad46cd5466d5f61354619012feba5b4bf79bcff6956b19af0cff |
-| patches/vllm-reviewed-tests-declare-what-they-need.patch | 9586c5bb3a22418d445320b5cc601ade2308b6022e9268f3335dc3dcbe3c4d07 |
+| patches/vllm-reviewed-tests-declare-what-they-need.patch | c51c6ba3ef8114aba3e85c75a9a2e7b0ab531521307f6dc239c67d9c1f1f3c8c |
 | patches/vllm-priority-is-refused-where-nothing-orders-by-it.patch | 96346e5bf71726008f4449389d91a18531fd57fe63f930b2400e059ab168571a |
 | patches/vllm-forced-tool-choice-is-held-through-reasoning.patch | a07e81d8e4b0a4d354f46886b09c1f4ab4d2e7309b9f1ae8864ef798bb29ff0e |
 | patches/vllm-qwen-format-is-served-as-one-engine.patch | 13b974924d9dcbaa832986f9430948958d50e27f26665bae49b19d0d44b616d4 |
-| patches/vllm-reviewed-tests-declare-their-kv-pool-and-line-of-work.patch | 1f5fd8bd4f956a7af253baee0456b7f257d94b698492653c324f21a6450f455e |
+| patches/vllm-reviewed-tests-declare-their-kv-pool-and-line-of-work.patch | c2a08534d934e8de184f2bd735e54405ced06f4537fc351d8d7fa4c12942fd64 |
 
 The reconstructed tree's runtime-source and test changes, new files and
 deletions are counted by ./scripts/build-vllm.sh check, which derives and prints

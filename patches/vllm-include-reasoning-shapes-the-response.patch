@@ -1,8 +1,8 @@
 diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
-index 1cd3e669424d13041a59eef67b1e27505ec30abf..3b8155e47e6d1819084a67d94c708082d7fe32c4 100644
+index d4f812ff3d9325bf62173b65bad3930616de3225..4f6ee2782ccfc4c66d95f2eb39483c2ef00ebe5c 100644
 --- a/tests/entrypoints/openai/chat_completion/test_serving_chat.py
 +++ b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
-@@ -879,6 +879,33 @@ async def test_serving_chat_returns_correct_model_name():
+@@ -887,6 +887,33 @@ async def test_serving_chat_returns_correct_model_name():
      assert await serving_chat.create_chat_completion(req) == MODEL_NAME
  
  

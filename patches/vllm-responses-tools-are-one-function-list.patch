@@ -932,10 +932,10 @@ index ecb07446c0be893b4f6bf781843b546840d106a7..ce3ca0afd1437903d6fbfa688717b66e
      serving.online_renderer = renderer
      serving.chat_template = None
 diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
-index 3b8155e47e6d1819084a67d94c708082d7fe32c4..2661fb8595be6a0b9a4c527bf1cbff73a18fe0ee 100644
+index 4f6ee2782ccfc4c66d95f2eb39483c2ef00ebe5c..c38d13bfcb34763b13e96a96b0f3d4cd5ca3a7b4 100644
 --- a/tests/entrypoints/openai/chat_completion/test_serving_chat.py
 +++ b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
-@@ -2097,8 +2097,12 @@ class TestServingChatWithHarmony:
+@@ -2105,8 +2105,12 @@ class TestServingChatWithHarmony:
  
  @pytest.mark.asyncio
  async def test_tool_choice_validation_without_parser():
@@ -950,7 +950,7 @@ index 3b8155e47e6d1819084a67d94c708082d7fe32c4..2661fb8595be6a0b9a4c527bf1cbff73
      mock_engine = MagicMock(spec=AsyncLLM)
      mock_engine.errored = False
      mock_engine.model_config = MockModelConfig()
-@@ -2145,10 +2149,11 @@ async def test_tool_choice_validation_without_parser():
+@@ -2153,10 +2157,11 @@ async def test_tool_choice_validation_without_parser():
          tools=tools,
          tool_choice="required",
      )
@@ -966,7 +966,7 @@ index 3b8155e47e6d1819084a67d94c708082d7fe32c4..2661fb8595be6a0b9a4c527bf1cbff73
  
      # Test named tool_choice without tool_parser
      req_named = ChatCompletionRequest(
-@@ -2157,17 +2162,19 @@ async def test_tool_choice_validation_without_parser():
+@@ -2165,17 +2170,19 @@ async def test_tool_choice_validation_without_parser():
          tools=tools,
          tool_choice={"type": "function", "function": {"name": "get_weather"}},
      )

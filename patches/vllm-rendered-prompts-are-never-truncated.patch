@@ -1,8 +1,8 @@
 diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
-index 2661fb8595be6a0b9a4c527bf1cbff73a18fe0ee..61a846a1faa8e65528f0b8537987b27d242b4860 100644
+index c38d13bfcb34763b13e96a96b0f3d4cd5ca3a7b4..dc6988f0ad0d22fc78b3931f909873ced80ee74b 100644
 --- a/tests/entrypoints/openai/chat_completion/test_serving_chat.py
 +++ b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
-@@ -1059,101 +1059,6 @@ async def test_serving_chat_should_set_correct_max_tokens():
+@@ -1067,101 +1067,6 @@ async def test_serving_chat_should_set_correct_max_tokens():
      assert mock_engine.admit.call_args.args[1].max_tokens == 5
  
  
@@ -104,7 +104,7 @@ index 2661fb8595be6a0b9a4c527bf1cbff73a18fe0ee..61a846a1faa8e65528f0b8537987b27d
  @pytest.mark.asyncio
  async def test_serving_chat_mistral_token_ids_prompt_is_validated():
      """Regression test: when the Mistral tokenizer path returns token IDs
-@@ -1410,37 +1315,6 @@ async def test_serving_chat_data_parallel_rank_extraction():
+@@ -1418,37 +1323,6 @@ async def test_serving_chat_data_parallel_rank_extraction():
      assert mock_engine.admit.call_args.kwargs["data_parallel_rank"] is None
  
  

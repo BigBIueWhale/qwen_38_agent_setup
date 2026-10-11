@@ -563,7 +563,7 @@ index 46741c14efb261e5447b3f60ceedf6dfc07b0da6..994dcd19c7545791e74467509c2bf5a4
          entries = _logprob_entries(resp)
          assert len(entries) == 5
 diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
-index 3665637c480c64cfd75efd742d2b827f8acbc676..8a46f90e623a70b394737853fc8c8d9a563e2110 100644
+index c645770c8e238db504e3010a1b579b890b63c526..535807ede5915caf0a76966993a89230a006f087 100644
 --- a/tests/entrypoints/openai/chat_completion/test_serving_chat.py
 +++ b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
 @@ -2,6 +2,7 @@
@@ -617,7 +617,7 @@ index 3665637c480c64cfd75efd742d2b827f8acbc676..8a46f90e623a70b394737853fc8c8d9a
          )
          second_msg = second.choices[0].message
          assert (second_msg.content is not None and len(second_msg.content) > 0) or (
-@@ -346,6 +355,7 @@ class TestGPTOSSChat:
+@@ -352,6 +361,7 @@ class TestGPTOSSChat:
              messages=messages_string,
              tools=tools,
              temperature=0.0,
@@ -625,7 +625,7 @@ index 3665637c480c64cfd75efd742d2b827f8acbc676..8a46f90e623a70b394737853fc8c8d9a
          )
  
          assert response_string is not None
-@@ -380,6 +390,7 @@ class TestGPTOSSChat:
+@@ -387,6 +397,7 @@ class TestGPTOSSChat:
              messages=messages_array,
              tools=tools,
              temperature=0.0,
@@ -633,7 +633,7 @@ index 3665637c480c64cfd75efd742d2b827f8acbc676..8a46f90e623a70b394737853fc8c8d9a
          )
  
          assert response_array is not None
-@@ -416,6 +427,7 @@ class TestGPTOSSChat:
+@@ -424,6 +435,7 @@ class TestGPTOSSChat:
              messages=messages_multi_array,
              tools=tools,
              temperature=0.0,
@@ -641,7 +641,7 @@ index 3665637c480c64cfd75efd742d2b827f8acbc676..8a46f90e623a70b394737853fc8c8d9a
          )
  
          assert response_multi_array is not None
-@@ -471,6 +483,7 @@ class TestGPTOSSChat:
+@@ -479,6 +491,7 @@ class TestGPTOSSChat:
              tools=tools,
              tool_choice="auto",
              temperature=0.0,
@@ -649,7 +649,7 @@ index 3665637c480c64cfd75efd742d2b827f8acbc676..8a46f90e623a70b394737853fc8c8d9a
          )
          msg = tool_choice_auto.choices[0].message
          assert len(msg.tool_calls) == 1
-@@ -481,6 +494,7 @@ class TestGPTOSSChat:
+@@ -489,6 +502,7 @@ class TestGPTOSSChat:
              tools=tools,
              tool_choice="none",
              temperature=0.0,
@@ -657,7 +657,7 @@ index 3665637c480c64cfd75efd742d2b827f8acbc676..8a46f90e623a70b394737853fc8c8d9a
          )
  
          msg = tool_choice_none.choices[0].message
-@@ -508,6 +522,7 @@ class TestGPTOSSSpeculativeChat:
+@@ -516,6 +530,7 @@ class TestGPTOSSSpeculativeChat:
              messages=messages,
              stream=True,
              temperature=0.0,

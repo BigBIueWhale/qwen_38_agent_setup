@@ -451,7 +451,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '    if model in _VLLM_STRUCTURAL_TAG_REGISTRY:\n'},)},
  {'name': 'qwen38-agent-defaults-and-thinking',
   'review_patch': 'patches/vllm-qwen38-agent-defaults-and-thinking.patch',
-  'review_sha256': 'bdba0512ed3c997e259856a2909d61bd24b87cf262f4f3a62875a8354a380a0a',
+  'review_sha256': 'a87f99e29c13fce2db3d6f9af2e38468383ed1d406ab1eebcdeb39840f7a433b',
   'files': ({'path': 'vllm/config/model.py',
              'before_sha256': '17c687232886184f0390f38fc1c2c8ae078eaf24ebd1960a6b0c6a0669a35a98',
              'after_sha256': '6a0b5fdcb292fef440ee59321b7db437dae2cd5fd80eb2372fa3647fb163a3cf'},
@@ -469,7 +469,13 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'after_sha256': 'f5026963fbd765f97b16fc7b7725b6438df269c9b1326e9505d9d3e76fa2cc25'},
             {'path': 'vllm/sampling_params.py',
              'before_sha256': 'a29d80a2dc533c9a560f96acc3538fffcd00bf0412a6a7aa105d46553afb8359',
-             'after_sha256': '82b5d4d8624bdf66086d8fab0d1a2fdab204a412a035f53871aca851e8ac02a0'}),
+             'after_sha256': '82b5d4d8624bdf66086d8fab0d1a2fdab204a412a035f53871aca851e8ac02a0'},
+            {'path': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py',
+             'before_sha256': '8afbbc4ffe2554ba2cf3d8bd064dd90288ee2c2c9558987326ced3decc5b3c1a',
+             'after_sha256': '41156eb4e7e00b81f876b3a982bf8f4c010fee67deab328d9bf421e97ec0c6da'},
+            {'path': 'tests/entrypoints/openai/chat_completion/test_tool_result_correlation.py',
+             'before_sha256': None,
+             'after_sha256': '9eba997ba4c3d955c9e54116b9e7968feae29af9c02e205bb674ed74eba9649e'}),
   'edits': ({'name': 'vllm/config/model.py:landmark-1',
              'path': 'vllm/config/model.py',
              'before': '        config.update(self.override_generation_config)\n'
@@ -2242,7 +2248,415 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '\n'
                              'class SamplingParams(\n'
                              '    PydanticMsgspecMixin,\n'
-                             '    msgspec.Struct,\n'})},
+                             '    msgspec.Struct,\n'},
+            {'name': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py:landmark-1',
+             'path': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py',
+             'before': '    async def test_gpt_oss_tool_message_array_content(\n'
+                       '        self, gptoss_client: OpenAI, with_tool_parser: bool\n'
+                       '    ):\n'
+                       '        """Test that tool messages support both string and '
+                       'array content formats."""\n'
+                       '        if not with_tool_parser:\n'
+                       '            pytest.skip("skip non-tool for array content '
+                       'tests")\n'
+                       '\n',
+             'after': '    async def test_gpt_oss_tool_message_array_content(\n'
+                      '        self, gptoss_client: OpenAI, with_tool_parser: bool\n'
+                      '    ):\n'
+                      '        """Test that tool messages support both string and '
+                      'array content formats.\n'
+                      '\n'
+                      '        Each result names the call it answers, as a chat tool '
+                      'result must."""\n'
+                      '        if not with_tool_parser:\n'
+                      '            pytest.skip("skip non-tool for array content '
+                      'tests")\n'
+                      '\n',
+             'review_before': '    async def test_gpt_oss_tool_message_array_content(\n'
+                              '        self, gptoss_client: OpenAI, with_tool_parser: '
+                              'bool\n'
+                              '    ):\n'
+                              '        """Test that tool messages support both string '
+                              'and array content formats."""\n'
+                              '        if not with_tool_parser:\n'
+                              '            pytest.skip("skip non-tool for array '
+                              'content tests")\n'
+                              '\n',
+             'review_after': '    async def test_gpt_oss_tool_message_array_content(\n'
+                             '        self, gptoss_client: OpenAI, with_tool_parser: '
+                             'bool\n'
+                             '    ):\n'
+                             '        """Test that tool messages support both string '
+                             'and array content formats.\n'
+                             '\n'
+                             '        Each result names the call it answers, as a chat '
+                             'tool result must."""\n'
+                             '        if not with_tool_parser:\n'
+                             '            pytest.skip("skip non-tool for array content '
+                             'tests")\n'
+                             '\n'},
+            {'name': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py:landmark-2',
+             'path': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py',
+             'before': '                    }\n'
+                       '                ],\n'
+                       '            },\n'
+                       '            {"role": "tool", "content": "The weather in Paris, '
+                       'TX is sunny, 22°C"},\n'
+                       '        ]\n'
+                       '\n'
+                       '        response_string = await '
+                       'gptoss_client.chat.completions.create(\n',
+             'after': '                    }\n'
+                      '                ],\n'
+                      '            },\n'
+                      '            {\n'
+                      '                "role": "tool",\n'
+                      '                "tool_call_id": "call_123",\n'
+                      '                "content": "The weather in Paris, TX is sunny, '
+                      '22°C",\n'
+                      '            },\n'
+                      '        ]\n'
+                      '\n'
+                      '        response_string = await '
+                      'gptoss_client.chat.completions.create(\n',
+             'review_before': '                    }\n'
+                              '                ],\n'
+                              '            },\n'
+                              '            {"role": "tool", "content": "The weather in '
+                              'Paris, TX is sunny, 22°C"},\n'
+                              '        ]\n'
+                              '\n'
+                              '        response_string = await '
+                              'gptoss_client.chat.completions.create(\n',
+             'review_after': '                    }\n'
+                             '                ],\n'
+                             '            },\n'
+                             '            {\n'
+                             '                "role": "tool",\n'
+                             '                "tool_call_id": "call_123",\n'
+                             '                "content": "The weather in Paris, TX is '
+                             'sunny, 22°C",\n'
+                             '            },\n'
+                             '        ]\n'
+                             '\n'
+                             '        response_string = await '
+                             'gptoss_client.chat.completions.create(\n'},
+            {'name': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py:landmark-3',
+             'path': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py',
+             'before': '            },\n'
+                       '            {\n'
+                       '                "role": "tool",\n'
+                       '                "content": [\n'
+                       '                    {"type": "text", "text": '
+                       '"f2e897a7-2705-4337-8193-2a8f57b81618"}\n'
+                       '                ],\n',
+             'after': '            },\n'
+                      '            {\n'
+                      '                "role": "tool",\n'
+                      '                "tool_call_id": "call_456",\n'
+                      '                "content": [\n'
+                      '                    {"type": "text", "text": '
+                      '"f2e897a7-2705-4337-8193-2a8f57b81618"}\n'
+                      '                ],\n',
+             'review_before': '            },\n'
+                              '            {\n'
+                              '                "role": "tool",\n'
+                              '                "content": [\n'
+                              '                    {"type": "text", "text": '
+                              '"f2e897a7-2705-4337-8193-2a8f57b81618"}\n'
+                              '                ],\n',
+             'review_after': '            },\n'
+                             '            {\n'
+                             '                "role": "tool",\n'
+                             '                "tool_call_id": "call_456",\n'
+                             '                "content": [\n'
+                             '                    {"type": "text", "text": '
+                             '"f2e897a7-2705-4337-8193-2a8f57b81618"}\n'
+                             '                ],\n'},
+            {'name': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py:landmark-4',
+             'path': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py',
+             'before': '            },\n'
+                       '            {\n'
+                       '                "role": "tool",\n'
+                       '                "content": [\n'
+                       '                    {"type": "text", "text": "Weather data: '
+                       '"},\n'
+                       '                    {"type": "text", "text": "Austin, TX - '
+                       'Partly cloudy, 25°C"},\n',
+             'after': '            },\n'
+                      '            {\n'
+                      '                "role": "tool",\n'
+                      '                "tool_call_id": "call_789",\n'
+                      '                "content": [\n'
+                      '                    {"type": "text", "text": "Weather data: '
+                      '"},\n'
+                      '                    {"type": "text", "text": "Austin, TX - '
+                      'Partly cloudy, 25°C"},\n',
+             'review_before': '            },\n'
+                              '            {\n'
+                              '                "role": "tool",\n'
+                              '                "content": [\n'
+                              '                    {"type": "text", "text": "Weather '
+                              'data: "},\n'
+                              '                    {"type": "text", "text": "Austin, '
+                              'TX - Partly cloudy, 25°C"},\n',
+             'review_after': '            },\n'
+                             '            {\n'
+                             '                "role": "tool",\n'
+                             '                "tool_call_id": "call_789",\n'
+                             '                "content": [\n'
+                             '                    {"type": "text", "text": "Weather '
+                             'data: "},\n'
+                             '                    {"type": "text", "text": "Austin, TX '
+                             '- Partly cloudy, 25°C"},\n'},
+            {'name': 'tests/entrypoints/openai/chat_completion/test_tool_result_correlation.py:landmark-1',
+             'path': 'tests/entrypoints/openai/chat_completion/test_tool_result_correlation.py',
+             'before': '',
+             'after': '# SPDX-License-Identifier: Apache-2.0\n'
+                      '# SPDX-FileCopyrightText: Copyright contributors to the vLLM '
+                      'project\n'
+                      '"""A tool result names the call it answers, in the order the '
+                      'calls were made.\n'
+                      '\n'
+                      "A chat request's tool history is rendered by position, so each "
+                      'call the\n'
+                      'assistant made has exactly one result, naming it by '
+                      'tool_call_id, before any\n'
+                      'other message. A request that breaks that is refused while it '
+                      'is built, with a\n'
+                      '400 naming where the caller sent the offending message, '
+                      'whatever the model.\n'
+                      '"""\n'
+                      '\n'
+                      'import pytest\n'
+                      '\n'
+                      'from vllm.entrypoints.openai.chat_completion.protocol import '
+                      'ChatCompletionRequest\n'
+                      'from vllm.entrypoints.serve.exception_handling.error_response '
+                      'import (\n'
+                      '    create_error_response,\n'
+                      ')\n'
+                      'from vllm.exceptions import VLLMValidationError\n'
+                      '\n'
+                      '\n'
+                      'def _call(call_id: str) -> dict:\n'
+                      '    return {\n'
+                      '        "id": call_id,\n'
+                      '        "type": "function",\n'
+                      '        "function": {"name": "get_weather", "arguments": '
+                      '\'{"city": "Paris"}\'},\n'
+                      '    }\n'
+                      '\n'
+                      '\n'
+                      'def _history(*results: dict, calls: tuple[str, ...] = '
+                      '("call_123",)) -> list[dict]:\n'
+                      '    return [\n'
+                      '        {"role": "user", "content": "What\'s the weather in '
+                      'Paris?"},\n'
+                      '        {"role": "assistant", "tool_calls": [_call(call_id) for '
+                      'call_id in calls]},\n'
+                      '        *results,\n'
+                      '    ]\n'
+                      '\n'
+                      '\n'
+                      '@pytest.mark.parametrize(\n'
+                      '    "content",\n'
+                      '    ["Sunny, 22°C", [{"type": "text", "text": "Sunny, '
+                      '22°C"}]],\n'
+                      '    ids=["string", "array"],\n'
+                      ')\n'
+                      'def '
+                      'test_a_tool_result_that_names_its_call_is_admitted(content):\n'
+                      '    request = ChatCompletionRequest(\n'
+                      '        model="m",\n'
+                      '        messages=_history(\n'
+                      '            {"role": "tool", "tool_call_id": "call_123", '
+                      '"content": content}\n'
+                      '        ),\n'
+                      '    )\n'
+                      '    assert request.messages[2]["tool_call_id"] == "call_123"\n'
+                      '\n'
+                      '\n'
+                      '@pytest.mark.parametrize(\n'
+                      '    ("messages", "refusal"),\n'
+                      '    [\n'
+                      '        (\n'
+                      '            _history({"role": "tool", "content": "Sunny"}),\n'
+                      '            "Tool result at messages[2] is missing '
+                      'tool_call_id; "\n'
+                      '            "expected \'call_123\'.",\n'
+                      '        ),\n'
+                      '        (\n'
+                      '            _history({"role": "tool", "tool_call_id": "call_9", '
+                      '"content": "Sunny"}),\n'
+                      '            "Tool result at messages[2] has tool_call_id '
+                      '\'call_9\'; "\n'
+                      '            "expected \'call_123\' to preserve declared '
+                      'parallel-call order.",\n'
+                      '        ),\n'
+                      '        (\n'
+                      '            _history(\n'
+                      '                {"role": "tool", "tool_call_id": "call_2", '
+                      '"content": "Rain"},\n'
+                      '                {"role": "tool", "tool_call_id": "call_1", '
+                      '"content": "Sunny"},\n'
+                      '                calls=("call_1", "call_2"),\n'
+                      '            ),\n'
+                      '            "Tool result at messages[2] has tool_call_id '
+                      '\'call_2\'; "\n'
+                      '            "expected \'call_1\' to preserve declared '
+                      'parallel-call order.",\n'
+                      '        ),\n'
+                      '        (\n'
+                      '            [\n'
+                      '                {"role": "user", "content": "What\'s the '
+                      'weather in Paris?"},\n'
+                      '                {"role": "tool", "tool_call_id": "call_123", '
+                      '"content": "Sunny"},\n'
+                      '            ],\n'
+                      '            "Tool result at messages[1] is orphaned; no '
+                      'preceding assistant "\n'
+                      '            "tool call is awaiting a result.",\n'
+                      '        ),\n'
+                      '    ],\n'
+                      '    ids=["missing", "another-call", "out-of-order", '
+                      '"orphaned"],\n'
+                      ')\n'
+                      'def '
+                      'test_a_tool_result_that_does_not_name_its_call_is_a_400(messages, '
+                      'refusal):\n'
+                      '    with pytest.raises(VLLMValidationError) as refused:\n'
+                      '        ChatCompletionRequest(model="m", messages=messages)\n'
+                      '    assert str(refused.value) == f"{refusal} '
+                      '(parameter=messages)"\n'
+                      '    error = create_error_response(refused.value).error\n'
+                      '    assert (error.code, error.type, error.param) == (400, '
+                      '"BadRequestError", "messages")\n',
+             'review_before': '',
+             'review_after': '# SPDX-License-Identifier: Apache-2.0\n'
+                             '# SPDX-FileCopyrightText: Copyright contributors to the '
+                             'vLLM project\n'
+                             '"""A tool result names the call it answers, in the order '
+                             'the calls were made.\n'
+                             '\n'
+                             "A chat request's tool history is rendered by position, "
+                             'so each call the\n'
+                             'assistant made has exactly one result, naming it by '
+                             'tool_call_id, before any\n'
+                             'other message. A request that breaks that is refused '
+                             'while it is built, with a\n'
+                             '400 naming where the caller sent the offending message, '
+                             'whatever the model.\n'
+                             '"""\n'
+                             '\n'
+                             'import pytest\n'
+                             '\n'
+                             'from vllm.entrypoints.openai.chat_completion.protocol '
+                             'import ChatCompletionRequest\n'
+                             'from '
+                             'vllm.entrypoints.serve.exception_handling.error_response '
+                             'import (\n'
+                             '    create_error_response,\n'
+                             ')\n'
+                             'from vllm.exceptions import VLLMValidationError\n'
+                             '\n'
+                             '\n'
+                             'def _call(call_id: str) -> dict:\n'
+                             '    return {\n'
+                             '        "id": call_id,\n'
+                             '        "type": "function",\n'
+                             '        "function": {"name": "get_weather", "arguments": '
+                             '\'{"city": "Paris"}\'},\n'
+                             '    }\n'
+                             '\n'
+                             '\n'
+                             'def _history(*results: dict, calls: tuple[str, ...] = '
+                             '("call_123",)) -> list[dict]:\n'
+                             '    return [\n'
+                             '        {"role": "user", "content": "What\'s the weather '
+                             'in Paris?"},\n'
+                             '        {"role": "assistant", "tool_calls": '
+                             '[_call(call_id) for call_id in calls]},\n'
+                             '        *results,\n'
+                             '    ]\n'
+                             '\n'
+                             '\n'
+                             '@pytest.mark.parametrize(\n'
+                             '    "content",\n'
+                             '    ["Sunny, 22°C", [{"type": "text", "text": "Sunny, '
+                             '22°C"}]],\n'
+                             '    ids=["string", "array"],\n'
+                             ')\n'
+                             'def '
+                             'test_a_tool_result_that_names_its_call_is_admitted(content):\n'
+                             '    request = ChatCompletionRequest(\n'
+                             '        model="m",\n'
+                             '        messages=_history(\n'
+                             '            {"role": "tool", "tool_call_id": "call_123", '
+                             '"content": content}\n'
+                             '        ),\n'
+                             '    )\n'
+                             '    assert request.messages[2]["tool_call_id"] == '
+                             '"call_123"\n'
+                             '\n'
+                             '\n'
+                             '@pytest.mark.parametrize(\n'
+                             '    ("messages", "refusal"),\n'
+                             '    [\n'
+                             '        (\n'
+                             '            _history({"role": "tool", "content": '
+                             '"Sunny"}),\n'
+                             '            "Tool result at messages[2] is missing '
+                             'tool_call_id; "\n'
+                             '            "expected \'call_123\'.",\n'
+                             '        ),\n'
+                             '        (\n'
+                             '            _history({"role": "tool", "tool_call_id": '
+                             '"call_9", "content": "Sunny"}),\n'
+                             '            "Tool result at messages[2] has tool_call_id '
+                             '\'call_9\'; "\n'
+                             '            "expected \'call_123\' to preserve declared '
+                             'parallel-call order.",\n'
+                             '        ),\n'
+                             '        (\n'
+                             '            _history(\n'
+                             '                {"role": "tool", "tool_call_id": '
+                             '"call_2", "content": "Rain"},\n'
+                             '                {"role": "tool", "tool_call_id": '
+                             '"call_1", "content": "Sunny"},\n'
+                             '                calls=("call_1", "call_2"),\n'
+                             '            ),\n'
+                             '            "Tool result at messages[2] has tool_call_id '
+                             '\'call_2\'; "\n'
+                             '            "expected \'call_1\' to preserve declared '
+                             'parallel-call order.",\n'
+                             '        ),\n'
+                             '        (\n'
+                             '            [\n'
+                             '                {"role": "user", "content": "What\'s the '
+                             'weather in Paris?"},\n'
+                             '                {"role": "tool", "tool_call_id": '
+                             '"call_123", "content": "Sunny"},\n'
+                             '            ],\n'
+                             '            "Tool result at messages[1] is orphaned; no '
+                             'preceding assistant "\n'
+                             '            "tool call is awaiting a result.",\n'
+                             '        ),\n'
+                             '    ],\n'
+                             '    ids=["missing", "another-call", "out-of-order", '
+                             '"orphaned"],\n'
+                             ')\n'
+                             'def '
+                             'test_a_tool_result_that_does_not_name_its_call_is_a_400(messages, '
+                             'refusal):\n'
+                             '    with pytest.raises(VLLMValidationError) as refused:\n'
+                             '        ChatCompletionRequest(model="m", '
+                             'messages=messages)\n'
+                             '    assert str(refused.value) == f"{refusal} '
+                             '(parameter=messages)"\n'
+                             '    error = create_error_response(refused.value).error\n'
+                             '    assert (error.code, error.type, error.param) == '
+                             '(400, "BadRequestError", "messages")\n'})},
  {'name': 'qwen38-separate-final-response-budget',
   'review_patch': 'patches/vllm-qwen38-separate-final-response-budget.patch',
   'review_sha256': 'f2d88c9ec42e62dcb079d77136d8cbb11443a12304d632924c2e0071098e2b00',
@@ -114022,13 +114436,13 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              'chunk_size):\n'})},
  {'name': 'generation-admission-before-response',
   'review_patch': 'patches/vllm-generation-admission-before-response.patch',
-  'review_sha256': 'a9360d999f4c69c48c914a5854e3ab07d333a2f9f022b65dec78882470c4f2af',
+  'review_sha256': 'c3d197cdbe166b8f4a24596775297c6755a51dd7dd9af6b511f6b03ba357ebe2',
   'files': ({'path': 'tests/entrypoints/openai/chat_completion/test_chat_error.py',
              'before_sha256': '51bface90cf08e565fc599f9b44f135db1ec337aa40cd7897dbd9820c4cc0c84',
              'after_sha256': '5b457424bc6887292dd00bc3620e7881ebe8ef1e04b2fe1d34dcefd8b29a23d8'},
             {'path': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py',
-             'before_sha256': '8afbbc4ffe2554ba2cf3d8bd064dd90288ee2c2c9558987326ced3decc5b3c1a',
-             'after_sha256': '122e19868d0fda4015e1ff572d66add3a1aecd970ed927b73bf2b5345902f81c'},
+             'before_sha256': '41156eb4e7e00b81f876b3a982bf8f4c010fee67deab328d9bf421e97ec0c6da',
+             'after_sha256': '662a3684fac4b58b0408290f532e3c77a3d5abc1ba46e1cf0fd1bdef286e9cdd'},
             {'path': 'tests/entrypoints/openai/completion/test_completion_error.py',
              'before_sha256': 'd0bc646b7f58d2e4dfadbfda7b82d3b82fe7b8f3124ccd098380812133c788dd',
              'after_sha256': 'dd52f015ea2c680416db4ea02138bb7bae8acc5390092e417409f2d9917b0212'},
@@ -120930,7 +121344,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '\n'})},
  {'name': 'template-authored-control-tokens',
   'review_patch': 'patches/vllm-template-authored-control-tokens.patch',
-  'review_sha256': '2a6e8b31826cf06d52acb3c87cae0c6c68a7acc2c8f01dd7848bc5e948977228',
+  'review_sha256': '96dd50fe1c738b4211901f9dd041396b0afc69511ff9877bc1d0d1369d84d1df',
   'files': ({'path': 'tests/entrypoints/anthropic/test_anthropic_messages_conversion.py',
              'before_sha256': 'b56738b337efb00d37efc174a265d2e5681b58cf391ac5a4f4294842d708268b',
              'after_sha256': 'c9e0ceeaea3ef19464f1d0f16c86bfb40b96747a336a7c7ee6430b7c25d60243'},
@@ -120956,8 +121370,8 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'before_sha256': '29da05c4d9f18541bb69487e7ffc53d6bad1257ba09ce3ec30090ed5853aa1bf',
              'after_sha256': '84894aca3b4eae56b835d2f0b7a94005d40667bace8251ed8bfdadf06d85ff90'},
             {'path': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py',
-             'before_sha256': '122e19868d0fda4015e1ff572d66add3a1aecd970ed927b73bf2b5345902f81c',
-             'after_sha256': '80e601895d15af815ddc98233fc4aefdb656bdc682d24124d9047fad6d6057f6'},
+             'before_sha256': '662a3684fac4b58b0408290f532e3c77a3d5abc1ba46e1cf0fd1bdef286e9cdd',
+             'after_sha256': '64b0d79177c96ddba4e9af9dc11ff8b4dcaeca61a602ab3ceb814b168d56a1d6'},
             {'path': 'vllm/renderers/online_renderer.py',
              'before_sha256': '0135c6ba5dcd837f605ac111ccfb84e391096df9fdbc853b0580ff0a0de30d43',
              'after_sha256': '1f12e251def8f81f3cf68e0030ddaaa8c988ac00a9f694c0718dd2d1d5c8f36f'}),
@@ -140020,10 +140434,10 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              'silently dropped\n'})},
  {'name': 'include-reasoning-shapes-the-response',
   'review_patch': 'patches/vllm-include-reasoning-shapes-the-response.patch',
-  'review_sha256': '00d15da5d2e028a036f98427b149148f535f5a87282dc80801802c0bf31518c0',
+  'review_sha256': '572f3538786b5e1c9df14988b5dac00411a507d4a2d8dc7d6fc4d12bbc97690d',
   'files': ({'path': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py',
-             'before_sha256': '80e601895d15af815ddc98233fc4aefdb656bdc682d24124d9047fad6d6057f6',
-             'after_sha256': '82a3f7dad3c315ce9fa205613f8ab817a879d1a3ddb9a8c3fa72d43af51412c9'},
+             'before_sha256': '64b0d79177c96ddba4e9af9dc11ff8b4dcaeca61a602ab3ceb814b168d56a1d6',
+             'after_sha256': '33324ebde875441f36d0fdbee4099273c3efc5cfa132dabde5872d653fa0dda6'},
             {'path': 'vllm/entrypoints/openai/chat_completion/serving.py',
              'before_sha256': '6b85872db25f0086120761e8b9897f5050f40947a97028dcf692bf09d8a346ba',
              'after_sha256': '1523baae1dc3b83e5c026ac32d957cb905ae8a9f052675690b198ea0689cc5b9'}),
@@ -142056,7 +142470,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '    ]))\n'})},
  {'name': 'responses-tools-are-one-function-list',
   'review_patch': 'patches/vllm-responses-tools-are-one-function-list.patch',
-  'review_sha256': 'b9202e06e280398811f9602bcb9928d4bc83fa0a8cce3e3a10c8ba8b813542bb',
+  'review_sha256': '118a75e952188c4b659912e0a781486678c87a62caeb80438edb26de4b36096d',
   'files': ({'path': 'tests/tool_parsers/test_structural_tag_registry.py',
              'before_sha256': '57d7d1e7bb5df1d4218952ed1e0008407403709eccab72dfbaa0668ff4c71d4f',
              'after_sha256': 'ad1bac3f0ead59ff5485e7cc19e89ead1219ada03bfae0aad9671c3466a1a7df'},
@@ -142088,8 +142502,8 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'before_sha256': 'f8bbcaa1c34d6a5ce237ccf92181695075cf23ac2825644c20b1b134d8da1ef1',
              'after_sha256': '3a254460482cf1d020a27bfa482fb8256527ff8094de05deae148b3e51a8df1f'},
             {'path': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py',
-             'before_sha256': '82a3f7dad3c315ce9fa205613f8ab817a879d1a3ddb9a8c3fa72d43af51412c9',
-             'after_sha256': '975b71aaa649c3dc4dd6e063eccfc10da70255f64186a8af817ced10c40aad16'}),
+             'before_sha256': '33324ebde875441f36d0fdbee4099273c3efc5cfa132dabde5872d653fa0dda6',
+             'after_sha256': '278f32250caec6af37f94905647700db9b79b996db810a29da257065d4e9baaa'}),
   'edits': ({'name': 'tests/tool_parsers/test_structural_tag_registry.py:landmark-1',
              'path': 'tests/tool_parsers/test_structural_tag_registry.py',
              'before': '    response_only = _k3_response("no call here")\n'
@@ -156994,10 +157408,10 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '@dataclass\n'})},
  {'name': 'rendered-prompts-are-never-truncated',
   'review_patch': 'patches/vllm-rendered-prompts-are-never-truncated.patch',
-  'review_sha256': 'a62aea0bab292cc0b6bd6ead81470ba5417d3cd2ff5d8c03d4ae9241ec08986a',
+  'review_sha256': 'da95a9111aa39163dc344439ab699478fa0149b844135d23fc918ff1be8817c7',
   'files': ({'path': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py',
-             'before_sha256': '975b71aaa649c3dc4dd6e063eccfc10da70255f64186a8af817ced10c40aad16',
-             'after_sha256': '44c970c46d0c638655a4f20a6ef1a92a13390cdb52fe126ef04eb285a6cfbe66'},
+             'before_sha256': '278f32250caec6af37f94905647700db9b79b996db810a29da257065d4e9baaa',
+             'after_sha256': 'ea55c5b825deb9e21989be39002b0fb527329652bf57551a35bf3c1e9f456ce1'},
             {'path': 'tests/entrypoints/openai/test_prompt_truncation_refused.py',
              'before_sha256': None,
              'after_sha256': 'db436cb68152f60985f802cb63ecaaaca47e6e857a82056751ed730566e3aa86'},
@@ -166197,10 +166611,10 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              'convert_tool_responses_to_completions_format(tool).model_dump()\n'})},
  {'name': 'chat-stream-carries-every-token-logprob',
   'review_patch': 'patches/vllm-chat-stream-carries-every-token-logprob.patch',
-  'review_sha256': '4109946906aa1db81f3df76b9ddc2a611756d71f0dda41cfff430ee5bbd7a86b',
+  'review_sha256': '082f2ffa9c5999287d3bac99831a6c8aa9083246d6396b7b521972b94cb2ef79',
   'files': ({'path': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py',
-             'before_sha256': '44c970c46d0c638655a4f20a6ef1a92a13390cdb52fe126ef04eb285a6cfbe66',
-             'after_sha256': '18ede600e60e4405e92c48a619af972c97165c5bc28fda831cbba6b3154f1e25'},
+             'before_sha256': 'ea55c5b825deb9e21989be39002b0fb527329652bf57551a35bf3c1e9f456ce1',
+             'after_sha256': 'ff5d9e7c2a971971dab5bd7465eb631d8c223807ce496c06ad0a2d97466eb639'},
             {'path': 'vllm/entrypoints/openai/chat_completion/serving.py',
              'before_sha256': '715a0dc12045d03b58c1dd0546c13dfd5b61ab582981e4a69a846225da1ece90',
              'after_sha256': '9bba2696aa2f0e057c1b87b1d4bbd4484a5f1822789dbe63b2f29178b49cdaf6'},
@@ -169001,7 +169415,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '    async def _process_simple_streaming_events(\n'})},
  {'name': 'reviewed-tests-declare-what-they-need',
   'review_patch': 'patches/vllm-reviewed-tests-declare-what-they-need.patch',
-  'review_sha256': '9586c5bb3a22418d445320b5cc601ade2308b6022e9268f3335dc3dcbe3c4d07',
+  'review_sha256': 'c51c6ba3ef8114aba3e85c75a9a2e7b0ab531521307f6dc239c67d9c1f1f3c8c',
   'files': ({'path': 'tests/conftest.py',
              'before_sha256': '9bd103ee369ded600a0cad2a5414a2337bcbc00ec86d66d039a8c14032deee42',
              'after_sha256': '6aa1c39d3d977ac381290eb00adb9a3c33fd34733c95623a07fd6c171d7840f4'},
@@ -169030,8 +169444,8 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'before_sha256': '3a208425a3acec91a63a0d66fd29a0edc6ddbeadb42c92b3b86afbfbf2e1363a',
              'after_sha256': 'b8621e47bb2e2a05d4125c0840dc242c278bb989e27a7664c6ba04757b4c8ca6'},
             {'path': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py',
-             'before_sha256': '18ede600e60e4405e92c48a619af972c97165c5bc28fda831cbba6b3154f1e25',
-             'after_sha256': '9a3a19d59e00725a74862b1814d3b26791956c889fd87b2651af3e2b9953dc67'},
+             'before_sha256': 'ff5d9e7c2a971971dab5bd7465eb631d8c223807ce496c06ad0a2d97466eb639',
+             'after_sha256': 'b9858a265b6e55e78f5355d32096a161dc7e3d71a636059f1224c74c6ff5e235'},
             {'path': 'tests/entrypoints/openai/completion/test_completion.py',
              'before_sha256': 'd9a783cc90cb99dc9c280cbe0e6fe043d116189b5ba61c05de13856ea7808c3f',
              'after_sha256': '5b4991347df09cfc302379508d1608694272944d57951a96fd481f02ddf4f0dd'},
@@ -186008,7 +186422,7 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
                              '        return tool_parser.adjust_request(request)\n'})},
  {'name': 'reviewed-tests-declare-their-kv-pool-and-line-of-work',
   'review_patch': 'patches/vllm-reviewed-tests-declare-their-kv-pool-and-line-of-work.patch',
-  'review_sha256': '1f5fd8bd4f956a7af253baee0456b7f257d94b698492653c324f21a6450f455e',
+  'review_sha256': 'c2a08534d934e8de184f2bd735e54405ced06f4537fc351d8d7fa4c12942fd64',
   'files': ({'path': 'tests/conftest.py',
              'before_sha256': '6aa1c39d3d977ac381290eb00adb9a3c33fd34733c95623a07fd6c171d7840f4',
              'after_sha256': '7bf257c6565e7084c7acfc18a834267889be6e2ddc8d6356db8a4dcc88993429'},
@@ -186028,8 +186442,8 @@ GENERATED_STAGES = ({'name': 'turboquant-k8v4-direct-workspace',
              'before_sha256': 'b8621e47bb2e2a05d4125c0840dc242c278bb989e27a7664c6ba04757b4c8ca6',
              'after_sha256': 'ca437d559ac420f7ad3bf9709256789cfec16a157be7b3875a44ae1cf82381ab'},
             {'path': 'tests/entrypoints/openai/chat_completion/test_serving_chat.py',
-             'before_sha256': '9a3a19d59e00725a74862b1814d3b26791956c889fd87b2651af3e2b9953dc67',
-             'after_sha256': '83509cb242f8bee33dbd5f6397934f8f35085860d188a30e8420fed05bf0d273'},
+             'before_sha256': 'b9858a265b6e55e78f5355d32096a161dc7e3d71a636059f1224c74c6ff5e235',
+             'after_sha256': '23bb2128a92059cfca33999dd22d1494ed7308a565801ec925576a4ffdc24b88'},
             {'path': 'tests/entrypoints/openai/completion/test_completion.py',
              'before_sha256': '5b4991347df09cfc302379508d1608694272944d57951a96fd481f02ddf4f0dd',
              'after_sha256': '110896229cf38f7a72c64fff8eda2b53af467a50c8cabb118978a764fc82d184'},
@@ -193354,7 +193768,8 @@ FINAL_FILES = {'tests/benchmarks/test_custom_image_dataset.py': 'fe1335948a03c5d
  'tests/entrypoints/openai/chat_completion/test_logprob_token_ids.py': 'ca437d559ac420f7ad3bf9709256789cfec16a157be7b3875a44ae1cf82381ab',
  'tests/entrypoints/openai/chat_completion/test_parallel_tool_call_integrity.py': 'e290f2c4df7bd842594db1fb4e66bf713bc6ff653cbadc8877958a955c0fa4c4',
  'tests/entrypoints/openai/chat_completion/test_repeated_tool_parameter_refusal.py': '441a53ff60a50f06dfff69ab14c273c3a5d89a1afc7154191f17020a21ef49fb',
- 'tests/entrypoints/openai/chat_completion/test_serving_chat.py': '83509cb242f8bee33dbd5f6397934f8f35085860d188a30e8420fed05bf0d273',
+ 'tests/entrypoints/openai/chat_completion/test_serving_chat.py': '23bb2128a92059cfca33999dd22d1494ed7308a565801ec925576a4ffdc24b88',
+ 'tests/entrypoints/openai/chat_completion/test_tool_result_correlation.py': '9eba997ba4c3d955c9e54116b9e7968feae29af9c02e205bb674ed74eba9649e',
  'tests/entrypoints/openai/chat_completion/test_unspecified_tool_choice.py': 'd8e14d07b3c11672fd6aa08beb861e780b4296ca114a0cc3e1a6fb80489711a7',
  'tests/entrypoints/openai/completion/test_completion.py': '110896229cf38f7a72c64fff8eda2b53af467a50c8cabb118978a764fc82d184',
  'tests/entrypoints/openai/completion/test_completion_error.py': '55bf408fa397b2e3482a81e8a4e2d525965251cbceb08f9f6c603df960d39098',

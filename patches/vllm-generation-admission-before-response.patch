@@ -28,7 +28,7 @@ diff --git a/tests/entrypoints/openai/chat_completion/test_chat_error.py b/tests
 diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
 --- a/tests/entrypoints/openai/chat_completion/test_serving_chat.py
 +++ b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
-@@ -897,13 +897,13 @@
+@@ -905,13 +905,13 @@
      with suppress(Exception):
          await serving_chat.create_chat_completion(req)
  
@@ -44,7 +44,7 @@ diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tes
  
      # Model author's generation_config.json sets max_tokens (auto, no override)
      # — should act as fallback only, not ceiling
-@@ -929,7 +929,7 @@
+@@ -937,7 +937,7 @@
      with suppress(Exception):
          await serving_chat.create_chat_completion(req)
  
@@ -53,7 +53,7 @@ diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tes
  
      # Test Case 2: Request's max_tokens set higher than generation_config
      # default so request-provided max_tokens takes precedence
-@@ -938,7 +938,7 @@
+@@ -946,7 +946,7 @@
      with suppress(Exception):
          await serving_chat.create_chat_completion(req)
  
@@ -62,7 +62,7 @@ diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tes
  
      # Test Case 3: Request's max_tokens set lower than server accepts
      req.max_tokens = 5
-@@ -946,7 +946,7 @@
+@@ -954,7 +954,7 @@
      with suppress(Exception):
          await serving_chat.create_chat_completion(req)
  
@@ -71,7 +71,7 @@ diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tes
  
      # User explicitly sets max_tokens via --override-generation-config
      # — should act as a ceiling
-@@ -971,7 +971,7 @@
+@@ -979,7 +979,7 @@
      with suppress(Exception):
          await serving_chat.create_chat_completion(req)
  
@@ -80,7 +80,7 @@ diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tes
  
      # Test Case 3.2: Request max_tokens higher — capped by user ceiling from override
      req.max_tokens = 15
-@@ -979,7 +979,7 @@
+@@ -987,7 +987,7 @@
      with suppress(Exception):
          await serving_chat.create_chat_completion(req)
  
@@ -89,7 +89,7 @@ diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tes
  
      # Test Case 3.3: Request max_tokens lower — respected
      req.max_tokens = 5
-@@ -987,7 +987,7 @@
+@@ -995,7 +995,7 @@
      with suppress(Exception):
          await serving_chat.create_chat_completion(req)
  
@@ -98,7 +98,7 @@ diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tes
  
      # Setting server's max_tokens in the generation_config.json
      # higher than context_window - prompt_tokens
-@@ -1013,7 +1013,7 @@
+@@ -1021,7 +1021,7 @@
      with suppress(Exception):
          await serving_chat.create_chat_completion(req)
  
@@ -107,7 +107,7 @@ diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tes
  
      # Test Case 2: Request's max_tokens set higher than server accepts
      req.max_tokens = 100
-@@ -1021,7 +1021,7 @@
+@@ -1029,7 +1029,7 @@
      with suppress(Exception):
          await serving_chat.create_chat_completion(req)
  
@@ -116,7 +116,7 @@ diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tes
  
      # Test Case 3: Request's max_tokens set lower than server accepts
      req.max_tokens = 5
-@@ -1029,7 +1029,7 @@
+@@ -1037,7 +1037,7 @@
      with suppress(Exception):
          await serving_chat.create_chat_completion(req)
  
@@ -125,7 +125,7 @@ diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tes
  
  
  @pytest.mark.asyncio
-@@ -1057,7 +1057,7 @@
+@@ -1065,7 +1065,7 @@
      req = ChatCompletionRequest(model=MODEL_NAME, messages=messages)
      with suppress(Exception):
          await serving_chat.create_chat_completion(req)
@@ -134,7 +134,7 @@ diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tes
  
      # With truncate_prompt_tokens=5 (less than 7): the effective prompt length
      # is 5, so max_tokens should be 100 - 5 = 95, not 93.
-@@ -1068,7 +1068,7 @@
+@@ -1076,7 +1076,7 @@
      )
      with suppress(Exception):
          await serving_chat.create_chat_completion(req)
@@ -143,7 +143,7 @@ diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tes
  
      # With truncate_prompt_tokens=-1 (meaning use full max_model_len as the
      # truncation limit, i.e., no practical truncation vs the window): effective
-@@ -1080,7 +1080,7 @@
+@@ -1088,7 +1088,7 @@
      )
      with suppress(Exception):
          await serving_chat.create_chat_completion(req)
@@ -152,7 +152,7 @@ diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tes
  
  
  @pytest.mark.asyncio
-@@ -1231,8 +1231,8 @@
+@@ -1239,8 +1239,8 @@
      with suppress(Exception):
          await serving_chat.create_chat_completion(req)
  
@@ -163,7 +163,7 @@ diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tes
  
      # Test the param when user set it
      req.temperature = 0.1
-@@ -1240,8 +1240,8 @@
+@@ -1248,8 +1248,8 @@
      with suppress(Exception):
          await serving_chat.create_chat_completion(req)
  
@@ -174,7 +174,7 @@ diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tes
  
      # Test When temperature==0.0
      req.temperature = 0.0
-@@ -1249,8 +1249,8 @@
+@@ -1257,8 +1257,8 @@
      with suppress(Exception):
          await serving_chat.create_chat_completion(req)
  
@@ -185,7 +185,7 @@ diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tes
  
  
  @pytest.mark.parametrize("model_type", ["gpt_oss", "any"])
-@@ -1339,7 +1339,10 @@
+@@ -1347,7 +1347,10 @@
              finished=True,
          )
  
@@ -197,7 +197,7 @@ diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tes
  
      serving_chat = _build_serving_chat(mock_engine)
  
-@@ -1357,9 +1360,9 @@
+@@ -1365,9 +1368,9 @@
      with suppress(Exception):
          await serving_chat.create_chat_completion(req, mock_raw_request)
  
@@ -210,7 +210,7 @@ diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tes
  
      # Test when data_parallel_rank is not present (defaults to None)
      req_no_dp = ChatCompletionRequest(
-@@ -1376,8 +1379,8 @@
+@@ -1384,8 +1387,8 @@
          await serving_chat.create_chat_completion(req_no_dp, mock_raw_request_no_dp)
  
      # Verify that data_parallel_rank defaults to None
