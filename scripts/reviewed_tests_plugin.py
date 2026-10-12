@@ -54,8 +54,10 @@ an engine's KV offload connector maps its host region there: a run whose
 /dev/shm holds another size is refused before anything is collected.
 
 Each shard ends its output with one ``REVIEWED_TESTS_JSON`` line; ``python3
-reviewed_tests_plugin.py merge LOG...`` adds the shards up and prints what the
-run did and did not execute, the lines build-vllm.sh repeats in its summary.
+reviewed_tests_plugin.py merge SET LOG...`` adds the shards of SET up, in order,
+and prints what the run did and did not execute -- every shard that wrote no
+report named with the files it held, the rest still counted -- the lines
+build-vllm.sh repeats in its summary.
 """
 
 from __future__ import annotations
@@ -431,19 +433,32 @@ if __name__ != "__main__":
         terminalreporter.write_line("REVIEWED_TESTS_JSON " + json.dumps(report))
 
 
-def _merge(logs: list[str]) -> int:
-    reports = []
-    for log in logs:
+def _merge(reviewed_set: str, logs: list[str]) -> int:
+    """Add up the shards of one set, in order, and say what every one did: a
+    shard that wrote no report -- it could not start, or ended before its
+    report -- is named with the files it held, and the rest still count."""
+    every = sorted(_paths("REVIEWED_TEST_FILES"))
+    reports, unreported = [], []
+    for index, log in enumerate(logs):
         lines = [
             line.removeprefix("REVIEWED_TESTS_JSON ")
             for line in Path(log).read_text(errors="replace").splitlines()
             if line.startswith("REVIEWED_TESTS_JSON ")
         ]
-        if len(lines) != 1:
-            print(f"REVIEWED_TESTS NOT RUN: {log} holds {len(lines)} reports, not one")
-            return 1
-        reports.append(json.loads(lines[0]))
-    (reviewed_set,) = {r["set"] for r in reports}
+        if len(lines) == 1:
+            report = json.loads(lines[0])
+            if report["set"] != reviewed_set:
+                print(f"REVIEWED_TESTS NOT RUN: {log} reports the {report['set']} set, not the {reviewed_set} set")
+                return 1
+            reports.append(report)
+            continue
+        held = every[index :: len(logs)]
+        unreported.append(held)
+        print(
+            f"REVIEWED_TESTS NOT RUN: shard {index + 1} of {len(logs)} wrote "
+            f"{len(lines)} reports, not one, so it did not start or did not finish: "
+            + (", ".join(held) or "it held no file")
+        )
     counts: Counter[str] = Counter()
     reasons = {"skipped": Counter(), "xfailed": Counter()}
     declared_modules: dict[str, list[str]] = {}
@@ -473,8 +488,9 @@ def _merge(logs: list[str]) -> int:
         print(f"REVIEWED_TESTS NOT COLLECTED: {relative}: {error}")
     for nodeid in sorted(forking):
         print(f"REVIEWED_TESTS NOT RUN: {nodeid}: {_FORKS}")
-    reviewed = sum(r["reviewed_files"] for r in reports)
-    support = reports[0]["support"]
+    reviewed = len(every)
+    support = _paths("REVIEWED_TEST_SUPPORT_FILES")
+    unreported_files = sum(len(held) for held in unreported)
     if reviewed_set == "collection":
         text = (
             f"Reviewed test collection: of the {reviewed} reviewed test files, "
@@ -482,11 +498,12 @@ def _merge(logs: list[str]) -> int:
             f"them, with no GPU and no network, {collected_files}, "
             f"{collected_tests} tests, and ran none"
         )
-        if collection_errors or unaccounted or forking:
+        if collection_errors or unaccounted or forking or unreported:
             text += (
                 "; so build could not run the release set: modules not collected "
                 f"whole or reading unbound names, {len(collection_errors) + len(unaccounted)}; "
-                f"tests that would run in a fork of the pytest process, {len(forking)}"
+                f"tests that would run in a fork of the pytest process, {len(forking)}; "
+                f"files no shard reported on, {unreported_files}"
             )
         else:
             text += (
@@ -497,7 +514,7 @@ def _merge(logs: list[str]) -> int:
                 "in which only build finds"
             )
         print("REVIEWED_TESTS_SUMMARY " + text + ".")
-        return 1 if collection_errors or unaccounted or forking else 0
+        return 1 if collection_errors or unaccounted or forking or unreported else 0
     where = (
         "check ran here, with no GPU and no network,"
         if reviewed_set == "offline"
@@ -514,6 +531,11 @@ def _merge(logs: list[str]) -> int:
         text += f"; {bad} failed, errored or passed against a strict xfail"
     if forking:
         text += f"; {len(forking)} would run in a fork of the pytest process and ran nowhere"
+    if unreported:
+        text += (
+            f"; {len(unreported)} of its {len(logs)} shards wrote no report, so the "
+            f"{unreported_files} files they held ran nowhere this says"
+        )
     if reviewed_set == "offline":
         partly = set(declared_tests) - set(declared_modules)
         tests = sum(declared_tests[path] for path in partly)
@@ -527,10 +549,12 @@ def _merge(logs: list[str]) -> int:
         "through the tests that import them."
     )
     print("REVIEWED_TESTS_SUMMARY " + text)
-    return 1 if unaccounted or collection_errors or forking or bad else 0
+    return 1 if unaccounted or collection_errors or forking or bad or unreported else 0
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] != ["merge"] or len(sys.argv) < 3:
-        raise SystemExit("usage: reviewed_tests_plugin.py merge LOG...")
-    raise SystemExit(_merge(sys.argv[2:]))
+    if sys.argv[1:2] != ["merge"] or len(sys.argv) < 4 or sys.argv[2] not in (
+        "collection", "offline", "release"
+    ):
+        raise SystemExit("usage: reviewed_tests_plugin.py merge collection|offline|release LOG...")
+    raise SystemExit(_merge(sys.argv[2], sys.argv[3:]))

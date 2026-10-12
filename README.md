@@ -171,7 +171,12 @@ file after another, each in a pytest process and a container of its own, so
 whatever one file's tests start -- a server a session-scoped fixture keeps until
 its session ends, an engine -- has ended with its container before the next file
 starts, and a verdict depends on its own file alone, as in upstream's CI, which
-runs these areas as separate steps. That run needs the card
+runs these areas as separate steps. `check` runs that loop too, with stubs where
+the GPU container would be (`scripts/reviewed_tests_runner_unit.sh`, over the
+runner `build` uses, `scripts/reviewed-tests-runner.sh`): each file launched in
+turn, a file that fails stopping none after it, the merge, and a file whose
+container wrote no report named with the file it held while the others still
+count. That run needs the card
 free enough for the vLLM servers the tests start, access to the Hugging Face hub,
 and `HF_TOKEN` in the environment for the gated repositories some tests read;
 what it downloads is kept under the run's export directory and removed with it,
@@ -557,7 +562,7 @@ Pinned build inputs and products:
 | Immutable base tag | qwen38-vllm:main-9df9b0b |
 | Immutable base ID | sha256:fa4a002a88b7043a1a89966dea8a500fe9696f84e75730d9da916f916048d401 |
 | Runtime Dockerfile SHA-256 | 863359c517e16443b7cb8b0c329cedc793681d6107ade2f22edd33c68e98d783 |
-| Build verifier SHA-256 | e4c06120ad48208bc5f9bf91e41a9f410d0bfbee089e3f27b8aa00ac555fe307 |
+| Build verifier SHA-256 | e824d96a562048268b8a1162c767397a0922c4f0b8e61c53279ab6baa132857e |
 | Runtime validator SHA-256 | f8287e3ce2ab908bb415d7dd0f112548c65e8e86131efa188a2421a9d8f0c2e7 |
 
 The runtime image's profile, tag and archive name, which every release advances

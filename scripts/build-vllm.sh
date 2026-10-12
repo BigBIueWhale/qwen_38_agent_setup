@@ -35,6 +35,8 @@ esac
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=runtime-common.sh
 source "${SCRIPT_DIR}/runtime-common.sh"
+# shellcheck source=reviewed-tests-runner.sh
+source "${SCRIPT_DIR}/reviewed-tests-runner.sh"
 # A build pins only an image whose GPU units passed in it on this host
 # (run_gpu_release_units, below), so a host that cannot run them is refused
 # before anything is built.
@@ -1020,6 +1022,12 @@ docker run --rm --network none --read-only --user "$(id -u):$(id -g)" \
   --volume "${PROJECT_DIR}/scripts:/probes:ro" "${parser_unit_mounts[@]}" \
   --entrypoint python3 "${BASE_IMAGE_TAG}" /probes/probe_requests_unit.py
 
+# The release set runs only on a GPU, so its loop -- the launch of each reviewed
+# file, the merge, the report of what ran and what did not, a file that fails
+# and one whose container cannot start -- runs here, with stubs where the GPU
+# container would be, before a GPU run depends on it.
+"${PROJECT_DIR}/scripts/reviewed_tests_runner_unit.sh" "${BASE_IMAGE_TAG}"
+
 # The reviewed tests: every file under tests/ the patch set changes or adds, read
 # from REVIEWED_STATUS, never listed by hand -- a stage that adds a test adds it
 # here. The runner is pinned like every other input: the wheels in test-runner/
@@ -1105,9 +1113,9 @@ readonly OFFLINE_REVIEWED_TEST_SHARDS=12
 # legitimately does and ends a hung build within the hour.
 readonly REVIEWED_TEST_TIMEOUT_SECONDS=1800
 run_reviewed_tests() {
-  local reviewed_set="$1" image="$2" image_note="" shard shards failed=false
+  local reviewed_set="$1" image="$2" image_note="" shards
   local log_dir="${BUILD_EXPORT_DIR}/reviewed-tests-${reviewed_set}"
-  local -a machine pids=() logs=() verbosity=(-q)
+  local -a machine verbosity=(-q)
   # Each set names its shards, by sorted file, and how they run: the offline
   # set's at once, the collection in one, and the release set's one file at a
   # time on the one card.
@@ -1188,48 +1196,7 @@ run_reviewed_tests() {
       run-reviewed-tests "${reviewed_set}" "$1" "${REVIEWED_TEST_TIMEOUT_SECONDS}" \
       "${verbosity[@]}" "${test_runner_wheels[@]}"
   }
-  if [[ "${reviewed_set}" == collection ]]; then
-    logs=("${log_dir}/shard-1.log")
-    # A collection names each file's count; the merge below says what they add up to.
-    reviewed_tests_shard 1/1 2>&1 | tee "${logs[0]}" |
-      sed -e '/^REVIEWED_TESTS_JSON /d' -e '/^tests\/[^ ]*\.py: [0-9][0-9]*$/d' ||
-      failed=true
-  elif [[ "${reviewed_set}" == release ]]; then
-    # One file at a time, each shown as it runs; a file that fails stops none
-    # after it, and the merge below says what every one did.
-    for ((shard = 1; shard <= shards; shard++)); do
-      logs+=("${log_dir}/shard-${shard}.log")
-      printf 'Reviewed tests, release set, file %d of %d:\n' "${shard}" "${shards}"
-      reviewed_tests_shard "${shard}/${shards}" 2>&1 | tee "${logs[-1]}" |
-        sed -e '/^REVIEWED_TESTS_JSON /d' -e 's/^/  /' || failed=true
-    done
-  else
-    # The shards run at once, each its own pytest process in its own container,
-    # and are reported in order once all have ended.
-    for ((shard = 1; shard <= shards; shard++)); do
-      logs+=("${log_dir}/shard-${shard}.log")
-      reviewed_tests_shard "${shard}/${shards}" >"${logs[-1]}" 2>&1 &
-      pids+=("$!")
-    done
-    for shard in "${!pids[@]}"; do
-      wait "${pids[shard]}" || failed=true
-      printf 'Reviewed tests, %s set, shard %d of %d:\n' \
-        "${reviewed_set}" "$((shard + 1))" "${shards}"
-      sed -e '/^REVIEWED_TESTS_JSON /d' -e 's/^/  /' "${logs[shard]}"
-    done
-  fi
-  docker run --rm --network none --read-only --user "$(id -u):$(id -g)" \
-    --volume "${log_dir}:/reviewed-tests:ro" \
-    --volume "${PROJECT_DIR}/scripts/reviewed_tests_plugin.py:/test-runner-plugin/reviewed_tests_plugin.py:ro" \
-    --entrypoint python3 "${BASE_IMAGE_TAG}" \
-    /test-runner-plugin/reviewed_tests_plugin.py merge "${logs[@]/#"${log_dir}"//reviewed-tests}" \
-    >"${log_dir}/merged.log" || failed=true
-  sed '/^REVIEWED_TESTS_SUMMARY /d' "${log_dir}/merged.log"
-  [[ "${failed}" == false ]] || \
-    die "The reviewed tests failed (the ${reviewed_set} set)${image_note}." \
-      "Their output is above; the lines prefixed REVIEWED_TESTS say what ran and what did not." \
-      "Next: fix what failed. A test that needs a GPU or the network this set does not give it says so with the gpu or network mark."
-  reviewed_tests_summary="$(sed -n 's/^REVIEWED_TESTS_SUMMARY //p' "${log_dir}/merged.log")"
+  run_reviewed_shards "${reviewed_set}" "${shards}" "${log_dir}" "${image_note}"
 }
 # What no gate runs, said beside what the runner ran: the shell scripts under
 # tests/ the patch set changes, and the test files it leaves as upstream has them.
