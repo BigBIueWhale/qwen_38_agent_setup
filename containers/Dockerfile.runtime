@@ -568,6 +568,56 @@ RUN printf '%s  %s\n' \
   "${MISTRAL_RENDERER_UPSTREAM_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/mistral.py \
   | sha256sum --check --strict
 
+ARG MINICPMV_PROCESSOR_UPSTREAM_FILE_SHA256
+RUN printf '%s  %s\n' \
+  "${MINICPMV_PROCESSOR_UPSTREAM_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/minicpmv.py \
+  | sha256sum --check --strict
+
+ARG NANO_NEMOTRON_VL_PROCESSOR_UPSTREAM_FILE_SHA256
+RUN printf '%s  %s\n' \
+  "${NANO_NEMOTRON_VL_PROCESSOR_UPSTREAM_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/nano_nemotron_vl.py \
+  | sha256sum --check --strict
+
+ARG DEEPSEEK_V32_RENDERER_UPSTREAM_FILE_SHA256
+RUN printf '%s  %s\n' \
+  "${DEEPSEEK_V32_RENDERER_UPSTREAM_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/deepseek_v32.py \
+  | sha256sum --check --strict
+
+ARG DEEPSEEK_V4_RENDERER_UPSTREAM_FILE_SHA256
+RUN printf '%s  %s\n' \
+  "${DEEPSEEK_V4_RENDERER_UPSTREAM_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/deepseek_v4.py \
+  | sha256sum --check --strict
+
+ARG KIMI_K3_RENDERER_UPSTREAM_FILE_SHA256
+RUN printf '%s  %s\n' \
+  "${KIMI_K3_RENDERER_UPSTREAM_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/kimi_k3.py \
+  | sha256sum --check --strict
+
+ARG TERRATORCH_RENDERER_UPSTREAM_FILE_SHA256
+RUN printf '%s  %s\n' \
+  "${TERRATORCH_RENDERER_UPSTREAM_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/terratorch.py \
+  | sha256sum --check --strict
+
+ARG DEEPSEEK_V32_TOKENIZER_UPSTREAM_FILE_SHA256
+RUN printf '%s  %s\n' \
+  "${DEEPSEEK_V32_TOKENIZER_UPSTREAM_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v32.py \
+  | sha256sum --check --strict
+
+ARG DEEPSEEK_V32_ENCODING_UPSTREAM_FILE_SHA256
+RUN printf '%s  %s\n' \
+  "${DEEPSEEK_V32_ENCODING_UPSTREAM_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v32_encoding.py \
+  | sha256sum --check --strict
+
+ARG DEEPSEEK_V4_TOKENIZER_UPSTREAM_FILE_SHA256
+RUN printf '%s  %s\n' \
+  "${DEEPSEEK_V4_TOKENIZER_UPSTREAM_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v4.py \
+  | sha256sum --check --strict
+
+ARG DEEPSEEK_V4_ENCODING_UPSTREAM_FILE_SHA256
+RUN printf '%s  %s\n' \
+  "${DEEPSEEK_V4_ENCODING_UPSTREAM_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v4_encoding.py \
+  | sha256sum --check --strict
+
 FROM upstream-verifier AS runtime
 ARG HF_RENDERER_PATCHED_FILE_SHA256
 ARG TEMPLATE_AUTHORSHIP_PATCHED_FILE_SHA256
@@ -588,6 +638,16 @@ ARG V1_OUTPUT_PROCESSOR_PATCHED_FILE_SHA256
 ARG V1_DETOKENIZER_PATCHED_FILE_SHA256
 ARG V1_SCHEDULER_PATCHED_FILE_SHA256
 ARG ASYNC_LLM_PATCHED_FILE_SHA256
+ARG DEEPSEEK_V4_ENCODING_PATCHED_FILE_SHA256
+ARG DEEPSEEK_V4_TOKENIZER_PATCHED_FILE_SHA256
+ARG DEEPSEEK_V32_ENCODING_PATCHED_FILE_SHA256
+ARG DEEPSEEK_V32_TOKENIZER_PATCHED_FILE_SHA256
+ARG TERRATORCH_RENDERER_PATCHED_FILE_SHA256
+ARG KIMI_K3_RENDERER_PATCHED_FILE_SHA256
+ARG DEEPSEEK_V4_RENDERER_PATCHED_FILE_SHA256
+ARG DEEPSEEK_V32_RENDERER_PATCHED_FILE_SHA256
+ARG NANO_NEMOTRON_VL_PROCESSOR_PATCHED_FILE_SHA256
+ARG MINICPMV_PROCESSOR_PATCHED_FILE_SHA256
 ARG MISTRAL_RENDERER_PATCHED_FILE_SHA256
 ARG INKLING_RENDERER_PATCHED_FILE_SHA256
 ARG COHERE_RENDERER_PATCHED_FILE_SHA256
@@ -1269,6 +1329,46 @@ RUN printf '%s  %s\n' \
 COPY --chmod=0644 vllm/vllm/renderers/mistral.py /usr/local/lib/python3.12/dist-packages/vllm/renderers/mistral.py
 RUN printf '%s  %s\n' \
   "${MISTRAL_RENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/mistral.py \
+  | sha256sum --check --strict
+COPY --chmod=0644 vllm/vllm/model_executor/models/minicpmv.py /usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/minicpmv.py
+RUN printf '%s  %s\n' \
+  "${MINICPMV_PROCESSOR_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/minicpmv.py \
+  | sha256sum --check --strict
+COPY --chmod=0644 vllm/vllm/model_executor/models/nano_nemotron_vl.py /usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/nano_nemotron_vl.py
+RUN printf '%s  %s\n' \
+  "${NANO_NEMOTRON_VL_PROCESSOR_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/nano_nemotron_vl.py \
+  | sha256sum --check --strict
+COPY --chmod=0644 vllm/vllm/renderers/deepseek_v32.py /usr/local/lib/python3.12/dist-packages/vllm/renderers/deepseek_v32.py
+RUN printf '%s  %s\n' \
+  "${DEEPSEEK_V32_RENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/deepseek_v32.py \
+  | sha256sum --check --strict
+COPY --chmod=0644 vllm/vllm/renderers/deepseek_v4.py /usr/local/lib/python3.12/dist-packages/vllm/renderers/deepseek_v4.py
+RUN printf '%s  %s\n' \
+  "${DEEPSEEK_V4_RENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/deepseek_v4.py \
+  | sha256sum --check --strict
+COPY --chmod=0644 vllm/vllm/renderers/kimi_k3.py /usr/local/lib/python3.12/dist-packages/vllm/renderers/kimi_k3.py
+RUN printf '%s  %s\n' \
+  "${KIMI_K3_RENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/kimi_k3.py \
+  | sha256sum --check --strict
+COPY --chmod=0644 vllm/vllm/renderers/terratorch.py /usr/local/lib/python3.12/dist-packages/vllm/renderers/terratorch.py
+RUN printf '%s  %s\n' \
+  "${TERRATORCH_RENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/terratorch.py \
+  | sha256sum --check --strict
+COPY --chmod=0644 vllm/vllm/tokenizers/deepseek_v32.py /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v32.py
+RUN printf '%s  %s\n' \
+  "${DEEPSEEK_V32_TOKENIZER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v32.py \
+  | sha256sum --check --strict
+COPY --chmod=0644 vllm/vllm/tokenizers/deepseek_v32_encoding.py /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v32_encoding.py
+RUN printf '%s  %s\n' \
+  "${DEEPSEEK_V32_ENCODING_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v32_encoding.py \
+  | sha256sum --check --strict
+COPY --chmod=0644 vllm/vllm/tokenizers/deepseek_v4.py /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v4.py
+RUN printf '%s  %s\n' \
+  "${DEEPSEEK_V4_TOKENIZER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v4.py \
+  | sha256sum --check --strict
+COPY --chmod=0644 vllm/vllm/tokenizers/deepseek_v4_encoding.py /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v4_encoding.py
+RUN printf '%s  %s\n' \
+  "${DEEPSEEK_V4_ENCODING_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v4_encoding.py \
   | sha256sum --check --strict
 COPY --chmod=0644 chat_template.jinja /opt/qwen38/chat_template.jinja
 COPY --chmod=0644 scripts/phase_budget_unit.py /opt/qwen38/phase_budget_unit.py

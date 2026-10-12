@@ -886,6 +886,16 @@ assert_running_profile() {
       /usr/local/lib/python3.12/dist-packages/vllm/v1/engine/detokenizer.py \
       /usr/local/lib/python3.12/dist-packages/vllm/v1/core/sched/scheduler.py \
       /usr/local/lib/python3.12/dist-packages/vllm/v1/engine/async_llm.py \
+      /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v4_encoding.py \
+      /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v4.py \
+      /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v32_encoding.py \
+      /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v32.py \
+      /usr/local/lib/python3.12/dist-packages/vllm/renderers/terratorch.py \
+      /usr/local/lib/python3.12/dist-packages/vllm/renderers/kimi_k3.py \
+      /usr/local/lib/python3.12/dist-packages/vllm/renderers/deepseek_v4.py \
+      /usr/local/lib/python3.12/dist-packages/vllm/renderers/deepseek_v32.py \
+      /usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/nano_nemotron_vl.py \
+      /usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/minicpmv.py \
       /usr/local/lib/python3.12/dist-packages/vllm/renderers/mistral.py \
       /usr/local/lib/python3.12/dist-packages/vllm/renderers/inkling.py \
       /usr/local/lib/python3.12/dist-packages/vllm/renderers/cohere.py \
@@ -999,6 +1009,16 @@ assert_running_profile() {
     "${V1_DETOKENIZER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/v1/engine/detokenizer.py \
     "${V1_SCHEDULER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/v1/core/sched/scheduler.py \
     "${ASYNC_LLM_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/v1/engine/async_llm.py \
+    "${DEEPSEEK_V4_ENCODING_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v4_encoding.py \
+    "${DEEPSEEK_V4_TOKENIZER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v4.py \
+    "${DEEPSEEK_V32_ENCODING_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v32_encoding.py \
+    "${DEEPSEEK_V32_TOKENIZER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v32.py \
+    "${TERRATORCH_RENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/terratorch.py \
+    "${KIMI_K3_RENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/kimi_k3.py \
+    "${DEEPSEEK_V4_RENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/deepseek_v4.py \
+    "${DEEPSEEK_V32_RENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/deepseek_v32.py \
+    "${NANO_NEMOTRON_VL_PROCESSOR_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/nano_nemotron_vl.py \
+    "${MINICPMV_PROCESSOR_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/minicpmv.py \
     "${MISTRAL_RENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/mistral.py \
     "${INKLING_RENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/inkling.py \
     "${COHERE_RENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/cohere.py \

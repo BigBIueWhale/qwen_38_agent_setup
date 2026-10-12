@@ -504,6 +504,7 @@ It is intentionally reconstructed by the ordered, reviewed semantic transformati
 | patches/vllm-refusals-name-their-cause.patch | a8905940a03e9878c5556f58cf76fb082d072e3ea1f1a248576748ddf445ef47 |
 | patches/vllm-harmony-tests-read-with-the-real-reader.patch | 52bddd35cbe0fbb2ecfc68eaca1e1c4aed67e11f94967ab747bd9bf6eb7f8ead |
 | patches/vllm-harmony-ends-a-generation-as-its-reader-reads-it.patch | 0f276823f884db57842d8400d4b2e8df9cc693fe678e4f6e1294f139530a1a14 |
+| patches/vllm-request-text-writes-no-control-token.patch | f7bc9b86bd686284aa0041f3f217b3dcd737d39fdf886d623622bcac3b5098e7 |
 
 The reconstructed tree's runtime-source and test changes, new files and
 deletions are counted by ./scripts/build-vllm.sh check, which derives and prints
@@ -561,9 +562,9 @@ Pinned build inputs and products:
 |---|---|
 | Immutable base tag | qwen38-vllm:main-9df9b0b |
 | Immutable base ID | sha256:fa4a002a88b7043a1a89966dea8a500fe9696f84e75730d9da916f916048d401 |
-| Runtime Dockerfile SHA-256 | 863359c517e16443b7cb8b0c329cedc793681d6107ade2f22edd33c68e98d783 |
-| Build verifier SHA-256 | e824d96a562048268b8a1162c767397a0922c4f0b8e61c53279ab6baa132857e |
-| Runtime validator SHA-256 | f8287e3ce2ab908bb415d7dd0f112548c65e8e86131efa188a2421a9d8f0c2e7 |
+| Runtime Dockerfile SHA-256 | 990c96e4a1dfce6832c562101817238b2ec92141c2ba0da7efd8db8ff6aec244 |
+| Build verifier SHA-256 | 3d78fb645568be25ea5faa412daab9ce11c5ed2a2e7bbae49c0185434baf30cf |
+| Runtime validator SHA-256 | f1a1a88df6dcaadee85c316a99f65c0e2b4c1219643595f92e21698f7b854748 |
 
 The runtime image's profile, tag and archive name, which every release advances
 together, are declared in `config/runtime-v1.sh`, and the archive lives under
@@ -814,14 +815,44 @@ for the served template in every build and check: statically, every filter and
 method it applies keeps authorship or yields no text; by rendering, a
 conversation that takes every branch of the template, with every request field
 spelling every added token of the served vocabulary, encodes to exactly the
-added tokens of the same conversation with those spellings removed. vLLM's
-`string` content format writes each media item's placeholder into message text,
-where it is encoded as the request's, and a processor that cannot match it there
-decodes the prompt and encodes it again with the whole vocabulary; so a server
-that accepts media refuses at startup its own template where that template
-renders content as a string (stage `string-content-templates-serve-no-media`;
-this deployment's renders parts), and a request whose own template does is
-refused with a 400. Chat rendering needs a tokenizers-backed tokenizer.
+added tokens of the same conversation with those spellings removed. Chat
+rendering needs a tokenizers-backed tokenizer.
+
+The multimodal processor keeps the ids a chat renders (stage
+`request-text-writes-no-control-token`): it finds each media item's placeholder
+only as the ids its target encodes to and never decodes the prompt to encode it
+again, which would parse every added token the text spells; an item whose
+placeholder the ids do not hold is refused with a 400. Whether a chat can carry
+a processor's media at all is read from the processor itself, through the path
+a chat's ids take, for one dummy item of each modality it accepts: every
+sequence it finds an item by must hold a control token (an added or special id,
+which request text is never encoded to), and ordinary ids spelling every other
+control token, placed beside the item, must come out as they went in. A server
+that accepts media its processor fails either for is refused at startup, naming
+the placeholder or the ids it rewrote, with the next action of serving without
+that modality or text only -- Phi-3.5-vision, whose `<|image_N|>` is text, and
+Kimi K3, whose `<|kimi_image_placeholder|>` is not a token of its vocabulary,
+among them; offline, a chat rendered with such media meets the same refusal.
+This deployment's processor passes both. vLLM's `string` content format writes
+each media item's placeholder into message text, where it is encoded as the
+request's and the processor would find none, so a server that accepts media
+refuses at startup its own template where that template renders content as a
+string (stage `string-content-templates-serve-no-media`; this deployment's
+renders parts), and a request whose own template does is refused with a 400.
+
+Every other chat renderer keeps the same rule. DeepSeek V3.2's and V4's Python
+encodings render with authorship -- their own text is the template's, every
+string the request supplies is the request's, through `str.format`, joins and
+the arguments they parse -- and encode to ids with it, rendering V3.2's
+publisher's reference conversation byte for byte. Inkling's encoder writes its
+markers as ids and encodes all other text in ordinary vocabulary. Kimi K3's own
+encoding writes its markers as special tokens and every request string as
+ordinary text, and a request may not set the image prompts it writes as special
+tokens. mistral-common writes Mistral's control tokens as ids and encodes
+message text with its Tekken tokenizer, whose text model holds no special
+token, and Harmony's renderer writes gpt-oss's markers itself. `--tokenizer-mode cohere` is
+refused when its renderer is built: `cohere_melody` renders a prompt only to a
+string, which records nothing of who wrote it.
 
 Proven offline against the served tokenizer and template, no model: every
 request body of the two recorded runs (548 prompts, 61,395,519 tokens, both

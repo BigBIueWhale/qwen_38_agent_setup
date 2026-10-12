@@ -28,6 +28,15 @@ It does not relicense third-party material. In particular:
   `.dist-info`: pytest 9.1.0, pluggy 1.5.0, iniconfig 2.0.0 and pytest-timeout
   2.3.1 (MIT), tblib 3.1.0 (BSD-2-Clause) and pytest-asyncio 1.4.0 (Apache
   License 2.0). The Unlicense does not apply to them.
+- The review patch
+  [`patches/vllm-request-text-writes-no-control-token.patch`](patches/vllm-request-text-writes-no-control-token.patch),
+  and the stage data compiled from it, carry DeepSeek's reference conversation
+  and expected prompt for its V3.2 chat encoding (`encoding/test_input.json`
+  and `encoding/test_output.txt` in `deepseek-ai/DeepSeek-V3.2`, embedded in
+  `tests/tokenizers_/test_deepseek_v32.py`) and that encoding's tool prompt,
+  under the MIT License, Copyright (c) 2023 DeepSeek; its text is in
+  [`LICENSES/MIT-DeepSeek.txt`](LICENSES/MIT-DeepSeek.txt). The Unlicense
+  does not apply to them.
 - [`test-runner/o200k_base.tiktoken`](test-runner/o200k_base.tiktoken) is
   OpenAI's `o200k_base` vocabulary, committed exactly as
   `https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken`

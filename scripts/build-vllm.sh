@@ -199,6 +199,7 @@ STRING_CONTENT_MEDIA_PATCH_FILE="${PROJECT_DIR}/patches/vllm-string-content-temp
 REFUSALS_NAME_CAUSE_PATCH_FILE="${PROJECT_DIR}/patches/vllm-refusals-name-their-cause.patch"
 HARMONY_REAL_READER_PATCH_FILE="${PROJECT_DIR}/patches/vllm-harmony-tests-read-with-the-real-reader.patch"
 HARMONY_FLUSH_PATCH_FILE="${PROJECT_DIR}/patches/vllm-harmony-ends-a-generation-as-its-reader-reads-it.patch"
+REQUEST_TEXT_AUTHORSHIP_PATCH_FILE="${PROJECT_DIR}/patches/vllm-request-text-writes-no-control-token.patch"
 
 if [[ ! -f "${DEPLOYMENT_INPUT_MANIFEST}" || -L "${DEPLOYMENT_INPUT_MANIFEST}" ]]; then
   echo "Deployment-input manifest is missing or is not a regular non-symlink file." >&2
@@ -362,7 +363,8 @@ printf '%s  %s\n' \
   "${STRING_CONTENT_MEDIA_PATCH_DIFF_SHA256}" "${STRING_CONTENT_MEDIA_PATCH_FILE}" \
   "${REFUSALS_NAME_CAUSE_PATCH_DIFF_SHA256}" "${REFUSALS_NAME_CAUSE_PATCH_FILE}" \
   "${HARMONY_REAL_READER_PATCH_DIFF_SHA256}" "${HARMONY_REAL_READER_PATCH_FILE}" \
-  "${HARMONY_FLUSH_PATCH_DIFF_SHA256}" "${HARMONY_FLUSH_PATCH_FILE}" | \
+  "${HARMONY_FLUSH_PATCH_DIFF_SHA256}" "${HARMONY_FLUSH_PATCH_FILE}" \
+  "${REQUEST_TEXT_AUTHORSHIP_PATCH_DIFF_SHA256}" "${REQUEST_TEXT_AUTHORSHIP_PATCH_FILE}" | \
   sha256sum --check --strict
 
 printf '%s  %s\n' \
@@ -835,6 +837,26 @@ image_build_options=(
   --build-arg "STREAMING_PARSER_ENGINE_PATCHED_FILE_SHA256=${STREAMING_PARSER_ENGINE_PATCHED_FILE_SHA256}"
   --build-arg "TOKEN_ID_SCANNER_PATCHED_FILE_SHA256=${TOKEN_ID_SCANNER_PATCHED_FILE_SHA256}"
   --build-arg "ENGINE_PROTOCOL_PATCHED_FILE_SHA256=${ENGINE_PROTOCOL_PATCHED_FILE_SHA256}"
+  --build-arg "DEEPSEEK_V4_ENCODING_PATCHED_FILE_SHA256=${DEEPSEEK_V4_ENCODING_PATCHED_FILE_SHA256}"
+  --build-arg "DEEPSEEK_V4_ENCODING_UPSTREAM_FILE_SHA256=${DEEPSEEK_V4_ENCODING_UPSTREAM_FILE_SHA256}"
+  --build-arg "DEEPSEEK_V4_TOKENIZER_PATCHED_FILE_SHA256=${DEEPSEEK_V4_TOKENIZER_PATCHED_FILE_SHA256}"
+  --build-arg "DEEPSEEK_V4_TOKENIZER_UPSTREAM_FILE_SHA256=${DEEPSEEK_V4_TOKENIZER_UPSTREAM_FILE_SHA256}"
+  --build-arg "DEEPSEEK_V32_ENCODING_PATCHED_FILE_SHA256=${DEEPSEEK_V32_ENCODING_PATCHED_FILE_SHA256}"
+  --build-arg "DEEPSEEK_V32_ENCODING_UPSTREAM_FILE_SHA256=${DEEPSEEK_V32_ENCODING_UPSTREAM_FILE_SHA256}"
+  --build-arg "DEEPSEEK_V32_TOKENIZER_PATCHED_FILE_SHA256=${DEEPSEEK_V32_TOKENIZER_PATCHED_FILE_SHA256}"
+  --build-arg "DEEPSEEK_V32_TOKENIZER_UPSTREAM_FILE_SHA256=${DEEPSEEK_V32_TOKENIZER_UPSTREAM_FILE_SHA256}"
+  --build-arg "TERRATORCH_RENDERER_PATCHED_FILE_SHA256=${TERRATORCH_RENDERER_PATCHED_FILE_SHA256}"
+  --build-arg "TERRATORCH_RENDERER_UPSTREAM_FILE_SHA256=${TERRATORCH_RENDERER_UPSTREAM_FILE_SHA256}"
+  --build-arg "KIMI_K3_RENDERER_PATCHED_FILE_SHA256=${KIMI_K3_RENDERER_PATCHED_FILE_SHA256}"
+  --build-arg "KIMI_K3_RENDERER_UPSTREAM_FILE_SHA256=${KIMI_K3_RENDERER_UPSTREAM_FILE_SHA256}"
+  --build-arg "DEEPSEEK_V4_RENDERER_PATCHED_FILE_SHA256=${DEEPSEEK_V4_RENDERER_PATCHED_FILE_SHA256}"
+  --build-arg "DEEPSEEK_V4_RENDERER_UPSTREAM_FILE_SHA256=${DEEPSEEK_V4_RENDERER_UPSTREAM_FILE_SHA256}"
+  --build-arg "DEEPSEEK_V32_RENDERER_PATCHED_FILE_SHA256=${DEEPSEEK_V32_RENDERER_PATCHED_FILE_SHA256}"
+  --build-arg "DEEPSEEK_V32_RENDERER_UPSTREAM_FILE_SHA256=${DEEPSEEK_V32_RENDERER_UPSTREAM_FILE_SHA256}"
+  --build-arg "NANO_NEMOTRON_VL_PROCESSOR_PATCHED_FILE_SHA256=${NANO_NEMOTRON_VL_PROCESSOR_PATCHED_FILE_SHA256}"
+  --build-arg "NANO_NEMOTRON_VL_PROCESSOR_UPSTREAM_FILE_SHA256=${NANO_NEMOTRON_VL_PROCESSOR_UPSTREAM_FILE_SHA256}"
+  --build-arg "MINICPMV_PROCESSOR_PATCHED_FILE_SHA256=${MINICPMV_PROCESSOR_PATCHED_FILE_SHA256}"
+  --build-arg "MINICPMV_PROCESSOR_UPSTREAM_FILE_SHA256=${MINICPMV_PROCESSOR_UPSTREAM_FILE_SHA256}"
   --build-arg "MISTRAL_RENDERER_PATCHED_FILE_SHA256=${MISTRAL_RENDERER_PATCHED_FILE_SHA256}"
   --build-arg "MISTRAL_RENDERER_UPSTREAM_FILE_SHA256=${MISTRAL_RENDERER_UPSTREAM_FILE_SHA256}"
   --build-arg "INKLING_RENDERER_PATCHED_FILE_SHA256=${INKLING_RENDERER_PATCHED_FILE_SHA256}"
@@ -1329,6 +1351,16 @@ actual_installed_report="$(
     /usr/local/lib/python3.12/dist-packages/vllm/v1/engine/detokenizer.py \
     /usr/local/lib/python3.12/dist-packages/vllm/v1/core/sched/scheduler.py \
     /usr/local/lib/python3.12/dist-packages/vllm/v1/engine/async_llm.py \
+    /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v4_encoding.py \
+    /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v4.py \
+    /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v32_encoding.py \
+    /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v32.py \
+    /usr/local/lib/python3.12/dist-packages/vllm/renderers/terratorch.py \
+    /usr/local/lib/python3.12/dist-packages/vllm/renderers/kimi_k3.py \
+    /usr/local/lib/python3.12/dist-packages/vllm/renderers/deepseek_v4.py \
+    /usr/local/lib/python3.12/dist-packages/vllm/renderers/deepseek_v32.py \
+    /usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/nano_nemotron_vl.py \
+    /usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/minicpmv.py \
     /usr/local/lib/python3.12/dist-packages/vllm/renderers/mistral.py \
     /usr/local/lib/python3.12/dist-packages/vllm/renderers/inkling.py \
     /usr/local/lib/python3.12/dist-packages/vllm/renderers/cohere.py \
@@ -1442,6 +1474,16 @@ expected_installed_report="$(printf '%s  %s\n' \
   "${V1_DETOKENIZER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/v1/engine/detokenizer.py \
   "${V1_SCHEDULER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/v1/core/sched/scheduler.py \
   "${ASYNC_LLM_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/v1/engine/async_llm.py \
+  "${DEEPSEEK_V4_ENCODING_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v4_encoding.py \
+  "${DEEPSEEK_V4_TOKENIZER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v4.py \
+  "${DEEPSEEK_V32_ENCODING_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v32_encoding.py \
+  "${DEEPSEEK_V32_TOKENIZER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v32.py \
+  "${TERRATORCH_RENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/terratorch.py \
+  "${KIMI_K3_RENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/kimi_k3.py \
+  "${DEEPSEEK_V4_RENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/deepseek_v4.py \
+  "${DEEPSEEK_V32_RENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/deepseek_v32.py \
+  "${NANO_NEMOTRON_VL_PROCESSOR_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/nano_nemotron_vl.py \
+  "${MINICPMV_PROCESSOR_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/minicpmv.py \
   "${MISTRAL_RENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/mistral.py \
   "${INKLING_RENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/inkling.py \
   "${COHERE_RENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/cohere.py \

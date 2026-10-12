@@ -6211,7 +6211,7 @@ def _validate_string_content_media_after(state: State) -> None:
         "resolve_chat_template_content_format(",
         'if content_format != "string":',
         "raise ValueError(",
-        "encoding it again with the whole vocabulary",
+        "where it is encoded as the request's text",
         "\"chat template that writes each media part's placeholder \"",
         "\"serve it text only (--language-model-only).\"",
     ), label=label)
@@ -6241,26 +6241,12 @@ def _validate_string_content_media_after(state: State) -> None:
         "test_a_request_rendered_with_a_string_content_template_and_media_is_the_callers_400": (),
     }, label=label)
     # Upstream's vision chat tests serve Phi-3.5-vision images through its own
-    # string content template, which no server of this tree starts; the module
-    # holds that refusal, and the model served text only, and nothing else.
+    # string content template, which no server of this tree starts; the model
+    # is served text only.
     vision = "tests/entrypoints/multimodal/openai/chat_completion/test_vision.py"
     require_python_symbols(state, vision, {
-        "test_its_own_string_content_template_is_refused_before_images_are_served": (),
         "test_its_own_template_serves_it_text_only": (),
     }, label=label)
-    tests = [
-        node.name for node in _parse(state, vision, label=label).body
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-        and node.name.startswith("test_")
-    ]
-    _require(
-        tests == [
-            "test_its_own_string_content_template_is_refused_before_images_are_served",
-            "test_its_own_template_serves_it_text_only",
-        ],
-        f"{label}: {vision} holds tests other than the refusal and the text-only "
-        f"serving: {tests!r}",
-    )
     # The video tests' model renders requests with tools with its tokenizer's
     # string content template, so its server is started as this tree serves
     # such a model: with the processor's own parts template for every request.
@@ -6278,9 +6264,6 @@ _TYPED_REQUEST_REFUSALS = (
     ("vllm/sampling_params.py", "SamplingParams._validate_spec_decode", 'parameter="logprobs"'),
     ("vllm/renderers/mistral.py", "safe_apply_chat_template", 'parameter="messages"'),
     ("vllm/renderers/inkling.py", "InklingRenderer._render", 'parameter="messages"'),
-    ("vllm/renderers/cohere.py", "_normalize_cmd4_grounding", 'parameter="citation_options.mode"'),
-    ("vllm/renderers/cohere.py", "_role_to_melody", 'parameter="messages"'),
-    ("vllm/renderers/cohere.py", "_build_render_config", 'parameter="chat_template_kwargs.cohere_format"'),
 )
 
 
@@ -6334,10 +6317,6 @@ def _validate_refusals_name_their_cause_after(state: State) -> None:
         "TestErrorResponse.test_a_typed_error_keeps_its_message_and_is_never_empty": ("self",),
         "TestErrorResponse.test_request_refusals_are_typed_400s_naming_their_parameter": ("self",),
     }, label=label)
-    cohere = "tests/renderers/test_cohere.py"
-    require_text(state, cohere, "pytest.raises(VLLMValidationError, match=", count=3, label=label)
-    require_text(state, cohere, "            VLLMValidationError,\n            match=f\"chat_template_kwargs.", label=label)
-    forbid_text(state, cohere, "pytest.raises(ValueError", label=label)
     # The video URL type test meets the part-type refusal before the shape it
     # names is read, and says so.
     _require_in_symbol(state, "tests/entrypoints/multimodal/openai/chat_completion/test_video.py",
@@ -6400,6 +6379,153 @@ def _validate_harmony_flush_after(state: State) -> None:
         "test_a_harmony_generation_cut_inside_a_message_returns_it_in_its_channel": ("text", "parsed"),
         "test_a_harmony_call_cut_inside_its_arguments_returns_them_as_far_as_written": (),
     }, label=label)
+
+
+def _validate_request_text_authorship_before(state: State) -> None:
+    label = "Request text authorship precondition"
+    require_text(state, "vllm/multimodal/processing/processor.py",
+                 "we instead perform string-based\n        # updates on the decoded token IDs, then encode them back.",
+                 label=label)
+    require_text(state, "vllm/tokenizers/deepseek_v32.py", "return self.encode(\n                    prompt_str,",
+                 label=label)
+    require_text(state, "vllm/renderers/inkling.py",
+                 "return self._tokenizer.encode(text, add_special_tokens=False)", label=label)
+    require_text(state, "vllm/renderers/cohere.py", "self._melody = _try_import_melody()", label=label)
+
+
+def _validate_request_text_authorship_after(state: State) -> None:
+    label = "Request text authorship result"
+    # A processor finds an item's placeholder only as the ids its target
+    # encodes to, and never decodes the prompt and encodes it again.
+    processor = "vllm/multimodal/processing/processor.py"
+    _require_in_symbol(state, processor, "BaseMultiModalProcessor._apply_prompt_updates", (
+        "self._apply_token_matches(",
+        "if update_idx is None:",
+        "raise VLLMValidationError(",
+    ), label=label)
+    for retired in ("updates on the decoded token IDs", "def _apply_text_matches(",
+                    "def apply_text_matches_as_segmented_tokens("):
+        forbid_text(state, processor, retired, label=label)
+    forbid_text(state, "vllm/model_executor/models/minicpmv.py",
+                "def _apply_prompt_updates(", label=label)
+    nano = "vllm/model_executor/models/nano_nemotron_vl.py"
+    forbid_text(state, nano, "tokenizer.decode(prompt, skip_special_tokens=False)", label=label)
+    _require_in_symbol(state, nano, "NanoNemotronVLMultiModalProcessor.apply", (
+        "matches = list(iter_token_matches(prompt, tag_ids))",
+        "rebuilt_ids.extend(context_ids)",
+    ), label=label)
+    # Whether a chat can carry a processor's media is read from the processor
+    # itself, and refused at a server's start and at every chat rendered with
+    # media.
+    _require_in_symbol(state, processor, "BaseMultiModalProcessor._chat_media_refusals", (
+        "control.update(zip(tokenizer.all_special_tokens, tokenizer.all_special_ids))",
+        "if sequence_ids and not control_ids.intersection(sequence_ids):",
+        "[*encode_request_text(spellings), *dummy_ids]",
+        "if forged_outside != outside or forged_spans != spans:",
+    ), label=label)
+    base = "vllm/renderers/base.py"
+    _require_in_symbol(state, base, "BaseRenderer._chat_media_refusal", (
+        "cache=None",
+        "processor.derive_chat_media_refusal(self.encode_request_text)",
+    ), label=label)
+    for symbol in ("BaseRenderer.render_chat", "BaseRenderer.render_chat_async"):
+        _require_in_symbol(state, base, symbol, (
+            'if any("multi_modal_data" in prompt for prompt in dict_prompts):',
+            "self.require_authored_chat_media()",
+        ), label=label)
+    _require_in_symbol(state, base, "BaseRenderer.require_servable_chat", (
+        "self.require_authored_chat_media()",
+    ), label=label)
+    hf = "vllm/renderers/hf.py"
+    _require_ordered(
+        _symbol_source(state, hf, "HfRenderer.require_servable_chat", label=label),
+        ("super().require_servable_chat(chat_params)", "resolve_chat_template_content_format("),
+        label=label,
+        location=f"{hf}:HfRenderer.require_servable_chat",
+    )
+    forbid_text(state, hf, "encoding it again with the whole vocabulary", label=label)
+    _require_in_symbol(state, hf, "replace_vision_chunk_video_placeholder", (
+        "if prompt_raw.authors(start, end) == {TEMPLATE}:",
+        "raise VLLMValidationError(",
+    ), label=label)
+    for path, renderer in (("vllm/renderers/hf.py", "HfRenderer"),
+                           ("vllm/renderers/inkling.py", "InklingRenderer"),
+                           ("vllm/renderers/kimi_k3.py", "KimiK3Renderer"),
+                           ("vllm/renderers/mistral.py", "MistralRenderer")):
+        require_python_symbols(state, path, {f"{renderer}.encode_request_text": ("self", "text")},
+                               label=label)
+    require_python_symbols(state, "vllm/renderers/terratorch.py", {
+        "TerratorchRenderer.require_authored_chat_media": ("self",),
+    }, label=label)
+    # Authorship follows str.format, in Python and in a template's sandbox,
+    # and request text can be encoded with no added vocabulary.
+    authorship = "vllm/renderers/template_authorship.py"
+    require_python_symbols(state, authorship, {
+        "format_authored": ("text", "formatter", "args", "kwargs"),
+        "AuthoredText.format": ("self", "*args", "**kwargs"),
+        "AuthoringEnvironment.wrap_str_format": ("self", "value"),
+        "TemplateTokenEncoder.encode_text": ("self", "text"),
+    }, label=label)
+    # DeepSeek's encodings render with authorship and are encoded to ids with
+    # it; the renderers never tokenize the rendered text again.
+    for version in ("v32", "v4"):
+        wrapper = f"vllm/tokenizers/deepseek_{version}.py"
+        require_text(state, wrapper, "messages = written_by_request(list(conversation))", label=label)
+        require_text(state, wrapper, "return template_encoder().encode(text).ids", label=label)
+        forbid_text(state, wrapper, "return self.encode(\n                    prompt_str,", label=label)
+        encoding = f"vllm/tokenizers/deepseek_{version}_encoding.py"
+        require_text(state, encoding, ") = written_by_template(", label=label)
+        require_text(state, encoding, "arguments = written_by_request(json.loads(tool_call[\"arguments\"]))",
+                     label=label)
+        renderer = f"vllm/renderers/deepseek_{version}.py"
+        require_text(state, renderer, "prompt_token_ids=tokenizer.encode_rendered(text), prompt=str(text)",
+                     label=label)
+        forbid_text(state, renderer, "parse_dec_only_prompt", label=label)
+    # The Cohere renderer mode is refused when its renderer is built.
+    cohere = "vllm/renderers/cohere.py"
+    _require_in_symbol(state, cohere, "CohereRenderer.__new__", ("raise ValueError(",), label=label)
+    for retired in ("import cohere_melody", "_try_import_melody", "_build_render_config",
+                    "def render_messages"):
+        forbid_text(state, cohere, retired, label=label)
+    inkling = "vllm/renderers/inkling.py"
+    require_text(state, inkling, "return self._text_encoder.encode_text(text)", label=label)
+    require_text(state, "vllm/renderers/kimi_k3.py", 'if "image_prompts" in kwargs:', label=label)
+    # The gates.
+    require_python_symbols(state, "tests/multimodal/test_chat_media_authorship.py", {
+        "test_a_placeholder_request_text_spells_is_refused_never_matched": ("tokenizer", "request_text"),
+        "test_phi3v_re_tokenizes_the_ids_it_is_given_and_is_refused_for_chats": ("tokenizer", "request_text"),
+        "test_nemotron_nano_vl_places_audio_context_by_ids_without_re_encoding": ("tokenizer", "request_text"),
+    }, label=label)
+    require_python_symbols(state, "tests/tokenizers_/test_deepseek_v32.py", {
+        "test_the_encoding_renders_its_publishers_reference_conversation": (),
+        "test_request_text_that_spells_control_tokens_is_encoded_as_that_text": ("tokenizer", "thinking"),
+    }, label=label)
+    require_python_symbols(state, "tests/tokenizers_/test_deepseek_v4.py", {
+        "test_deepseek_v4_request_text_that_spells_control_tokens_stays_text": ("byte_level_tokenizer", "kwargs"),
+    }, label=label)
+    require_python_symbols(state, "tests/renderers/test_inkling.py", {
+        "test_text_that_spells_a_marker_is_encoded_as_that_text": (),
+    }, label=label)
+    require_python_symbols(state, "tests/renderers/test_cohere.py", {
+        "test_the_cohere_renderer_refuses_to_be_built_naming_why": (),
+    }, label=label)
+    # No server of this tree serves Phi-3.5-vision's images in a chat, whatever
+    # its template; the vision module holds that refusal, the model served text
+    # only, and nothing else.
+    vision = "tests/entrypoints/multimodal/openai/chat_completion/test_vision.py"
+    tests = [
+        node.name for node in _parse(state, vision, label=label).body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and node.name.startswith("test_")
+    ]
+    _require(
+        tests == [
+            "test_its_images_are_refused_in_a_chat_whatever_the_template",
+            "test_its_own_template_serves_it_text_only",
+        ],
+        f"{label}: {vision} holds tests other than the refusal and the text-only "
+        f"serving: {tests!r}",
+    )
 
 
 CONTRACTS: Mapping[str, SemanticContract] = {
@@ -8114,5 +8240,33 @@ CONTRACTS: Mapping[str, SemanticContract] = {
         ),
         validate_before=_validate_harmony_flush_before,
         validate_after=_validate_harmony_flush_after,
+    ),
+    "request-text-writes-no-control-token": SemanticContract(
+        rationale=(
+            "Only the template may write control tokens, and the chat path kept "
+            "that only as far as the HF renderer's encoding. After it, a "
+            "multimodal processor that could not match a placeholder as ids "
+            "decoded the whole prompt and encoded it again with the whole "
+            "vocabulary (the base class and MiniCPM-V), Phi-3-vision did so "
+            "whenever an image was present, and Nemotron Nano VL did so to place "
+            "audio in a video; any of these made text a request sent a turn "
+            "boundary or a placeholder. Beside it, DeepSeek V3.2 and V4 rendered "
+            "to one string encoded whole, Inkling encoded message text with the "
+            "whole vocabulary, a Kimi K3 request could pass image prompts the "
+            "encoding writes as special tokens, Cohere's melody renders only a "
+            "string, and Kimi-K2.5's video chunks replaced a placeholder spelled "
+            "in request text. A processor now finds placeholders only as ids and "
+            "never re-encodes; whether a chat can carry a processor's media is "
+            "read from the processor itself and refused at startup; DeepSeek's "
+            "encodings render with authorship (and V3.2's tool prompt is again "
+            "its publisher's); Inkling encodes text in ordinary vocabulary; the "
+            "Cohere mode is refused when its renderer is built."
+        ),
+        removal_condition=(
+            "Remove when pinned upstream renders every chat with authorship and "
+            "its processors never decode the prompt they are given."
+        ),
+        validate_before=_validate_request_text_authorship_before,
+        validate_after=_validate_request_text_authorship_after,
     ),
 }
