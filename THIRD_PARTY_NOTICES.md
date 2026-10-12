@@ -38,12 +38,19 @@ It does not relicense third-party material. In particular:
   [`LICENSES/MIT-DeepSeek.txt`](LICENSES/MIT-DeepSeek.txt). The Unlicense
   does not apply to them.
 - [`test-runner/o200k_base.tiktoken`](test-runner/o200k_base.tiktoken) is
-  OpenAI's `o200k_base` vocabulary, committed exactly as
-  `https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken`
-  serves it. No license file accompanies that file; the same vocabulary, every
-  one of its 199,998 tokens at the same rank, is the one gpt-oss-20b's
-  `tokenizer.json` carries, published with that model, under the license its
-  Hugging Face repository names. The Unlicense does not apply to it.
+  OpenAI's `o200k_base` vocabulary, committed exactly as OpenAI serves it at
+  `https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken`:
+  the file OpenAI's `tiktoken` (MIT License, Copyright (c) 2022 OpenAI,
+  Shantanu Jain) and `openai_harmony` (Apache License 2.0) download for that
+  encoding and verify by its SHA-256. Neither library's repository holds the
+  file, and no license accompanies it where it is served. OpenAI publishes the
+  same vocabulary -- every one of its 199,998 tokens at the same rank, so that
+  the file rebuilt from it is byte-identical to this one -- as the vocabulary
+  of gpt-oss-20b's `tokenizer.json`, in `openai/gpt-oss-20b` under the Apache
+  License 2.0, whose text as that repository carries it is in
+  [`LICENSES/Apache-2.0-gpt-oss-20b.txt`](LICENSES/Apache-2.0-gpt-oss-20b.txt);
+  that repository also carries a usage policy (`USAGE_POLICY`). The Unlicense
+  does not apply to it.
 
 The checkpoint weights and local Docker image archives are deliberately not
 committed to this Git repository. Their local presence does not place them under
