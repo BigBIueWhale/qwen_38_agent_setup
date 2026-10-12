@@ -131,7 +131,8 @@ readonly REVIEWED_TESTS_KV_DECLARATIONS_PATCH_DIFF_SHA256="c2a08534d934e8de184f2
 readonly GENERATION_TURN_PATCH_DIFF_SHA256="cf525e82a9f4cb724fcbf30cff9718ef51445ee434a2e52afc41928983196889"
 readonly STRING_CONTENT_MEDIA_PATCH_DIFF_SHA256="80dd159fec8c7ee2967353186d0b4adf71bd95fbdcb10babd88fcaa83f9449f6"
 readonly REFUSALS_NAME_CAUSE_PATCH_DIFF_SHA256="a8905940a03e9878c5556f58cf76fb082d072e3ea1f1a248576748ddf445ef47"
-readonly SOURCE_PATCH_MANIFEST_SHA256="69ac3efd2106e059cd25e0db7342564e240888c09ae5e1e89525d5ab8026a5f8"
+readonly HARMONY_REAL_READER_PATCH_DIFF_SHA256="52bddd35cbe0fbb2ecfc68eaca1e1c4aed67e11f94967ab747bd9bf6eb7f8ead"
+readonly SOURCE_PATCH_MANIFEST_SHA256="0bd7b34c8198ed9cd12b5611efac69ff806db03c399f81e85c1a64bf53f00296"
 # Cardinality of config/deployment-inputs.sha256. The hash manifest alone
 # proves the listed bytes but cannot see a quietly grown or shrunk allowlist,
 # so the reviewed file count is pinned as well. It is declared exactly once,
@@ -140,7 +141,7 @@ readonly SOURCE_PATCH_MANIFEST_SHA256="69ac3efd2106e059cd25e0db7342564e240888c09
 # was added — the validator then refused a correct manifest. Every consumer
 # (build-vllm.sh, runtime-common.sh, generate-deployment-input-manifest.sh)
 # reads this declaration.
-readonly DEPLOYMENT_INPUT_FILE_COUNT="164"
+readonly DEPLOYMENT_INPUT_FILE_COUNT="166"
 readonly TURBOQUANT_PATCHED_FILE_SHA256="c3fef60cfa031a139bed6f413b2c40d0ea3bc6b48992455404a09459abbfa282"
 readonly TURBOQUANT_STORE_PATCHED_FILE_SHA256="298645bff68c6adab58261862602b86e7e714c3552a9fd89102d9ccd2b83e9f7"
 readonly TURBOQUANT_DECODE_PATCHED_FILE_SHA256="dab8b65ab7ddd6582de16e1fc7b1360ab0061b4a2a2b114f5d87ea0532fd726f"

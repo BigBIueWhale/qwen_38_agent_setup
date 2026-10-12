@@ -6347,6 +6347,33 @@ def _validate_refusals_name_their_cause_after(state: State) -> None:
     ), label=label)
 
 
+def _validate_harmony_real_reader_before(state: State) -> None:
+    require_text(state, "tests/parser/engine/test_parser_engine.py",
+                 "class _RefusingHarmonyReader:", label="Harmony real reader precondition")
+
+
+def _validate_harmony_real_reader_after(state: State) -> None:
+    label = "Harmony real reader result"
+    # The tests read gpt-oss output with Harmony's own reader, its vocabulary
+    # the pinned o200k_base.tiktoken every reviewed-test set is given, never
+    # with a reader written for the test.
+    engine_tests = "tests/parser/engine/test_parser_engine.py"
+    for stand_in in ("class _RefusingHarmonyReader", "_harmony_parser_reading_with("):
+        forbid_text(state, engine_tests, stand_in, label=label)
+    _require_in_symbol(state, engine_tests, "_harmony_ids", (
+        "from vllm.entrypoints.openai.parser.harmony_utils import get_encoding",
+        'return get_encoding().encode(text, allowed_special="all")',
+    ), label=label)
+    _require_in_symbol(state, engine_tests, "_harmony_parser", (
+        "parser._parser = None",
+    ), label=label)
+    _require_in_symbol(state, engine_tests,
+                       "test_a_harmony_generation_its_reader_refuses_goes_back_to_its_author", (
+        '_harmony_ids("<|channel|>final<|message|>Four.<|return|><|return|>")',
+        "assert ids[-2:] == [end_of_turn, end_of_turn]",
+    ), label=label)
+
+
 CONTRACTS: Mapping[str, SemanticContract] = {
     "qwen-repeated-parameter-refusal": SemanticContract(
         rationale=(
@@ -8018,5 +8045,24 @@ CONTRACTS: Mapping[str, SemanticContract] = {
         ),
         validate_before=_validate_refusals_name_their_cause_before,
         validate_after=_validate_refusals_name_their_cause_after,
+    ),
+    "harmony-tests-read-with-the-real-reader": SemanticContract(
+        rationale=(
+            "The Harmony vocabulary was thought unloadable without the network, "
+            "so the parser test of Harmony's refusal ran a reader written for "
+            "the test, and nothing offline read gpt-oss output with the real "
+            "one. openai_harmony reads its vocabulary from "
+            "TIKTOKEN_ENCODINGS_BASE and verifies it by its SHA-256, so the "
+            "repository pins the file (test-runner/o200k_base.tiktoken) and "
+            "every reviewed-test set is given it; the test now encodes its "
+            "generation with the real vocabulary and reads it with the real "
+            "reader."
+        ),
+        removal_condition=(
+            "Remove when pinned upstream tests read Harmony with its real reader "
+            "offline."
+        ),
+        validate_before=_validate_harmony_real_reader_before,
+        validate_after=_validate_harmony_real_reader_after,
     ),
 }

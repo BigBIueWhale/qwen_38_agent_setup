@@ -1,0 +1,89 @@
+diff --git a/tests/parser/engine/test_parser_engine.py b/tests/parser/engine/test_parser_engine.py
+index fb183d56a080a4c3674365a29ed279d266505b0a..33cf025359249008c81878f9aa8d014508033b4b 100644
+--- a/tests/parser/engine/test_parser_engine.py
++++ b/tests/parser/engine/test_parser_engine.py
+@@ -13,7 +13,6 @@ from unittest.mock import MagicMock
+ 
+ import pytest
+ import regex as re
+-from openai_harmony import HarmonyError
+ 
+ from tests.parser.engine.conftest import make_mock_tokenizer
+ from vllm.entrypoints.openai.chat_completion.protocol import (
+@@ -955,32 +954,24 @@ def test_a_delegating_parser_reading_its_own_output_names_its_parse_output():
+                 raise AssertionError("no route calls parse")
+ 
+ 
+-class _RefusingHarmonyReader:
+-    """Harmony's streamable reader, refusing one token as the format does: a
+-    second end of turn, where only the start of a new message may stand."""
++def _harmony_ids(text: str) -> list[int]:
++    """The ids of *text* in gpt-oss's Harmony vocabulary, which the reader
++    loads from the pinned o200k_base.tiktoken (TIKTOKEN_ENCODINGS_BASE)."""
++    from vllm.entrypoints.openai.parser.harmony_utils import get_encoding
+ 
+-    current_channel = "final"
+-    current_recipient = None
+-    last_content_delta = ""
+-    messages: list = []
++    return get_encoding().encode(text, allowed_special="all")
+ 
+-    def __init__(self, refused: int) -> None:
+-        self.refused = refused
+-        self.ended = False
+ 
+-    def process(self, token_id: int) -> None:
+-        if token_id == self.refused and self.ended:
+-            raise HarmonyError(
+-                f"Unexpected token {token_id} while expecting start token 200006"
+-            )
+-        self.ended = token_id == self.refused
+-
+-
+-def _harmony_parser_reading_with(reader: _RefusingHarmonyReader) -> HarmonyParser:
++def _harmony_parser() -> HarmonyParser:
++    """Harmony's parser over its real reader, with a reasoning and a tool
++    parser to read into; the reader needs no model tokenizer."""
+     parser = HarmonyParser.__new__(HarmonyParser)
+-    parser._parser = reader
++    parser._parser = None
++    parser._next_tool_call_index = 0
+     parser._num_processed_messages = 0
+     parser._current_message_tokens = []
++    parser._reasoning_parser = object()
++    parser._tool_parser = object()
+     return parser
+ 
+ 
+@@ -997,24 +988,25 @@ def test_a_harmony_generation_its_reader_refuses_goes_back_to_its_author():
+         r"generation \(Unexpected token 200002 while expecting start token "
+         r"200006\)"
+     )
++    ids = _harmony_ids("<|channel|>final<|message|>Four.<|return|><|return|>")
++    assert ids[-2:] == [end_of_turn, end_of_turn]
+ 
+-    whole = _harmony_parser_reading_with(_RefusingHarmonyReader(end_of_turn))
+     with pytest.raises(VLLMUnprocessableEntityError, match=pattern) as refused:
+-        whole.parse_output(
++        _harmony_parser().parse_output(
+             "",
+             request,
+             prompt_token_ids=[],
+             finish_reason="stop",
+             stop_reason=None,
+-            model_output_token_ids=[1, end_of_turn, end_of_turn],
++            model_output_token_ids=ids,
+         )
+     error = create_error_response(refused.value).error
+     assert (error.code, error.type) == (422, "UnprocessableEntityError")
+ 
+-    stream = _harmony_parser_reading_with(_RefusingHarmonyReader(end_of_turn))
+-    stream.parse_delta("", [1, end_of_turn], request, [], finished=False)
++    stream = _harmony_parser()
++    stream.parse_delta("", ids[:-1], request, [], finished=False)
+     with pytest.raises(VLLMUnprocessableEntityError, match=pattern):
+-        stream.parse_delta("", [end_of_turn], request, [], finished=True)
++        stream.parse_delta("", ids[-1:], request, [], finished=True)
+ 
+ 
+ class TestAdapterFinishOnStreamEnd:

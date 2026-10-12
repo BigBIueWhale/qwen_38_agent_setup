@@ -245,7 +245,13 @@ set passes `--optional`), a ROCm-only test, one that needs more than the one GPU
 
 A reader verifies each against the digest PyPI publishes for that file
 (`https://pypi.org/pypi/<name>/<version>/json`); `check` verifies them against
-`config/deployment-inputs.sha256` on every run.
+`config/deployment-inputs.sha256` on every run. Beside them,
+`test-runner/o200k_base.tiktoken` is gpt-oss's vocabulary, the file
+`openai_harmony` downloads from
+`https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken` and
+verifies by its SHA-256, 446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d;
+every set reads it there (`TIKTOKEN_ENCODINGS_BASE`), so the offline set reads
+gpt-oss output with Harmony's real reader rather than a stand-in.
 
 The live probes are launched the same way, through one launcher for the whole
 suite:
@@ -491,6 +497,7 @@ It is intentionally reconstructed by the ordered, reviewed semantic transformati
 | patches/vllm-generation-starts-where-its-turn-leaves.patch | cf525e82a9f4cb724fcbf30cff9718ef51445ee434a2e52afc41928983196889 |
 | patches/vllm-string-content-templates-serve-no-media.patch | 80dd159fec8c7ee2967353186d0b4adf71bd95fbdcb10babd88fcaa83f9449f6 |
 | patches/vllm-refusals-name-their-cause.patch | a8905940a03e9878c5556f58cf76fb082d072e3ea1f1a248576748ddf445ef47 |
+| patches/vllm-harmony-tests-read-with-the-real-reader.patch | 52bddd35cbe0fbb2ecfc68eaca1e1c4aed67e11f94967ab747bd9bf6eb7f8ead |
 
 The reconstructed tree's runtime-source and test changes, new files and
 deletions are counted by ./scripts/build-vllm.sh check, which derives and prints
@@ -549,7 +556,7 @@ Pinned build inputs and products:
 | Immutable base tag | qwen38-vllm:main-9df9b0b |
 | Immutable base ID | sha256:fa4a002a88b7043a1a89966dea8a500fe9696f84e75730d9da916f916048d401 |
 | Runtime Dockerfile SHA-256 | 863359c517e16443b7cb8b0c329cedc793681d6107ade2f22edd33c68e98d783 |
-| Build verifier SHA-256 | d231182388f0405dc69f604554e22b190ba63b1960ae45f4a6e13e46b18549b7 |
+| Build verifier SHA-256 | 551b1382266e02a5d614d02d41bb53a4e8cf40f8422c3249f657af07e73bff40 |
 | Runtime validator SHA-256 | f8287e3ce2ab908bb415d7dd0f112548c65e8e86131efa188a2421a9d8f0c2e7 |
 
 The runtime image's profile, tag and archive name, which every release advances

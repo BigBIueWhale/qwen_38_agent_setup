@@ -28,6 +28,13 @@ It does not relicense third-party material. In particular:
   `.dist-info`: pytest 9.1.0, pluggy 1.5.0, iniconfig 2.0.0 and pytest-timeout
   2.3.1 (MIT), tblib 3.1.0 (BSD-2-Clause) and pytest-asyncio 1.4.0 (Apache
   License 2.0). The Unlicense does not apply to them.
+- [`test-runner/o200k_base.tiktoken`](test-runner/o200k_base.tiktoken) is
+  OpenAI's `o200k_base` vocabulary, committed exactly as
+  `https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken`
+  serves it. No license file accompanies that file; the same vocabulary, every
+  one of its 199,998 tokens at the same rank, is the one gpt-oss-20b's
+  `tokenizer.json` carries, published with that model, under the license its
+  Hugging Face repository names. The Unlicense does not apply to it.
 
 The checkpoint weights and local Docker image archives are deliberately not
 committed to this Git repository. Their local presence does not place them under

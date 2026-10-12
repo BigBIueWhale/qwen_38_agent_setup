@@ -195,6 +195,7 @@ REVIEWED_TESTS_KV_DECLARATIONS_PATCH_FILE="${PROJECT_DIR}/patches/vllm-reviewed-
 GENERATION_TURN_PATCH_FILE="${PROJECT_DIR}/patches/vllm-generation-starts-where-its-turn-leaves.patch"
 STRING_CONTENT_MEDIA_PATCH_FILE="${PROJECT_DIR}/patches/vllm-string-content-templates-serve-no-media.patch"
 REFUSALS_NAME_CAUSE_PATCH_FILE="${PROJECT_DIR}/patches/vllm-refusals-name-their-cause.patch"
+HARMONY_REAL_READER_PATCH_FILE="${PROJECT_DIR}/patches/vllm-harmony-tests-read-with-the-real-reader.patch"
 
 if [[ ! -f "${DEPLOYMENT_INPUT_MANIFEST}" || -L "${DEPLOYMENT_INPUT_MANIFEST}" ]]; then
   echo "Deployment-input manifest is missing or is not a regular non-symlink file." >&2
@@ -356,7 +357,8 @@ printf '%s  %s\n' \
   "${REVIEWED_TESTS_KV_DECLARATIONS_PATCH_DIFF_SHA256}" "${REVIEWED_TESTS_KV_DECLARATIONS_PATCH_FILE}" \
   "${GENERATION_TURN_PATCH_DIFF_SHA256}" "${GENERATION_TURN_PATCH_FILE}" \
   "${STRING_CONTENT_MEDIA_PATCH_DIFF_SHA256}" "${STRING_CONTENT_MEDIA_PATCH_FILE}" \
-  "${REFUSALS_NAME_CAUSE_PATCH_DIFF_SHA256}" "${REFUSALS_NAME_CAUSE_PATCH_FILE}" | \
+  "${REFUSALS_NAME_CAUSE_PATCH_DIFF_SHA256}" "${REFUSALS_NAME_CAUSE_PATCH_FILE}" \
+  "${HARMONY_REAL_READER_PATCH_DIFF_SHA256}" "${HARMONY_REAL_READER_PATCH_FILE}" | \
   sha256sum --check --strict
 
 printf '%s  %s\n' \
@@ -1144,7 +1146,12 @@ run_reviewed_tests() {
   # stays non-executable, and the cache dies with the container. The shard's
   # /dev/shm is the serving container's, where an engine's KV offload connector
   # maps its host region; Docker's default, 64 MiB, cannot hold a test
-  # engine's: the gsm8k offloading servers map 336 and 650 MiB.
+  # engine's: the gsm8k offloading servers map 336 and 650 MiB. Harmony's
+  # reader loads gpt-oss's vocabulary from test-runner/o200k_base.tiktoken
+  # (TIKTOKEN_ENCODINGS_BASE), the file openai_harmony would otherwise download
+  # from https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken
+  # and verifies by its SHA-256, so every set, the offline one included, reads
+  # gpt-oss output with the real reader.
   reviewed_tests_shard() {
     docker run --rm --read-only --user "$(id -u):$(id -g)" \
       --cap-drop ALL --security-opt no-new-privileges:true \
@@ -1159,6 +1166,7 @@ run_reviewed_tests() {
       --env FLASHINFER_WORKSPACE_BASE=/compiler-cache/flashinfer \
       --env CUDA_CACHE_PATH=/compiler-cache/cuda \
       --env XDG_CONFIG_HOME=/compiler-cache/xdg-config \
+      --env TIKTOKEN_ENCODINGS_BASE=/test-runner \
       --env "REVIEWED_TEST_FILES=${reviewed_test_files[*]}" \
       --env "REVIEWED_TEST_SUPPORT_FILES=${reviewed_test_support_files[*]}" \
       --env "REVIEWED_DELETED_RUNTIME_FILES=${deleted_runtime_files[*]}" \

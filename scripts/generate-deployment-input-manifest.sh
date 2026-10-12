@@ -70,6 +70,7 @@ done < <(
     'scripts/*.py' \
     'scripts/*.sh' \
     'test-runner/*.whl' \
+    'test-runner/*.tiktoken' \
     start.sh \
     status.sh \
     stop.sh | LC_ALL=C sort -z
