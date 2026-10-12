@@ -1,0 +1,1077 @@
+diff --git a/tests/entrypoints/multimodal/openai/chat_completion/test_video.py b/tests/entrypoints/multimodal/openai/chat_completion/test_video.py
+index d973fe0802cf1b336f76ec38cdc703fa1ed08651..eebc32a96b5b569a07659ba604d5f386b5453d6d 100644
+--- a/tests/entrypoints/multimodal/openai/chat_completion/test_video.py
++++ b/tests/entrypoints/multimodal/openai/chat_completion/test_video.py
+@@ -3,10 +3,12 @@
+ 
+ import json
+ import uuid
++from pathlib import Path
+ 
+ import openai
+ import pytest
+ import pytest_asyncio
++from huggingface_hub import hf_hub_download
+ 
+ from tests.utils import RemoteOpenAIServer
+ from vllm.assets.base import VLLM_S3_BUCKET_URL
+@@ -42,7 +44,19 @@ TEST_VIDEO_URLS = [
+ 
+ 
+ @pytest.fixture(scope="module")
+-def server():
++def server(tmp_path_factory):
++    # This model's processor template writes each media part's placeholder
++    # itself; its tokenizer's, which vLLM renders requests with tools with,
++    # renders message content as a string, which a server of this fork that
++    # accepts media refuses at startup (stage
++    # string-content-templates-serve-no-media). The server is started as this
++    # fork serves such a model: with the processor's template for every request.
++    template = tmp_path_factory.mktemp("chat-template") / "chat_template.jinja"
++    template.write_text(
++        json.loads(Path(hf_hub_download(MODEL_NAME, "chat_template.json")).read_text())[
++            "chat_template"
++        ]
++    )
+     args = [
+         "--runner",
+         "generate",
+@@ -58,6 +72,8 @@ def server():
+         json.dumps({"video": MAXIMUM_VIDEOS}),
+         "--media-io-kwargs",
+         json.dumps({"video": {"num_frames": 32}}),
++        "--chat-template",
++        str(template),
+     ]
+ 
+     # ROCm: Increase timeouts to handle potential network delays and slower
+diff --git a/tests/entrypoints/multimodal/openai/chat_completion/test_vision.py b/tests/entrypoints/multimodal/openai/chat_completion/test_vision.py
+index d81914f8ba9054c6fdbcde7ea53650bcb7b460c8..78ac98da74901ee59168d85cd8c119252cb2df2b 100644
+--- a/tests/entrypoints/multimodal/openai/chat_completion/test_vision.py
++++ b/tests/entrypoints/multimodal/openai/chat_completion/test_vision.py
+@@ -1,634 +1,72 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+ 
+-import json
+-import uuid
+-from io import BytesIO
+-
+-import openai
+ import pytest
+-import pytest_asyncio
+-from PIL import Image
+-from transformers import AutoProcessor
+ 
+-from tests.entrypoints.multimodal.conftest import TEST_IMAGE_ASSETS
+-from tests.utils import ROCM_EXTRA_ARGS, RemoteOpenAIServer
+-from vllm.assets.image import ImageAsset
+-from vllm.multimodal.image import convert_image_mode
+-from vllm.multimodal.utils import encode_image_url
+-from vllm.platforms import current_platform
++from vllm.config import DeviceConfig, ModelConfig, VllmConfig
++from vllm.entrypoints.openai.chat_completion.protocol import ChatCompletionRequest
++from vllm.renderers.hf import HfRenderer
++from vllm.renderers.online_renderer import OnlineRenderer
++from vllm.tokenizers import cached_tokenizer_from_config
+ 
+-pytestmark = [pytest.mark.gpu, pytest.mark.network]
++pytestmark = [pytest.mark.network]
+ 
+ MODEL_NAME = "microsoft/Phi-3.5-vision-instruct"
+ MAXIMUM_IMAGES = 2
+ 
+-# The Qwen3.8 image contract (stage qwen38-vision-runtime), which this fork
+-# applies to every model it serves, admits only an inline lossless PNG data URL
+-# and a content part that carries no uuid. A test that sends an image another
+-# way is refused with the exception the client raises for that refusal, and
+-# says so strictly: a change that lets it pass fails until the mark goes.
+-IMAGE_URL_REFUSED = pytest.mark.xfail(
+-    strict=True,
+-    raises=openai.UnprocessableEntityError,
+-    reason=(
+-        "Refused by the Qwen3.8 image contract (stage qwen38-vision-runtime), "
+-        "which this fork applies to every model it serves: it admits only an "
+-        "inline lossless PNG data URL, and this test sends an image by URL."
+-    ),
+-)
+-CALLER_UUID_REFUSED = pytest.mark.xfail(
+-    strict=True,
+-    raises=openai.BadRequestError,
+-    reason=(
+-        "Refused by the Qwen3.8 image contract (stage qwen38-vision-runtime), "
+-        "which this fork applies to every model it serves: a multimodal item's "
+-        "cache identity is derived from its PNG bytes, so no content part may "
+-        "carry a uuid, and this test sends one."
+-    ),
+-)
+-
+-
+-def asset_image(name: str) -> Image.Image:
+-    """The asset as a fetch decodes it, read from the asset store rather than
+-    fetched: the image contract refuses every URL but an inline PNG, the local
+-    asset server's included."""
+-    base, ext = name.rsplit(".", 1)
+-    image = Image.open(BytesIO(ImageAsset(base).read_bytes(ext)))
+-    image.load()
+-    return convert_image_mode(image, "RGB")
+-
+-
+-def assert_non_empty_content(chat_completion, *, context: str = "") -> str:
+-    """Assert the first choice has non-empty string content; return it.
+-
+-    Provides a detailed failure message including the full ChatCompletion
+-    response so flaky / model-quality issues are easy to diagnose.
+-    """
+-    prefix = f"[{context}] " if context else ""
+-    choice = chat_completion.choices[0]
+-    content = choice.message.content
+-
+-    assert content is not None, (
+-        f"{prefix}Expected non-None content but got None. "
+-        f"finish_reason={choice.finish_reason!r}, "
+-        f"full message={choice.message!r}, "
+-        f"usage={chat_completion.usage!r}"
+-    )
+-    assert isinstance(content, str), (
+-        f"{prefix}Expected str content, got {type(content).__name__}: {content!r}"
+-    )
+-    assert len(content) > 0, (
+-        f"{prefix}Expected non-empty content but got empty string. "
+-        f"finish_reason={choice.finish_reason!r}, "
+-        f"full message={choice.message!r}, "
+-        f"usage={chat_completion.usage!r}"
+-    )
+-    return content
+-
+-
+-@pytest.fixture(scope="module")
+-def server():
+-    args = [
+-        "--runner",
+-        "generate",
+-        "--max-model-len",
+-        "2048",
+-        "--kv-cache-users",
+-        "1",
+-        "--max-num-seqs",
+-        "5",
+-        "--enforce-eager",
+-        "--trust-remote-code",
+-        "--limit-mm-per-prompt",
+-        json.dumps({"image": MAXIMUM_IMAGES}),
+-        *ROCM_EXTRA_ARGS,
+-    ]
+-
+-    # ROCm: Increase timeouts to handle potential network delays and slower
+-    # video processing when downloading multiple videos from external sources
+-    env_overrides = {
+-        **(
+-            {
+-                "VLLM_VIDEO_FETCH_TIMEOUT": "120",
+-                "VLLM_ENGINE_ITERATION_TIMEOUT_S": "300",
+-            }
+-            if current_platform.is_rocm()
+-            else {}
+-        ),
+-    }
+-
+-    with RemoteOpenAIServer(MODEL_NAME, args, env_dict=env_overrides) as remote_server:
+-        yield remote_server
+-
+-
+-@pytest_asyncio.fixture
+-async def client(server):
+-    async with server.get_async_client() as async_client:
+-        yield async_client
+-
+-
+-@pytest.fixture(scope="session")
+-def url_encoded_image() -> dict[str, str]:
+-    return {
+-        image_asset: encode_image_url(asset_image(image_asset))
+-        for image_asset in TEST_IMAGE_ASSETS
+-    }
+-
+-
+-def dummy_messages_from_image_url(
+-    image_urls: str | list[str],
+-    content_text: str = "What's in this image?",
+-):
+-    if isinstance(image_urls, str):
+-        image_urls = [image_urls]
+-
+-    return [
+-        {
+-            "role": "user",
+-            "content": [
+-                *(
+-                    {"type": "image_url", "image_url": {"url": image_url}}
+-                    for image_url in image_urls
+-                ),
+-                {"type": "text", "text": content_text},
+-            ],
+-        }
+-    ]
+-
+-
+-def describe_image_messages(
+-    image_url: str, *, extra_image_fields: dict | None = None
+-) -> list[dict]:
+-    """Build the system + user messages used by the completions-with-image
+-    family of tests. *extra_image_fields* is merged into the top-level
+-    image content block (for uuid / bad-key tests)."""
+-    image_block: dict = {
+-        "type": "image_url",
+-        "image_url": {"url": image_url},
+-    }
+-    if extra_image_fields:
+-        image_block.update(extra_image_fields)
+-
+-    return [
+-        {"role": "system", "content": "You are a helpful assistant."},
+-        {
+-            "role": "user",
+-            "content": [
+-                {"type": "text", "text": "Describe this image."},
+-                image_block,
+-            ],
+-        },
+-    ]
+-
+-
+-async def complete_and_check(
+-    client: openai.AsyncOpenAI,
+-    model_name: str,
+-    messages: list[dict],
+-    *,
+-    context: str,
+-    kv_scope: str,
+-    max_completion_tokens: int = 50,
+-    temperature: float = 0.0,
+-) -> str:
+-    """Run a chat completion in the line of work kv_scope names and assert
+-    the output is non-empty. Returns the content string."""
+-    chat_completion = await client.chat.completions.create(
+-        model=model_name,
+-        messages=messages,
+-        max_completion_tokens=max_completion_tokens,
+-        temperature=temperature,
+-        extra_body={"kv_scope": kv_scope},
+-    )
+-    return assert_non_empty_content(chat_completion, context=context)
+-
+-
+-def get_hf_prompt_tokens(model_name, content, image_url):
+-    processor = AutoProcessor.from_pretrained(
+-        model_name, trust_remote_code=True, num_crops=4
+-    )
+-
+-    placeholder = "<|image_1|>\n"
+-    messages = [
+-        {
+-            "role": "user",
+-            "content": f"{placeholder}{content}",
+-        }
+-    ]
+-    # The asset the local asset server serves at image_url.
+-    images = [asset_image(image_url.rsplit("/", 1)[-1])]
+-
+-    prompt = processor.tokenizer.apply_chat_template(
+-        messages, tokenize=False, add_generation_prompt=True
+-    )
+-    inputs = processor(prompt, images, return_tensors="pt")
+-
+-    return inputs.input_ids.shape[1]
+-
+-
+-@IMAGE_URL_REFUSED
+-@pytest.mark.asyncio
+-@pytest.mark.parametrize("model_name", [MODEL_NAME])
+-@pytest.mark.parametrize("image_url", TEST_IMAGE_ASSETS, indirect=True)
+-async def test_single_chat_session_image(
+-    client: openai.AsyncOpenAI, model_name: str, image_url: str
+-):
+-    # One conversation: every request here continues the first one's
+-    # line of work.
+-    kv_scope = str(uuid.uuid4())
+-    content_text = "What's in this image?"
+-    messages = dummy_messages_from_image_url(image_url, content_text)
+-
+-    max_completion_tokens = 10
+-    chat_completion = await client.chat.completions.create(
+-        model=model_name,
+-        messages=messages,
+-        max_completion_tokens=max_completion_tokens,
+-        logprobs=True,
+-        temperature=0.0,
+-        top_logprobs=5,
+-        extra_body={"kv_scope": kv_scope},
+-    )
+-    assert len(chat_completion.choices) == 1, (
+-        f"Expected 1 choice, got {len(chat_completion.choices)}"
+-    )
+-
+-    choice = chat_completion.choices[0]
+-    assert choice.finish_reason == "length", (
+-        f"Expected finish_reason='length' (capped at {max_completion_tokens} "
+-        f"tokens), got {choice.finish_reason!r}. "
+-        f"content={choice.message.content!r}"
+-    )
+-
+-    hf_prompt_tokens = get_hf_prompt_tokens(model_name, content_text, image_url)
+-    expected_usage = openai.types.CompletionUsage(
+-        completion_tokens=max_completion_tokens,
+-        prompt_tokens=hf_prompt_tokens,
+-        total_tokens=hf_prompt_tokens + max_completion_tokens,
+-    )
+-    assert chat_completion.usage == expected_usage, (
+-        f"Usage mismatch: got {chat_completion.usage!r}, expected {expected_usage!r}"
+-    )
+-
+-    message = choice.message
+-    assert message.content is not None and len(message.content) >= 10, (
+-        f"Expected content with >=10 chars, got {message.content!r}"
+-    )
+-    assert message.role == "assistant", (
+-        f"Expected role='assistant', got {message.role!r}"
+-    )
+-
+-    messages.append({"role": "assistant", "content": message.content})
+-
+-    # test multi-turn dialogue
+-    messages.append({"role": "user", "content": "express your result in json"})
+-    await complete_and_check(
+-        client,
+-        model_name,
+-        messages,
+-        context=f"multi-turn follow-up for {image_url}",
+-        max_completion_tokens=10,
+-        kv_scope=kv_scope,
+-    )
+-
+-
+-@pytest.mark.asyncio
+-@pytest.mark.parametrize("model_name", [MODEL_NAME])
+-@pytest.mark.parametrize("image_url", TEST_IMAGE_ASSETS, indirect=True)
+-async def test_error_on_invalid_image_url_type(
+-    client: openai.AsyncOpenAI, model_name: str, image_url: str
+-):
+-    content_text = "What's in this image?"
+-    messages = [
+-        {
+-            "role": "user",
+-            "content": [
+-                {"type": "image_url", "image_url": image_url},
+-                {"type": "text", "text": content_text},
+-            ],
+-        }
+-    ]
+-
+-    # image_url should be a dict {"url": "some url"}, not directly a string
+-    with pytest.raises(openai.BadRequestError):
+-        await client.chat.completions.create(
+-            model=model_name,
+-            messages=messages,
+-            max_completion_tokens=10,
+-            temperature=0.0,
+-            extra_body={"kv_scope": str(uuid.uuid4())},
+-        )
+-
+-
+-@pytest.mark.asyncio
+-@pytest.mark.parametrize("model_name", [MODEL_NAME])
+-@pytest.mark.parametrize("raw_image_url", TEST_IMAGE_ASSETS)
+-@pytest.mark.parametrize("image_url", TEST_IMAGE_ASSETS, indirect=True)
+-async def test_single_chat_session_image_base64encoded(
+-    client: openai.AsyncOpenAI,
+-    model_name: str,
+-    raw_image_url: str,
+-    image_url: str,
+-    url_encoded_image: dict[str, str],
+-):
+-    # One conversation: every request here continues the first one's
+-    # line of work.
+-    kv_scope = str(uuid.uuid4())
+-    content_text = "What's in this image?"
+-    messages = dummy_messages_from_image_url(
+-        url_encoded_image[raw_image_url],
+-        content_text,
+-    )
+-
+-    max_completion_tokens = 10
+-    # test single completion
+-    chat_completion = await client.chat.completions.create(
+-        model=model_name,
+-        messages=messages,
+-        max_completion_tokens=max_completion_tokens,
+-        logprobs=True,
+-        temperature=0.0,
+-        top_logprobs=5,
+-        extra_body={"kv_scope": kv_scope},
+-    )
+-    assert len(chat_completion.choices) == 1, (
+-        f"Expected 1 choice, got {len(chat_completion.choices)}"
+-    )
+-
+-    choice = chat_completion.choices[0]
+-    assert choice.finish_reason == "length", (
+-        f"Expected finish_reason='length', got {choice.finish_reason!r}. "
+-        f"content={choice.message.content!r}"
+-    )
+-
+-    hf_prompt_tokens = get_hf_prompt_tokens(model_name, content_text, image_url)
+-    expected_usage = openai.types.CompletionUsage(
+-        completion_tokens=max_completion_tokens,
+-        prompt_tokens=hf_prompt_tokens,
+-        total_tokens=hf_prompt_tokens + max_completion_tokens,
+-    )
+-    assert chat_completion.usage == expected_usage, (
+-        f"Usage mismatch: got {chat_completion.usage!r}, expected {expected_usage!r}"
+-    )
+-
+-    message = choice.message
+-    assert message.content is not None and len(message.content) >= 10, (
+-        f"Expected content with >=10 chars, got {message.content!r}"
+-    )
+-    assert message.role == "assistant", (
+-        f"Expected role='assistant', got {message.role!r}"
+-    )
+-
+-    messages.append({"role": "assistant", "content": message.content})
+-
+-    # test multi-turn dialogue
+-    messages.append({"role": "user", "content": "express your result in json"})
+-    await complete_and_check(
+-        client,
+-        model_name,
+-        messages,
+-        context=f"multi-turn base64 follow-up for {raw_image_url}",
+-        max_completion_tokens=10,
+-        temperature=0.0,
+-        kv_scope=kv_scope,
+-    )
+-
+-
+-@IMAGE_URL_REFUSED
+-@pytest.mark.asyncio
+-@pytest.mark.parametrize("model_name", [MODEL_NAME])
+-@pytest.mark.parametrize("image_url", TEST_IMAGE_ASSETS, indirect=True)
+-async def test_chat_streaming_image(
+-    client: openai.AsyncOpenAI, model_name: str, image_url: str
+-):
+-    messages = dummy_messages_from_image_url(image_url)
+-
+-    # test single completion
+-    chat_completion = await client.chat.completions.create(
+-        model=model_name,
+-        messages=messages,
+-        max_completion_tokens=10,
+-        temperature=0.0,
+-        extra_body={"kv_scope": str(uuid.uuid4())},
+-    )
+-    output = chat_completion.choices[0].message.content
+-    stop_reason = chat_completion.choices[0].finish_reason
+-
+-    # test streaming
+-    stream = await client.chat.completions.create(
+-        model=model_name,
+-        messages=messages,
+-        max_completion_tokens=10,
+-        temperature=0.0,
+-        stream=True,
+-        extra_body={"kv_scope": str(uuid.uuid4())},
+-    )
+-    chunks: list[str] = []
+-    finish_reason_count = 0
+-    async for chunk in stream:
+-        delta = chunk.choices[0].delta
+-        if delta.role:
+-            assert delta.role == "assistant", (
+-                f"Expected role='assistant' in stream delta, got {delta.role!r}"
+-            )
+-        if delta.content:
+-            chunks.append(delta.content)
+-        if chunk.choices[0].finish_reason is not None:
+-            finish_reason_count += 1
+-    # finish reason should only return in last block
+-    assert finish_reason_count == 1, (
+-        f"Expected exactly 1 finish_reason across stream chunks, "
+-        f"got {finish_reason_count}"
+-    )
+-    assert chunk.choices[0].finish_reason == stop_reason, (
+-        f"Stream finish_reason={chunk.choices[0].finish_reason!r} "
+-        f"doesn't match non-stream finish_reason={stop_reason!r}"
+-    )
+-
+-    streamed_text = "".join(chunks)
+-    assert streamed_text == output, (
+-        f"Streamed output doesn't match non-streamed for {image_url}.\n"
+-        f"  streamed:     {streamed_text!r}\n"
+-        f"  non-streamed: {output!r}"
+-    )
+-
+-
+-@pytest.mark.asyncio
+-@pytest.mark.parametrize("model_name", [MODEL_NAME])
+-@pytest.mark.parametrize(
+-    "image_urls",
+-    [
+-        pytest.param(
+-            TEST_IMAGE_ASSETS[:i],
+-            marks=() if i > MAXIMUM_IMAGES else IMAGE_URL_REFUSED,
+-        )
+-        for i in range(2, len(TEST_IMAGE_ASSETS))
+-    ],
+-    indirect=True,
+-)
+-async def test_multi_image_input(
+-    client: openai.AsyncOpenAI, model_name: str, image_urls: list[str]
+-):
+-    messages = dummy_messages_from_image_url(image_urls)
+-
+-    if len(image_urls) > MAXIMUM_IMAGES:
+-        with pytest.raises(openai.BadRequestError):  # test multi-image input
+-            await client.chat.completions.create(
+-                model=model_name,
+-                messages=messages,
+-                max_completion_tokens=10,
+-                temperature=0.0,
+-                extra_body={"kv_scope": str(uuid.uuid4())},
+-            )
+-
+-        # the server should still work afterwards
+-        completion = await client.completions.create(
+-            model=model_name,
+-            prompt=[0, 0, 0, 0, 0],
+-            max_tokens=5,
+-            temperature=0.0,
+-            extra_body={"kv_scope": str(uuid.uuid4())},
+-        )
+-        assert completion.choices[0].text is not None, (
+-            "Server failed to produce output after rejecting over-limit "
+-            "multi-image request"
+-        )
+-    else:
+-        await complete_and_check(
+-            client,
+-            model_name,
+-            messages,
+-            context=f"multi-image input ({len(image_urls)} images)",
+-            max_completion_tokens=10,
+-            temperature=0.0,
+-            kv_scope=str(uuid.uuid4()),
+-        )
+-
+-
+-@IMAGE_URL_REFUSED
+-@pytest.mark.asyncio
+-@pytest.mark.parametrize("model_name", [MODEL_NAME])
+-@pytest.mark.parametrize(
+-    "image_urls",
+-    [TEST_IMAGE_ASSETS[:i] for i in range(2, len(TEST_IMAGE_ASSETS))],
+-    indirect=True,
+-)
+-async def test_completions_with_image(
+-    client: openai.AsyncOpenAI,
+-    model_name: str,
+-    image_urls: list[str],
+-):
+-    for image_url in image_urls:
+-        messages = describe_image_messages(image_url)
+-        await complete_and_check(
+-            client,
+-            model_name,
+-            messages,
+-            context=f"completions_with_image url={image_url}",
+-            kv_scope=str(uuid.uuid4()),
+-        )
+-
+-
+-@CALLER_UUID_REFUSED
+-@pytest.mark.asyncio
+-@pytest.mark.parametrize("model_name", [MODEL_NAME])
+-@pytest.mark.parametrize(
+-    "image_urls",
+-    [TEST_IMAGE_ASSETS[:i] for i in range(2, len(TEST_IMAGE_ASSETS))],
+-    indirect=True,
+-)
+-async def test_completions_with_image_with_uuid(
+-    client: openai.AsyncOpenAI,
+-    model_name: str,
+-    image_urls: list[str],
+-):
+-    for image_url in image_urls:
+-        messages = describe_image_messages(
+-            image_url,
+-            extra_image_fields={"uuid": image_url},
+-        )
+-        await complete_and_check(
+-            client,
+-            model_name,
+-            messages,
+-            context=f"uuid first request url={image_url}",
+-            kv_scope=str(uuid.uuid4()),
+-        )
+-
+-        cached_messages: list[dict] = [
+-            {"role": "system", "content": "You are a helpful assistant."},
+-            {
+-                "role": "user",
+-                "content": [
+-                    {"type": "text", "text": "Describe this image."},
+-                    {"type": "image_url", "image_url": {}, "uuid": image_url},
+-                ],
+-            },
+-        ]
+-        await complete_and_check(
+-            client,
+-            model_name,
+-            cached_messages,
+-            context=f"uuid cached (empty image) uuid={image_url}",
+-            kv_scope=str(uuid.uuid4()),
+-        )
+-
+-
+-@pytest.mark.asyncio
+-@pytest.mark.parametrize("model_name", [MODEL_NAME])
+-async def test_completions_with_empty_image_with_uuid_without_cache_hit(
+-    client: openai.AsyncOpenAI,
+-    model_name: str,
+-):
+-    with pytest.raises(openai.BadRequestError):
+-        await client.chat.completions.create(
+-            messages=[
+-                {"role": "system", "content": "You are a helpful assistant."},
+-                {
+-                    "role": "user",
+-                    "content": [
+-                        {"type": "text", "text": "Describe this image."},
+-                        {
+-                            "type": "image_url",
+-                            "image_url": {},
+-                            "uuid": "uuid_not_previously_seen",
+-                        },
+-                    ],
+-                },
+-            ],
+-            model=model_name,
+-            extra_body={"kv_scope": str(uuid.uuid4())},
+-        )
+-
+-
+-@IMAGE_URL_REFUSED
+-@pytest.mark.asyncio
+-@pytest.mark.parametrize("model_name", [MODEL_NAME])
+-@pytest.mark.parametrize(
+-    "image_urls",
+-    [TEST_IMAGE_ASSETS[:i] for i in range(2, len(TEST_IMAGE_ASSETS))],
+-    indirect=True,
+-)
+-async def test_completions_with_image_with_incorrect_uuid_format(
+-    client: openai.AsyncOpenAI,
+-    model_name: str,
+-    image_urls: list[str],
+-):
+-    for image_url in image_urls:
+-        messages = describe_image_messages(
+-            image_url,
+-            extra_image_fields={
+-                "also_incorrect_uuid_key": image_url,
+-            },
+-        )
+-        # Inject the bad key inside image_url dict too
+-        messages[1]["content"][1]["image_url"]["incorrect_uuid_key"] = image_url
+-
+-        await complete_and_check(
+-            client,
+-            model_name,
+-            messages,
+-            context=f"incorrect uuid format url={image_url}",
+-            kv_scope=str(uuid.uuid4()),
+-        )
++# Phi-3.5-vision's own chat template renders message content as a string: in
++# that format vLLM writes each image's <|image_N|> placeholder into the text of
++# the message that carries it. This fork encodes message text as the request's,
++# with no added token (stage template-authored-control-tokens), so a server
++# that accepts images refuses that template before it takes a request (stage
++# string-content-templates-serve-no-media). Upstream's tests here chat with
++# images through that template; no server of this fork can, so what is held is
++# the refusal, and that the model with its own template is served text only.
++
++
++def _start(*, language_model_only: bool) -> OnlineRenderer:
++    """The online renderer a server of this model starts with its own
++    template, as vllm serve builds it; rendering needs no GPU."""
++    model_config = ModelConfig(
++        model=MODEL_NAME,
++        runner="generate",
++        max_model_len=2048,
++        trust_remote_code=True,
++        limit_mm_per_prompt={"image": MAXIMUM_IMAGES},
++        language_model_only=language_model_only,
++    )
++    renderer = HfRenderer(
++        VllmConfig(model_config=model_config, device_config=DeviceConfig(device="cpu")),
++        cached_tokenizer_from_config(model_config),
++    )
++    return OnlineRenderer(
++        model_config=model_config,
++        renderer=renderer,
++        request_logger=None,
++        chat_template=None,
++        chat_template_content_format="auto",
++    )
++
++
++def test_its_own_string_content_template_is_refused_before_images_are_served():
++    with pytest.raises(ValueError) as refusal:
++        _start(language_model_only=False)
++    assert str(refusal.value).startswith(
++        f"{MODEL_NAME} accepts image input, and the model's own chat template "
++        "renders the message content of requests without tools as a string (the "
++        "'string' chat template content format, as vLLM detects from the "
++        "template)."
++    )
++
++
++def test_its_own_template_serves_it_text_only():
++    online = _start(language_model_only=True)
++    request = ChatCompletionRequest(
++        model=MODEL_NAME,
++        messages=[{"role": "user", "content": "What is in the picture?"}],
++    )
++    params = request.build_chat_params(
++        online.chat_template, online.chat_template_content_format
++    ).with_defaults(online.default_chat_template_kwargs)
++    _, prompt = online.renderer.render_messages(request.messages, params)
++    assert prompt["prompt"] == "<|user|>\nWhat is in the picture?<|end|>\n<|assistant|>\n"
+diff --git a/tests/entrypoints/scale_out/derender/test_terminal_metadata.py b/tests/entrypoints/scale_out/derender/test_terminal_metadata.py
+index dcdc5424f2ee770d7a1d23d5a8a0ff02a16abc00..d858e2b71ffbc94b1fd863368d35ab6b6fc1ecb7 100644
+--- a/tests/entrypoints/scale_out/derender/test_terminal_metadata.py
++++ b/tests/entrypoints/scale_out/derender/test_terminal_metadata.py
+@@ -134,8 +134,10 @@ def _plain_derenderer(eos_token_ids=(1, 2)):
+             hf_config=SimpleNamespace(model_type='unit'), model='unit',
+             try_get_generation_config=lambda: {'eos_token_id': rest},
+         ),
++        # A renderer of a model that accepts no media refuses no chat parameters.
+         SimpleNamespace(get_tokenizer=lambda: tokenizer,
+-                        get_eos_token_id=lambda: first, _executor=None),
++                        get_eos_token_id=lambda: first, _executor=None,
++                        require_servable_chat=lambda chat_params: None),
+         request_logger=None, chat_template=None,
+         chat_template_content_format='openai',
+     )
+diff --git a/tests/renderers/test_hf.py b/tests/renderers/test_hf.py
+index b3726b35690eefae66bfebaa13935f33d15f0615..6a62e53daaaca6b8b222b57b78d3490fd7278131 100644
+--- a/tests/renderers/test_hf.py
++++ b/tests/renderers/test_hf.py
+@@ -992,3 +992,136 @@ def test_template_refusal_of_a_server_default_names_no_request_parameter():
+     assert _template_refusal_parameter(
+         request, [{"role": "user", "content": "hi"}], {"reasoning_effort": "low"}
+     ) is None
++
++
++# A template that renders message content as a string, and one that renders it
++# as the list of parts it is, writing each image part's placeholder itself.
++_STRING_CONTENT_TEMPLATE = "{% for m in messages %}{{ m['content'] }}{% endfor %}"
++_PARTS_CONTENT_TEMPLATE = (
++    "{% for m in messages %}{% for p in m['content'] %}"
++    "{% if p['type'] == 'text' %}{{ p['text'] }}{% else %}<image>{% endif %}"
++    "{% endfor %}{% endfor %}"
++)
++
++
++def _media_renderer(model_template, *, accepts_media=True):
++    """An HfRenderer for a model whose own chat template is *model_template*,
++    accepting two images a prompt (and no video) or no media at all."""
++    from types import SimpleNamespace
++
++    from tokenizers import Tokenizer, models
++    from transformers import TokenizersBackend
++
++    from vllm.renderers.hf import HfRenderer
++
++    tokenizer = TokenizersBackend(tokenizer_object=Tokenizer(models.WordLevel({"hi": 0})))
++    tokenizer.chat_template = model_template
++    renderer = object.__new__(HfRenderer)
++    renderer.tokenizer = tokenizer
++    renderer._template_encoder = object()
++    renderer.model_config = SimpleNamespace(
++        model="media-model",
++        revision=None,
++        code_revision=None,
++        trust_remote_code=False,
++        hf_config=SimpleNamespace(model_type="media-model"),
++    )
++    renderer.mm_processor = (
++        SimpleNamespace(info=SimpleNamespace(allowed_mm_limits={"image": 2, "video": 0}))
++        if accepts_media
++        else None
++    )
++    return renderer
++
++
++def _serve(renderer, chat_template=None, content_format="auto"):
++    """Start the online renderer a server starts with, as api_server does."""
++    from vllm.renderers.online_renderer import OnlineRenderer
++
++    return OnlineRenderer(
++        model_config=renderer.model_config,
++        renderer=renderer,
++        request_logger=None,
++        chat_template=chat_template,
++        chat_template_content_format=content_format,
++    )
++
++
++@pytest.mark.parametrize(
++    ("model_template", "chat_template", "content_format", "stated"),
++    [
++        (_STRING_CONTENT_TEMPLATE, None, "auto",
++         "the model's own chat template renders the message content of requests "
++         "without tools as a string (the 'string' chat template content format, "
++         "as vLLM detects from the template)"),
++        (_PARTS_CONTENT_TEMPLATE, _STRING_CONTENT_TEMPLATE, "auto",
++         "the chat template --chat-template names renders the message content of "
++         "requests without tools as a string"),
++        (_PARTS_CONTENT_TEMPLATE, None, "string",
++         "as --chat-template-content-format string sets"),
++        ({"default": _PARTS_CONTENT_TEMPLATE, "tool_use": _STRING_CONTENT_TEMPLATE},
++         None, "auto",
++         "renders the message content of requests with tools as a string"),
++    ],
++)
++def test_a_server_that_accepts_media_refuses_a_string_content_template_at_startup(
++    model_template, chat_template, content_format, stated
++):
++    """The server's own template renders every request that names none, so a
++    server that accepts media refuses one that writes placeholders into
++    message text before it takes a request, naming why and what to serve."""
++    with pytest.raises(ValueError) as refusal:
++        _serve(_media_renderer(model_template), chat_template, content_format)
++    message = str(refusal.value)
++    assert message.startswith("media-model accepts image input, and ")
++    assert stated in message
++    assert "encoding it again with the whole vocabulary" in message
++    assert message.endswith(
++        "Serve the model with a chat template that writes each media part's "
++        "placeholder itself, in the 'openai' content format (--chat-template), "
++        "or serve it text only (--language-model-only)."
++    )
++
++
++@pytest.mark.parametrize(
++    ("model_template", "accepts_media"),
++    [
++        (_PARTS_CONTENT_TEMPLATE, True),
++        (_STRING_CONTENT_TEMPLATE, False),
++        (None, True),
++    ],
++    ids=["parts-template", "no-media", "no-template"],
++)
++def test_a_server_starts_where_no_request_can_meet_a_string_media_template(
++    model_template, accepts_media
++):
++    """A template that writes its own placeholders, a server that accepts no
++    media, and a model with no template to render a chat with all start."""
++    _serve(_media_renderer(model_template, accepts_media=accepts_media))
++
++
++def test_a_request_rendered_with_a_string_content_template_and_media_is_the_callers_400():
++    """Only a template a request supplies reaches a request with a string
++    content format and media, and its refusal is the caller's: a 400 naming the
++    template parameter, never a 500."""
++    from vllm.entrypoints.serve.exception_handling.error_response import (
++        create_error_response,
++    )
++    from vllm.renderers.params import ChatParams
++
++    renderer = _media_renderer(_PARTS_CONTENT_TEMPLATE)
++    with pytest.raises(VLLMValidationError) as refusal:
++        renderer._render_conversation(
++            [{"role": "user", "content": "<image>\nhi"}],
++            {"image": [object()]},
++            None,
++            ChatParams(chat_template=_STRING_CONTENT_TEMPLATE),
++            "string",
++        )
++    assert refusal.value.parameter == "chat_template"
++    assert str(refusal.value).startswith(
++        "The chat template this request is rendered with renders message content "
++        "as a string (the 'string' chat template content format)"
++    )
++    error = create_error_response(refusal.value).error
++    assert (error.code, error.type, error.param) == (400, "BadRequestError", "chat_template")
+diff --git a/vllm/renderers/base.py b/vllm/renderers/base.py
+index 5330acbbd93157d2bf9ccdc2d234888c37cd3751..c2fd3a4edf60026613e721c04cf61a8024cc9775 100644
+--- a/vllm/renderers/base.py
++++ b/vllm/renderers/base.py
+@@ -442,6 +442,15 @@ class BaseRenderer(ABC, Generic[_T]):
+             *(self._render_prompt_async(prompt) for prompt in prompts)
+         )
+ 
++    def require_servable_chat(self, chat_params: ChatParams) -> None:
++        """Refuse, before a server takes a request, its own chat parameters
++        when this renderer could not render a request it accepts with them.
++
++        A server calls this once with the parameters every request that names
++        no template of its own is rendered with. A renderer that can render
++        every request it accepts with any parameters refuses none.
++        """
++
+     @abstractmethod
+     def render_messages(
+         self,
+diff --git a/vllm/renderers/hf.py b/vllm/renderers/hf.py
+index f1c53be773097f9cd262b77f2688d7b9c473f5fa..c9e3d47a6fafc94a0d6efc46d652f5ac5a08e2db 100644
+--- a/vllm/renderers/hf.py
++++ b/vllm/renderers/hf.py
+@@ -919,6 +919,83 @@ class HfRenderer(BaseRenderer[HfTokenizer]):
+             model_config=self.model_config,
+         )
+ 
++    @override
++    def require_servable_chat(self, chat_params: ChatParams) -> None:
++        """Refuse a server that accepts media and renders a chat's message
++        content as a string.
++
++        In the 'string' content format the server writes each media item's
++        placeholder into the text of the message that carries it, and message
++        text is encoded as the request's (``TemplateTokenEncoder``), with no
++        added token. A placeholder that is an added token is then not written
++        as one, and a processor that cannot match a placeholder in the
++        prompt's ids recovers it by decoding the prompt and encoding it again
++        with the whole vocabulary, which would let the request's text write
++        control tokens. The server's own template is the one every request
++        that names none is rendered with -- one for requests with tools and
++        one for requests without, which can differ -- so it is refused here,
++        once, rather than in a request; a server with no chat template renders
++        no chat, and one that accepts no media renders no placeholder.
++        """
++        if self.mm_processor is None:
++            return
++        tokenizer = self.get_tokenizer()
++        for tools, requests in ((None, "without tools"), ([], "with tools")):
++            if (
++                resolve_chat_template(
++                    tokenizer,
++                    chat_params.chat_template,
++                    tools,
++                    model_config=self.model_config,
++                )
++                is None
++            ):
++                continue
++            content_format = resolve_chat_template_content_format(
++                chat_template=chat_params.chat_template,
++                tools=tools,
++                given_format=chat_params.chat_template_content_format,
++                tokenizer=tokenizer,
++                model_config=self.model_config,
++            )
++            if content_format != "string":
++                continue
++            template = (
++                "the chat template --chat-template names"
++                if chat_params.chat_template is not None
++                else "the model's own chat template"
++            )
++            decided = (
++                "as --chat-template-content-format string sets"
++                if chat_params.chat_template_content_format == "string"
++                else "as vLLM detects from the template"
++            )
++            modalities = ", ".join(
++                sorted(
++                    modality
++                    for modality, limit in (
++                        self.mm_processor.info.allowed_mm_limits.items()
++                    )
++                    if limit > 0
++                )
++            )
++            raise ValueError(
++                f"{self.model_config.model} accepts {modalities} input, and "
++                f"{template} renders the message content of requests "
++                f"{requests} as a string (the 'string' chat template content "
++                f"format, {decided}). In that format the server writes each "
++                "media item's placeholder into the text of the message that "
++                "carries it, where it is encoded as the request's text, with "
++                "no added token: a placeholder that is an added token is not "
++                "written as one, and the processor recovers a placeholder it "
++                "cannot match in the prompt's ids by decoding the prompt and "
++                "encoding it again with the whole vocabulary, which would let "
++                "a request's text write control tokens. Serve the model with a "
++                "chat template that writes each media part's placeholder "
++                "itself, in the 'openai' content format (--chat-template), or "
++                "serve it text only (--language-model-only)."
++            )
++
+     def render_messages(
+         self,
+         messages: list[ChatCompletionMessageParam],
+@@ -1027,11 +1104,23 @@ class HfRenderer(BaseRenderer[HfTokenizer]):
+             )
+ 
+         if content_format == "string" and mm_data:
+-            raise RuntimeError(
+-                "The 'string' chat template content format writes multimodal "
+-                "placeholders into message text, and message text never writes "
+-                "added tokens; serve this model with "
+-                "--chat-template-content-format openai."
++            # A server's own templates are refused before it serves when they
++            # render content as a string while it accepts media
++            # (require_servable_chat), so on a server a request meets this
++            # only with a template it supplies; offline, the caller chose both.
++            raise VLLMValidationError(
++                "The chat template this request is rendered with renders message "
++                "content as a string (the 'string' chat template content "
++                "format), in which the server writes each media item's "
++                "placeholder into message text, where it is encoded as the "
++                "request's text, with no added token: a placeholder that is an "
++                "added token is not written as one, and the processor recovers "
++                "a placeholder it cannot match by decoding the prompt and "
++                "encoding it again with the whole vocabulary, which would let "
++                "the request's text write control tokens. Render it with a chat "
++                "template that writes each media part's placeholder itself, in "
++                "the 'openai' content format.",
++                parameter="chat_template",
+             )
+ 
+         prompt_embeds_placeholder_token_id: int | None = None
+diff --git a/vllm/renderers/online_renderer.py b/vllm/renderers/online_renderer.py
+index bb6810229e955147251a1694ac14edb5640de24b..ee52b512124ba98021bc91f5b6ac05fef2964618 100644
+--- a/vllm/renderers/online_renderer.py
++++ b/vllm/renderers/online_renderer.py
+@@ -96,15 +96,23 @@ class OnlineRenderer:
+         self.supports_browsing = False
+         self.supports_code_interpreter = False
+ 
+-    def warmup(self) -> None:
+-        self.renderer.warmup(
+-            ChatParams(
+-                chat_template=self.chat_template,
+-                chat_template_content_format=self.chat_template_content_format,
+-                chat_template_kwargs=self.default_chat_template_kwargs,
+-            )
++        # Chat parameters the renderer cannot render a request it accepts
++        # with are refused here, before the server takes one.
++        self.renderer.require_servable_chat(self.server_chat_params())
++
++    def server_chat_params(self) -> ChatParams:
++        """The chat parameters a request that names no template of its own
++        is rendered with: the server's template, content format and template
++        arguments."""
++        return ChatParams(
++            chat_template=self.chat_template,
++            chat_template_content_format=self.chat_template_content_format,
++            chat_template_kwargs=self.default_chat_template_kwargs,
+         )
+ 
++    def warmup(self) -> None:
++        self.renderer.warmup(self.server_chat_params())
++
+     def require_tool_choice_parsed(
+         self, tool_choice: object, parser: type[Parser] | None
+     ) -> None:

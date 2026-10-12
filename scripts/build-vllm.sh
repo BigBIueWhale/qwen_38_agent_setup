@@ -193,6 +193,7 @@ FORCED_CHOICE_THROUGH_REASONING_PATCH_FILE="${PROJECT_DIR}/patches/vllm-forced-t
 QWEN_ONE_ENGINE_PATCH_FILE="${PROJECT_DIR}/patches/vllm-qwen-format-is-served-as-one-engine.patch"
 REVIEWED_TESTS_KV_DECLARATIONS_PATCH_FILE="${PROJECT_DIR}/patches/vllm-reviewed-tests-declare-their-kv-pool-and-line-of-work.patch"
 GENERATION_TURN_PATCH_FILE="${PROJECT_DIR}/patches/vllm-generation-starts-where-its-turn-leaves.patch"
+STRING_CONTENT_MEDIA_PATCH_FILE="${PROJECT_DIR}/patches/vllm-string-content-templates-serve-no-media.patch"
 
 if [[ ! -f "${DEPLOYMENT_INPUT_MANIFEST}" || -L "${DEPLOYMENT_INPUT_MANIFEST}" ]]; then
   echo "Deployment-input manifest is missing or is not a regular non-symlink file." >&2
@@ -352,7 +353,8 @@ printf '%s  %s\n' \
   "${FORCED_CHOICE_THROUGH_REASONING_PATCH_DIFF_SHA256}" "${FORCED_CHOICE_THROUGH_REASONING_PATCH_FILE}" \
   "${QWEN_ONE_ENGINE_PATCH_DIFF_SHA256}" "${QWEN_ONE_ENGINE_PATCH_FILE}" \
   "${REVIEWED_TESTS_KV_DECLARATIONS_PATCH_DIFF_SHA256}" "${REVIEWED_TESTS_KV_DECLARATIONS_PATCH_FILE}" \
-  "${GENERATION_TURN_PATCH_DIFF_SHA256}" "${GENERATION_TURN_PATCH_FILE}" | \
+  "${GENERATION_TURN_PATCH_DIFF_SHA256}" "${GENERATION_TURN_PATCH_FILE}" \
+  "${STRING_CONTENT_MEDIA_PATCH_DIFF_SHA256}" "${STRING_CONTENT_MEDIA_PATCH_FILE}" | \
   sha256sum --check --strict
 
 printf '%s  %s\n' \

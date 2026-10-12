@@ -489,6 +489,7 @@ It is intentionally reconstructed by the ordered, reviewed semantic transformati
 | patches/vllm-qwen-format-is-served-as-one-engine.patch | 13b974924d9dcbaa832986f9430948958d50e27f26665bae49b19d0d44b616d4 |
 | patches/vllm-reviewed-tests-declare-their-kv-pool-and-line-of-work.patch | c2a08534d934e8de184f2bd735e54405ced06f4537fc351d8d7fa4c12942fd64 |
 | patches/vllm-generation-starts-where-its-turn-leaves.patch | cf525e82a9f4cb724fcbf30cff9718ef51445ee434a2e52afc41928983196889 |
+| patches/vllm-string-content-templates-serve-no-media.patch | 80dd159fec8c7ee2967353186d0b4adf71bd95fbdcb10babd88fcaa83f9449f6 |
 
 The reconstructed tree's runtime-source and test changes, new files and
 deletions are counted by ./scripts/build-vllm.sh check, which derives and prints
@@ -547,7 +548,7 @@ Pinned build inputs and products:
 | Immutable base tag | qwen38-vllm:main-9df9b0b |
 | Immutable base ID | sha256:fa4a002a88b7043a1a89966dea8a500fe9696f84e75730d9da916f916048d401 |
 | Runtime Dockerfile SHA-256 | f6aefb95be08b77054433d32bcfb02582a2a349428b8a4f992f309b464cac322 |
-| Build verifier SHA-256 | 7bc49b79de9d3482a39e88e3baea964924bed5b430f2fe842745aecd3e1f9b9a |
+| Build verifier SHA-256 | 913e9e5957bd1b76fb7cb07606c6d77f7116070575cda47fdeea2246bd4d8a6f |
 | Runtime validator SHA-256 | 7bf998f3adb4e877ba11c4ff1e09faf910635702cde77add5d055ae0fde73525 |
 
 The runtime image's profile, tag and archive name, which every release advances
@@ -800,9 +801,13 @@ method it applies keeps authorship or yields no text; by rendering, a
 conversation that takes every branch of the template, with every request field
 spelling every added token of the served vocabulary, encodes to exactly the
 added tokens of the same conversation with those spellings removed. vLLM's
-`string` content format writes multimodal placeholders into message text, so it
-is refused for multimodal requests (this deployment serves `openai`), and chat
-rendering needs a tokenizers-backed tokenizer.
+`string` content format writes each media item's placeholder into message text,
+where it is encoded as the request's, and a processor that cannot match it there
+decodes the prompt and encodes it again with the whole vocabulary; so a server
+that accepts media refuses at startup its own template where that template
+renders content as a string (stage `string-content-templates-serve-no-media`;
+this deployment's renders parts), and a request whose own template does is
+refused with a 400. Chat rendering needs a tokenizers-backed tokenizer.
 
 Proven offline against the served tokenizer and template, no model: every
 request body of the two recorded runs (548 prompts, 61,395,519 tokens, both

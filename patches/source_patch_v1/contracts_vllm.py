@@ -5450,23 +5450,6 @@ def _validate_test_declarations_after(state: State) -> None:
     _require_in_symbol(state, chat_utils, "audio_url", (
         'pytest.importorskip("soundfile")',
     ), label=label)
-    # The chat vision tests: an image sent by URL and a uuid are refused, each
-    # with the error the client raises; the inline PNG images run, their assets
-    # read from the asset store rather than fetched.
-    vision = "tests/entrypoints/multimodal/openai/chat_completion/test_vision.py"
-    require_text(state, vision,
-                 "IMAGE_URL_REFUSED = pytest.mark.xfail(\n    strict=True,\n"
-                 "    raises=openai.UnprocessableEntityError,\n",
-                 label=label)
-    require_text(state, vision,
-                 "CALLER_UUID_REFUSED = pytest.mark.xfail(\n    strict=True,\n"
-                 "    raises=openai.BadRequestError,\n",
-                 label=label)
-    require_text(state, vision, "\n@IMAGE_URL_REFUSED\n", count=4, label=label)
-    require_text(state, vision, "\n@CALLER_UUID_REFUSED\n", label=label)
-    require_text(state, vision,
-                 "            marks=() if i > MAXIMUM_IMAGES else IMAGE_URL_REFUSED,\n",
-                 label=label)
     # The Mistral adjust_request tests that build an output constraint beside a
     # callable tool are refused as the request is built, each mark naming what
     # upstream's adjust_request does with the pair.
@@ -5480,14 +5463,6 @@ def _validate_test_declarations_after(state: State) -> None:
     require_text(state, mistral, "            marks=SCHEMA_UNIONED_WITH_TEXT,\n",
                  label=label)
     require_text(state, mistral, "\n@CONSTRAINT_DROPPED\n", count=2, label=label)
-    _require_in_symbol(state, vision, "url_encoded_image", (
-        "asset_image(image_asset)",
-    ), label=label)
-    _require_in_symbol(state, vision, "asset_image", (
-        "ImageAsset(base).read_bytes(ext)",
-    ), label=label)
-    forbid_text(state, vision, "fetch_image(", label=label)
-    forbid_text(state, vision, "get_image_asset(", label=label)
     # The chat video tests send a video part, which the contract refuses with
     # the 400 the client raises, each saying so strictly.
     video = "tests/entrypoints/multimodal/openai/chat_completion/test_video.py"
@@ -5547,7 +5522,6 @@ def _validate_test_declarations_after(state: State) -> None:
 # several sequences, whoever the caller; a test is a caller like any other.
 _KV_SERVER_ARGUMENT_FILES = (
     "tests/entrypoints/multimodal/openai/chat_completion/test_video.py",
-    "tests/entrypoints/multimodal/openai/chat_completion/test_vision.py",
     "tests/entrypoints/openai/chat_completion/test_chat_completion.py",
     "tests/entrypoints/openai/chat_completion/test_logprob_token_ids.py",
     "tests/entrypoints/openai/chat_completion/test_serving_chat.py",
@@ -6210,6 +6184,91 @@ def _validate_generation_turn_after(state: State) -> None:
         "prompt_token_ids=turn_token_ids,",
     ), label=label)
     forbid_text(state, derenderer, "extract_prompt_components", label=label)
+
+
+def _validate_string_content_media_before(state: State) -> None:
+    label = "String content media precondition"
+    hf = "vllm/renderers/hf.py"
+    _require_in_symbol(state, hf, "HfRenderer._render_conversation", (
+        'if content_format == "string" and mm_data:',
+        "--chat-template-content-format openai.",
+    ), label=label)
+    forbid_text(state, "vllm/renderers/base.py", "def require_servable_chat(", label=label)
+
+
+def _validate_string_content_media_after(state: State) -> None:
+    label = "String content media result"
+    # A server that accepts media refuses, before it takes a request, its own
+    # template where it renders message content as a string -- with tools and
+    # without, which can select different templates -- unless it has no
+    # template; the refusal names the cause and what to serve instead.
+    hf = "vllm/renderers/hf.py"
+    _require_in_symbol(state, hf, "HfRenderer.require_servable_chat", (
+        "if self.mm_processor is None:",
+        'for tools, requests in ((None, "without tools"), ([], "with tools")):',
+        "resolve_chat_template(",
+        "is None",
+        "resolve_chat_template_content_format(",
+        'if content_format != "string":',
+        "raise ValueError(",
+        "encoding it again with the whole vocabulary",
+        "\"chat template that writes each media part's placeholder \"",
+        "\"serve it text only (--language-model-only).\"",
+    ), label=label)
+    require_python_symbols(state, "vllm/renderers/base.py", {
+        "BaseRenderer.require_servable_chat": ("self", "chat_params"),
+    }, label=label)
+    online = "vllm/renderers/online_renderer.py"
+    _require_in_symbol(state, online, "OnlineRenderer.__init__", (
+        "self.renderer.require_servable_chat(self.server_chat_params())",
+    ), label=label)
+    _require_in_symbol(state, online, "OnlineRenderer.warmup", (
+        "self.renderer.warmup(self.server_chat_params())",
+    ), label=label)
+    # So only a template a request supplies meets a string content format
+    # with media, and that refusal is the caller's: a 400 naming the template.
+    _require_in_symbol(state, hf, "HfRenderer._render_conversation", (
+        'if content_format == "string" and mm_data:',
+        "raise VLLMValidationError(",
+        'parameter="chat_template",',
+    ), label=label)
+    forbid_text(state, hf, "--chat-template-content-format openai.", label=label)
+    require_python_symbols(state, "tests/renderers/test_hf.py", {
+        "test_a_server_that_accepts_media_refuses_a_string_content_template_at_startup": (
+            "model_template", "chat_template", "content_format", "stated"),
+        "test_a_server_starts_where_no_request_can_meet_a_string_media_template": (
+            "model_template", "accepts_media"),
+        "test_a_request_rendered_with_a_string_content_template_and_media_is_the_callers_400": (),
+    }, label=label)
+    # Upstream's vision chat tests serve Phi-3.5-vision images through its own
+    # string content template, which no server of this tree starts; the module
+    # holds that refusal, and the model served text only, and nothing else.
+    vision = "tests/entrypoints/multimodal/openai/chat_completion/test_vision.py"
+    require_python_symbols(state, vision, {
+        "test_its_own_string_content_template_is_refused_before_images_are_served": (),
+        "test_its_own_template_serves_it_text_only": (),
+    }, label=label)
+    tests = [
+        node.name for node in _parse(state, vision, label=label).body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and node.name.startswith("test_")
+    ]
+    _require(
+        tests == [
+            "test_its_own_string_content_template_is_refused_before_images_are_served",
+            "test_its_own_template_serves_it_text_only",
+        ],
+        f"{label}: {vision} holds tests other than the refusal and the text-only "
+        f"serving: {tests!r}",
+    )
+    # The video tests' model renders requests with tools with its tokenizer's
+    # string content template, so its server is started as this tree serves
+    # such a model: with the processor's own parts template for every request.
+    video = "tests/entrypoints/multimodal/openai/chat_completion/test_video.py"
+    _require_in_symbol(state, video, "server", (
+        'hf_hub_download(MODEL_NAME, "chat_template.json")',
+        '"--chat-template",\n        str(template),',
+    ), label=label)
 
 
 CONTRACTS: Mapping[str, SemanticContract] = {
@@ -7829,5 +7888,34 @@ CONTRACTS: Mapping[str, SemanticContract] = {
         ),
         validate_before=_validate_generation_turn_before,
         validate_after=_validate_generation_turn_after,
+    ),
+    "string-content-templates-serve-no-media": SemanticContract(
+        rationale=(
+            "vLLM's 'string' chat template content format writes each media "
+            "item's placeholder into the text of the message that carries it, "
+            "and this tree encodes message text as the request's, with no "
+            "added token (template-authored-control-tokens): a placeholder "
+            "that is an added token is not written as one, and the processor "
+            "recovers a placeholder it cannot match in the prompt's ids by "
+            "decoding the prompt and encoding it again with the whole "
+            "vocabulary, which would let a request's text write control "
+            "tokens. The refusal was raised in every request, as a 500 that "
+            "named neither cause, for a configuration the server knows before "
+            "it serves. A server that accepts media now refuses, before it "
+            "takes a request, its own template where that template renders "
+            "message content as a string, with tools or without, naming the "
+            "cause and what to serve instead; only a template a request "
+            "supplies can then meet it, and that refusal is the caller's 400. "
+            "The cost: such a model is served with media only through a "
+            "template that writes each media part's placeholder itself, or "
+            "text only."
+        ),
+        removal_condition=(
+            "Remove when this tree encodes a placeholder the server writes "
+            "into message text as the server's, and no processor encodes a "
+            "rendered chat prompt again from its text."
+        ),
+        validate_before=_validate_string_content_media_before,
+        validate_after=_validate_string_content_media_after,
     ),
 }

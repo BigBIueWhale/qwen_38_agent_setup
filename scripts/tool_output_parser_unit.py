@@ -1734,6 +1734,9 @@ class ToolOutputParserTest(unittest.TestCase):
             types.SimpleNamespace(
                 get_tokenizer=lambda: TOKENIZER,
                 get_eos_token_id=lambda: TOKENIZER.eos_token_id, _executor=None,
+                # The served template renders parts, so the served renderer
+                # refuses none of these chat parameters.
+                require_servable_chat=lambda chat_params: None,
             ),
             request_logger=None, chat_template=None,
             chat_template_content_format="openai", enable_auto_tools=True,
