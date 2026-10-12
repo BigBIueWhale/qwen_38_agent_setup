@@ -200,6 +200,7 @@ REFUSALS_NAME_CAUSE_PATCH_FILE="${PROJECT_DIR}/patches/vllm-refusals-name-their-
 HARMONY_REAL_READER_PATCH_FILE="${PROJECT_DIR}/patches/vllm-harmony-tests-read-with-the-real-reader.patch"
 HARMONY_FLUSH_PATCH_FILE="${PROJECT_DIR}/patches/vllm-harmony-ends-a-generation-as-its-reader-reads-it.patch"
 REQUEST_TEXT_AUTHORSHIP_PATCH_FILE="${PROJECT_DIR}/patches/vllm-request-text-writes-no-control-token.patch"
+EVERY_RENDERER_TURN_PATCH_FILE="${PROJECT_DIR}/patches/vllm-every-renderer-states-its-turn.patch"
 
 if [[ ! -f "${DEPLOYMENT_INPUT_MANIFEST}" || -L "${DEPLOYMENT_INPUT_MANIFEST}" ]]; then
   echo "Deployment-input manifest is missing or is not a regular non-symlink file." >&2
@@ -364,7 +365,8 @@ printf '%s  %s\n' \
   "${REFUSALS_NAME_CAUSE_PATCH_DIFF_SHA256}" "${REFUSALS_NAME_CAUSE_PATCH_FILE}" \
   "${HARMONY_REAL_READER_PATCH_DIFF_SHA256}" "${HARMONY_REAL_READER_PATCH_FILE}" \
   "${HARMONY_FLUSH_PATCH_DIFF_SHA256}" "${HARMONY_FLUSH_PATCH_FILE}" \
-  "${REQUEST_TEXT_AUTHORSHIP_PATCH_DIFF_SHA256}" "${REQUEST_TEXT_AUTHORSHIP_PATCH_FILE}" | \
+  "${REQUEST_TEXT_AUTHORSHIP_PATCH_DIFF_SHA256}" "${REQUEST_TEXT_AUTHORSHIP_PATCH_FILE}" \
+  "${EVERY_RENDERER_TURN_PATCH_DIFF_SHA256}" "${EVERY_RENDERER_TURN_PATCH_FILE}" | \
   sha256sum --check --strict
 
 printf '%s  %s\n' \
@@ -837,6 +839,8 @@ image_build_options=(
   --build-arg "STREAMING_PARSER_ENGINE_PATCHED_FILE_SHA256=${STREAMING_PARSER_ENGINE_PATCHED_FILE_SHA256}"
   --build-arg "TOKEN_ID_SCANNER_PATCHED_FILE_SHA256=${TOKEN_ID_SCANNER_PATCHED_FILE_SHA256}"
   --build-arg "ENGINE_PROTOCOL_PATCHED_FILE_SHA256=${ENGINE_PROTOCOL_PATCHED_FILE_SHA256}"
+  --build-arg "HARMONY_UTILS_PATCHED_FILE_SHA256=${HARMONY_UTILS_PATCHED_FILE_SHA256}"
+  --build-arg "HARMONY_UTILS_UPSTREAM_FILE_SHA256=${HARMONY_UTILS_UPSTREAM_FILE_SHA256}"
   --build-arg "DEEPSEEK_V4_ENCODING_PATCHED_FILE_SHA256=${DEEPSEEK_V4_ENCODING_PATCHED_FILE_SHA256}"
   --build-arg "DEEPSEEK_V4_ENCODING_UPSTREAM_FILE_SHA256=${DEEPSEEK_V4_ENCODING_UPSTREAM_FILE_SHA256}"
   --build-arg "DEEPSEEK_V4_TOKENIZER_PATCHED_FILE_SHA256=${DEEPSEEK_V4_TOKENIZER_PATCHED_FILE_SHA256}"
@@ -1351,6 +1355,7 @@ actual_installed_report="$(
     /usr/local/lib/python3.12/dist-packages/vllm/v1/engine/detokenizer.py \
     /usr/local/lib/python3.12/dist-packages/vllm/v1/core/sched/scheduler.py \
     /usr/local/lib/python3.12/dist-packages/vllm/v1/engine/async_llm.py \
+    /usr/local/lib/python3.12/dist-packages/vllm/entrypoints/openai/parser/harmony_utils.py \
     /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v4_encoding.py \
     /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v4.py \
     /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v32_encoding.py \
@@ -1474,6 +1479,7 @@ expected_installed_report="$(printf '%s  %s\n' \
   "${V1_DETOKENIZER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/v1/engine/detokenizer.py \
   "${V1_SCHEDULER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/v1/core/sched/scheduler.py \
   "${ASYNC_LLM_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/v1/engine/async_llm.py \
+  "${HARMONY_UTILS_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/entrypoints/openai/parser/harmony_utils.py \
   "${DEEPSEEK_V4_ENCODING_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v4_encoding.py \
   "${DEEPSEEK_V4_TOKENIZER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v4.py \
   "${DEEPSEEK_V32_ENCODING_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/tokenizers/deepseek_v32_encoding.py \

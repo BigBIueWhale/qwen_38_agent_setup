@@ -505,6 +505,7 @@ It is intentionally reconstructed by the ordered, reviewed semantic transformati
 | patches/vllm-harmony-tests-read-with-the-real-reader.patch | 52bddd35cbe0fbb2ecfc68eaca1e1c4aed67e11f94967ab747bd9bf6eb7f8ead |
 | patches/vllm-harmony-ends-a-generation-as-its-reader-reads-it.patch | 0f276823f884db57842d8400d4b2e8df9cc693fe678e4f6e1294f139530a1a14 |
 | patches/vllm-request-text-writes-no-control-token.patch | f7bc9b86bd686284aa0041f3f217b3dcd737d39fdf886d623622bcac3b5098e7 |
+| patches/vllm-every-renderer-states-its-turn.patch | 791c2cea7ff6d5398988c59fb8c1db5ab591f5ef2b98b42d6662601f57d19c0b |
 
 The reconstructed tree's runtime-source and test changes, new files and
 deletions are counted by ./scripts/build-vllm.sh check, which derives and prints
@@ -562,9 +563,9 @@ Pinned build inputs and products:
 |---|---|
 | Immutable base tag | qwen38-vllm:main-9df9b0b |
 | Immutable base ID | sha256:fa4a002a88b7043a1a89966dea8a500fe9696f84e75730d9da916f916048d401 |
-| Runtime Dockerfile SHA-256 | 990c96e4a1dfce6832c562101817238b2ec92141c2ba0da7efd8db8ff6aec244 |
-| Build verifier SHA-256 | 3d78fb645568be25ea5faa412daab9ce11c5ed2a2e7bbae49c0185434baf30cf |
-| Runtime validator SHA-256 | f1a1a88df6dcaadee85c316a99f65c0e2b4c1219643595f92e21698f7b854748 |
+| Runtime Dockerfile SHA-256 | 335091d0c1ebaadb8b9e53f84777f448544c15fc4e6bf749d0f4afb7a0b29c83 |
+| Build verifier SHA-256 | 7e735d2cb5adba6b55aea99f4d730d2a4061846f930c0dc672d44faf57ed5480 |
+| Runtime validator SHA-256 | d5180c5ce31ccfe066e1e73559381d2b8574efea19ad01d8aee7645ba021f822 |
 
 The runtime image's profile, tag and archive name, which every release advances
 together, are declared in `config/runtime-v1.sh`, and the archive lives under
@@ -1575,9 +1576,8 @@ rendering the conversation adds to rendering the messages before that turn with 
 generation prompt -- the generation prompt of a new turn, or the final message a
 continuation continues -- so a past turn's `</think>` never decides where a new
 generation starts, on any route or in the grammar. A template whose rendering does not
-begin with its rendering of the messages before the turn is refused. A chat renderer
-other than the HF one states no turn of its own, and its whole prompt is read as the
-turn. Its tool grammar is armed by the function every composed parser arms with
+begin with its rendering of the messages before the turn is refused. The engine's
+tool grammar is armed by the function every composed parser arms with
 (`apply_tool_structural_tag`), from the same decision of what the grammar covers.
 Every other configuration -- parsers of two different engines, either kind of
 parser served alone, a parser not built on the engine -- is served by the composed
@@ -1588,6 +1588,21 @@ its own `parse` without the `parse_output` it is served by cannot be defined. Th
 `/metrics` counter `vllm:tool_call_parser_invocations_total` counts calls into a
 tool parser, which the one engine never makes, so on this launch its series stay at
 zero.
+
+Every chat renderer states the turn its generation continues, and a chat rendered
+without one is refused before a parser reads it (stage
+`every-renderer-states-its-turn`). Kimi K3 and Inkling state what their encodings
+append for the generation; DeepSeek V3.2 and V4, whose encodings write the
+generation point -- the assistant's opener and its thinking marker -- at the end of
+the message the generation answers, state the turn from the last generation point
+they wrote; mistral-common, which writes no generation prompt, from the `[/INST]`
+that closes the last instruction; Harmony as the assistant's opener its completion
+adds. A conversation whose history holds a past turn's reasoning is therefore read
+as the same question asked fresh: by Magistral-Small-2509's tokenizer, a past
+`[THINK]...[/THINK]` made the whole prompt read as reasoning ended, where a fresh
+conversation reads as not ended, and the turn reads as the fresh one does. DeepSeek,
+Kimi K3 and Inkling render no continuation of a final message, and a request for
+one is refused with a 400.
 
 A call reaches a client only as the grammar constrained it, and what the server cannot
 enforce it refuses. The qwen3_coder tool parser is neither selected nor built while

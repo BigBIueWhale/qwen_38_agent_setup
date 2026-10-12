@@ -6117,12 +6117,10 @@ def _validate_generation_turn_after(state: State) -> None:
     require_python_symbols(state, "vllm/renderers/template_authorship.py", {
         "EncodedPrompt.ids_from": ("self", "start"),
     }, label=label)
-    # The engine input carries the turn; a prompt rendered as no turn
-    # continues as a whole, by one accessor.
+    # The engine input carries the turn, read by one accessor.
     engine = "vllm/inputs/engine.py"
     _require_in_symbol(state, engine, "generation_turn_ids", (
-        'if "turn_token_ids" in engine_input:',
-        'return engine_input.get("prompt_token_ids")',
+        'return engine_input["turn_token_ids"]',
     ), label=label)
     require_text(state, engine, "    turn_token_ids: NotRequired[list[int]]\n", count=2,
                  label=label)
@@ -6471,15 +6469,14 @@ def _validate_request_text_authorship_after(state: State) -> None:
     for version in ("v32", "v4"):
         wrapper = f"vllm/tokenizers/deepseek_{version}.py"
         require_text(state, wrapper, "messages = written_by_request(list(conversation))", label=label)
-        require_text(state, wrapper, "return template_encoder().encode(text).ids", label=label)
+        require_text(state, wrapper, "return template_encoder().encode(text)", label=label)
         forbid_text(state, wrapper, "return self.encode(\n                    prompt_str,", label=label)
         encoding = f"vllm/tokenizers/deepseek_{version}_encoding.py"
         require_text(state, encoding, ") = written_by_template(", label=label)
         require_text(state, encoding, "arguments = written_by_request(json.loads(tool_call[\"arguments\"]))",
                      label=label)
         renderer = f"vllm/renderers/deepseek_{version}.py"
-        require_text(state, renderer, "prompt_token_ids=tokenizer.encode_rendered(text), prompt=str(text)",
-                     label=label)
+        require_text(state, renderer, "tokenizer.encode_rendered(text)", label=label)
         forbid_text(state, renderer, "parse_dec_only_prompt", label=label)
     # The Cohere renderer mode is refused when its renderer is built.
     cohere = "vllm/renderers/cohere.py"
@@ -6526,6 +6523,89 @@ def _validate_request_text_authorship_after(state: State) -> None:
         f"{label}: {vision} holds tests other than the refusal and the text-only "
         f"serving: {tests!r}",
     )
+
+
+def _validate_every_renderer_turn_before(state: State) -> None:
+    label = "Every renderer's turn precondition"
+    require_text(state, "vllm/inputs/engine.py",
+                 'return engine_input.get("prompt_token_ids")', label=label)
+    forbid_text(state, "vllm/renderers/base.py", "_require_stated_turns", label=label)
+
+
+def _validate_every_renderer_turn_after(state: State) -> None:
+    label = "Every renderer's turn result"
+    # A generation is read from the turn it continues, which every chat render
+    # states; nothing reads a chat's whole prompt in the turn's place.
+    engine = "vllm/inputs/engine.py"
+    _require_in_symbol(state, engine, "generation_turn_ids", (
+        'if engine_input["type"] == "embeds":',
+        'return engine_input["turn_token_ids"]',
+    ), label=label)
+    forbid_text(state, engine, 'return engine_input.get("prompt_token_ids")', label=label)
+    require_python_symbols(state, engine, {
+        "tokens_input": ("prompt_token_ids", "prompt", "cache_salt", "turn_token_ids"),
+    }, label=label)
+    base = "vllm/renderers/base.py"
+    require_text(state, base, "        self._require_stated_turns(dict_prompts)\n", count=2,
+                 label=label)
+    _require_in_symbol(state, base, "BaseRenderer._require_stated_turns", (
+        '"turn_token_ids" not in prompt and "prompt_embeds" not in prompt',
+        "raise RuntimeError(",
+    ), label=label)
+    _require_in_symbol(state, base, "appended_turn", (
+        "if token_ids[: len(before)] != before:",
+        "return token_ids[len(before) :]",
+    ), label=label)
+    require_text(state, "vllm/renderers/terratorch.py", 'prompt["turn_token_ids"] = []',
+                 count=2, label=label)
+    for path in ("vllm/renderers/kimi_k3.py", "vllm/renderers/inkling.py"):
+        require_text(state, path, "turn_token_ids=appended_turn(type(self).__name__, token_ids, before),",
+                     label=label)
+    for path in ("vllm/renderers/kimi_k3.py", "vllm/renderers/deepseek_v32.py",
+                 "vllm/renderers/deepseek_v4.py"):
+        require_text(state, path, 'parameter="continue_final_message",', label=label)
+    for path in ("vllm/renderers/deepseek_v32.py", "vllm/renderers/deepseek_v4.py"):
+        require_text(state, path, "text.rfind_written_by(thinking_end_token, TEMPLATE),", label=label)
+        require_text(state, path, "turn_token_ids=encoded.ids_from(generation_point),", label=label)
+    require_python_symbols(state, "vllm/renderers/template_authorship.py", {
+        "AuthoredText.rfind_written_by": ("self", "sub", "author"),
+    }, label=label)
+    mistral = "vllm/renderers/mistral.py"
+    _require_in_symbol(state, mistral, "render_mistral_prompt", (
+        "end_inst = tokenizer.tokenizer.get_special_token(SpecialTokens.end_inst)",
+        "turn_token_ids=token_ids[start:]",
+    ), label=label)
+    harmony = "vllm/entrypoints/openai/parser/harmony_utils.py"
+    _require_in_symbol(state, harmony, "render_turn_for_completion", (
+        "encoding.render_conversation(conversation, config=config)",
+        "return token_ids, token_ids[len(before) :]",
+    ), label=label)
+    _require_in_symbol(state, "vllm/renderers/online_renderer.py",
+                       "OnlineRenderer._make_request_with_harmony", (
+        "prompt_token_ids, turn_token_ids = render_turn_for_completion(messages)",
+        "turn_token_ids=turn_token_ids,",
+    ), label=label)
+    # The gates.
+    require_python_symbols(state, "tests/renderers/test_generation_turns.py", {
+        "test_a_chat_rendered_without_its_turn_is_refused": ("asynchronous",),
+        "test_a_generation_is_read_from_the_turn_it_continues_and_from_nothing_else": (),
+        "test_mistral_a_turn_starts_at_the_last_instruction_the_encoding_closed": (),
+        "test_harmony_states_the_assistants_opener_as_its_completions_turn": (),
+    }, label=label)
+    require_python_symbols(state, "tests/tokenizers_/test_deepseek_v32.py", {
+        "test_the_turn_is_the_generation_point_the_encoding_wrote": ("tokenizer", "thinking", "marker"),
+    }, label=label)
+    require_python_symbols(state, "tests/tokenizers_/test_deepseek_v4.py", {
+        "test_deepseek_v4_the_turn_is_the_generation_point_the_encoding_wrote": (
+            "byte_level_tokenizer", "thinking", "marker"),
+    }, label=label)
+    require_python_symbols(state, "tests/renderers/test_inkling.py", {
+        "test_the_turn_is_the_opener_the_encoder_appends_for_the_generation": ("inkling_tokenizer",),
+    }, label=label)
+    require_python_symbols(state, "tests/renderers/test_kimi_k3.py", {
+        "test_a_continuation_of_a_final_message_is_refused": (),
+        "test_a_render_that_rewrites_what_came_before_its_turn_is_refused": (),
+    }, label=label)
 
 
 CONTRACTS: Mapping[str, SemanticContract] = {
@@ -8268,5 +8348,29 @@ CONTRACTS: Mapping[str, SemanticContract] = {
         ),
         validate_before=_validate_request_text_authorship_before,
         validate_after=_validate_request_text_authorship_after,
+    ),
+    "every-renderer-states-its-turn": SemanticContract(
+        rationale=(
+            "Only the HF renderer stated the turn a generation continues; every "
+            "other chat renderer's whole prompt was read as the turn, so a past "
+            "turn's reasoning marker could decide where a new generation starts. "
+            "By Magistral-Small-2509's tokenizer, mistral-common renders a past "
+            "turn's thinking as [THINK]...[/THINK] and writes no marker at the "
+            "generation point, so such a conversation read as reasoning ended "
+            "where the same question asked fresh reads as not ended, and an "
+            "output grammar began before the model could think. Every chat "
+            "renderer now states its turn -- what Kimi K3 and Inkling append for "
+            "the generation, the last generation point DeepSeek's encodings write, "
+            "the [/INST] closing mistral-common's last instruction, Harmony's "
+            "assistant opener -- and a chat rendered without one is refused. "
+            "DeepSeek and Kimi K3, whose encodings render no continuation of a "
+            "final message, refuse one."
+        ),
+        removal_condition=(
+            "Remove when pinned upstream reads a generation's start from the turn "
+            "every chat renderer states."
+        ),
+        validate_before=_validate_every_renderer_turn_before,
+        validate_after=_validate_every_renderer_turn_after,
     ),
 }

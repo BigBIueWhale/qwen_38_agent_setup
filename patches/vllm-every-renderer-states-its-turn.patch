@@ -1,0 +1,1211 @@
+diff --git a/tests/entrypoints/openai/chat_completion/test_serving_chat.py b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
+index f6a7572821b457544c09473e7be3a52e12e55fde..763bdf5a6491c8d8f6335cec7155676e09d24172 100644
+--- a/tests/entrypoints/openai/chat_completion/test_serving_chat.py
++++ b/tests/entrypoints/openai/chat_completion/test_serving_chat.py
+@@ -1186,7 +1186,7 @@ async def test_serving_chat_mistral_token_ids_prompt_is_validated():
+     mock_renderer.render_messages_async = AsyncMock(
+         return_value=(
+             [],
+-            TokensPrompt(prompt_token_ids=list(range(95))),
++            TokensPrompt(prompt_token_ids=list(range(95)), turn_token_ids=[]),
+         )
+     )
+     mock_engine.renderer = mock_renderer
+@@ -1225,7 +1225,8 @@ async def test_serving_chat_mistral_token_ids_prompt_too_long_is_rejected():
+         return_value=(
+             [],
+             TokensPrompt(
+-                prompt_token_ids=list(range(mock_engine.model_config.max_model_len))
++                prompt_token_ids=list(range(mock_engine.model_config.max_model_len)),
++                turn_token_ids=[],
+             ),
+         )
+     )
+@@ -2347,12 +2348,14 @@ async def test_streaming_n_gt1_independent_tool_parsers():
+ 
+ 
+ def test_make_request_with_harmony_renders_the_messages(monkeypatch):
+-    """The Harmony prompt is the rendered messages; kv_transfer_params stays
+-    the connector's, untouched."""
++    """The Harmony prompt is the rendered messages, and it states the turn its
++    completion continues; kv_transfer_params stays the connector's, untouched."""
+     import vllm.renderers.online_renderer as online_renderer_module
+ 
+     monkeypatch.setattr(
+-        online_renderer_module, "render_for_completion", lambda messages: [7, 8, 9]
++        online_renderer_module,
++        "render_turn_for_completion",
++        lambda messages: ([7, 8, 9], [8, 9]),
+     )
+     engine = MockEngine()
+     engine.model_config.hf_config = MockHFConfig(model_type="gpt_oss")
+@@ -2372,4 +2375,7 @@ def test_make_request_with_harmony_renders_the_messages(monkeypatch):
+     assert [engine_input["prompt_token_ids"] for engine_input in engine_inputs] == [
+         [7, 8, 9]
+     ]
++    assert [engine_input["turn_token_ids"] for engine_input in engine_inputs] == [
++        [8, 9]
++    ]
+     assert request.kv_transfer_params == kv_transfer_params
+diff --git a/tests/entrypoints/test_generation_admission.py b/tests/entrypoints/test_generation_admission.py
+index 59244eba2f7ffc5d7b18f794da637c40531d083d..fa4ef3809a8a7f1b2938e874bdda426b77d413bf 100644
+--- a/tests/entrypoints/test_generation_admission.py
++++ b/tests/entrypoints/test_generation_admission.py
+@@ -37,6 +37,9 @@ pytestmark = pytest.mark.cpu_test
+ 
+ _REFUSAL = "admission refused this request (unit)"
+ _TOKEN_INPUT = {"type": "token", "prompt_token_ids": [1, 2, 3]}
++# A chat render states the turn its generation continues (every renderer
++# does); a completion's prompt is never read as a turn.
++_CHAT_INPUT = {**_TOKEN_INPUT, "turn_token_ids": [3]}
+ _MESSAGES = [{"role": "user", "content": "hi"}]
+ 
+ # Every generative route, with a streaming body that names its line of work.
+@@ -128,9 +131,9 @@ def _app(admit) -> tuple[FastAPI, MagicMock]:
+     models.model_name.return_value = "m"
+     models.lora_requests = {}
+     renderer = MagicMock()
+-    renderer.render_chat = AsyncMock(return_value=(_MESSAGES, [_TOKEN_INPUT]))
++    renderer.render_chat = AsyncMock(return_value=(_MESSAGES, [_CHAT_INPUT]))
+     renderer.render_completion = AsyncMock(return_value=[_TOKEN_INPUT])
+-    renderer.preprocess_chat = AsyncMock(return_value=(_MESSAGES, [_TOKEN_INPUT]))
++    renderer.preprocess_chat = AsyncMock(return_value=(_MESSAGES, [_CHAT_INPUT]))
+     renderer.preprocess_completion = AsyncMock(return_value=[_TOKEN_INPUT])
+     renderer.use_harmony = False
+     renderer.validate_chat_template.return_value = None
+diff --git a/tests/renderers/test_generation_turns.py b/tests/renderers/test_generation_turns.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..4f57bfa37628beaf89c651d54ad791c722ac6263
+--- /dev/null
++++ b/tests/renderers/test_generation_turns.py
+@@ -0,0 +1,120 @@
++# SPDX-License-Identifier: Apache-2.0
++# SPDX-FileCopyrightText: Copyright contributors to the vLLM project
++"""Every chat render states the turn its generation continues.
++
++A generation starts where that turn leaves reasoning, so no earlier turn's
++marker decides it: each renderer states what it appended for the generation --
++or, for a continuation, the final message it continues -- and a renderer that
++states none is refused before its prompt reaches a parser.
++"""
++
++from types import SimpleNamespace
++
++import pytest
++
++from vllm.inputs.engine import generation_turn_ids
++from vllm.renderers.base import BaseRenderer
++from vllm.renderers.mistral import render_mistral_prompt
++from vllm.renderers.params import ChatParams, TokenizeParams
++
++
++class _StatesNoTurn(BaseRenderer):
++    def render_messages(self, messages, params):
++        return messages, {"prompt_token_ids": [1, 2]}
++
++    async def render_messages_async(self, messages, params):
++        return messages, {"prompt_token_ids": [1, 2]}
++
++
++@pytest.mark.parametrize("asynchronous", [False, True])
++def test_a_chat_rendered_without_its_turn_is_refused(asynchronous):
++    import asyncio
++
++    renderer = object.__new__(_StatesNoTurn)
++    conversations = [[{"role": "user", "content": "hi"}]]
++    tok_params = TokenizeParams(max_total_tokens=None)
++    with pytest.raises(RuntimeError, match="without stating the turn"):
++        if asynchronous:
++            asyncio.run(renderer.render_chat_async(conversations, ChatParams(), tok_params))
++        else:
++            renderer.render_chat(conversations, ChatParams(), tok_params)
++
++
++def test_a_generation_is_read_from_the_turn_it_continues_and_from_nothing_else():
++    assert generation_turn_ids(
++        {"type": "token", "prompt_token_ids": [1, 2, 3], "turn_token_ids": [3]}
++    ) == [3]
++    assert generation_turn_ids({"type": "embeds", "prompt_embeds": object()}) is None
++    with pytest.raises(KeyError):
++        generation_turn_ids({"type": "token", "prompt_token_ids": [1, 2, 3]})
++
++
++_END_INST = 5
++
++
++def _mistral(encode):
++    """mistral-common's encoding, as a stand-in: every message is one id, and
++    an instruction is closed by [/INST]."""
++    return SimpleNamespace(
++        apply_chat_template=encode,
++        tokenizer=SimpleNamespace(get_special_token=lambda token: _END_INST),
++    )
++
++
++def _encode(messages, **kwargs):
++    ids = [1]
++    for index, message in enumerate(messages):
++        ids.append(10 * (index + 1))
++        if message["role"] == "user":
++            ids.append(_END_INST)
++    return ids
++
++
++def test_mistral_a_turn_starts_at_the_last_instruction_the_encoding_closed():
++    """mistral-common writes no generation prompt, so a new turn starts at the
++    [/INST] that closes the last instruction: an earlier turn -- its
++    [THINK]...[/THINK] included -- comes before it and decides nothing."""
++    prompt = render_mistral_prompt(
++        _mistral(_encode),
++        [{"role": "user", "content": "q1"}, {"role": "assistant", "content": "a"},
++         {"role": "user", "content": "q2"}],
++        add_generation_prompt=True,
++    )
++    assert prompt == {
++        "prompt_token_ids": [1, 10, 5, 20, 30, 5],
++        "turn_token_ids": [5],
++    }
++
++
++def test_mistral_a_continuation_continues_its_final_message_from_that_point():
++    prompt = render_mistral_prompt(
++        _mistral(_encode),
++        [{"role": "user", "content": "q"}, {"role": "assistant", "content": "The ans"}],
++        continue_final_message=True,
++    )
++    assert prompt == {"prompt_token_ids": [1, 10, 5, 20], "turn_token_ids": [5, 20]}
++
++
++def test_mistral_a_conversation_that_closes_no_instruction_continues_whole():
++    prompt = render_mistral_prompt(
++        _mistral(_encode), [{"role": "system", "content": "s"}], add_generation_prompt=True
++    )
++    assert prompt["turn_token_ids"] == prompt["prompt_token_ids"] == [1, 10]
++
++
++def test_harmony_states_the_assistants_opener_as_its_completions_turn():
++    """Read with Harmony's real renderer, from the vocabulary pinned beside the
++    test runner."""
++    from openai_harmony import Message, Role
++
++    from vllm.entrypoints.openai.parser.harmony_utils import (
++        get_encoding,
++        render_for_completion,
++        render_turn_for_completion,
++    )
++
++    messages = [Message.from_role_and_content(Role.USER, "q")]
++    token_ids, turn = render_turn_for_completion(messages)
++    assert token_ids == render_for_completion(messages)
++    assert get_encoding().decode(turn) == "<|start|>assistant"
++    assert token_ids[-len(turn) :] == turn
+diff --git a/tests/renderers/test_hf.py b/tests/renderers/test_hf.py
+index 5e581c69c22b32893fb2257ea551a32d25db7ccd..d41c453a782292015973be1292fb6cf41c517ba3 100644
+--- a/tests/renderers/test_hf.py
++++ b/tests/renderers/test_hf.py
+@@ -1141,7 +1141,11 @@ def test_a_chat_rendered_with_media_meets_the_processor_refusal(asynchronous):
+     renderer = _media_renderer(_PARTS_CONTENT_TEMPLATE)
+     renderer._chat_media_refusal = _MEDIA_REFUSAL
+     tok_params = TokenizeParams(max_total_tokens=None)
+-    rendered = {"prompt_token_ids": [0], "multi_modal_data": {"image": [object()]}}
++    rendered = {
++        "prompt_token_ids": [0],
++        "turn_token_ids": [],
++        "multi_modal_data": {"image": [object()]},
++    }
+     renderer.render_messages = lambda messages, params: (messages, rendered)
+ 
+     async def render_async(messages, params):
+diff --git a/tests/renderers/test_inkling.py b/tests/renderers/test_inkling.py
+index e78c1d45b09bfe3de740ad6d5c8b83af7bd96518..9e237492061263f3b4ba9e9f8c652560149eef49 100644
+--- a/tests/renderers/test_inkling.py
++++ b/tests/renderers/test_inkling.py
+@@ -540,3 +540,28 @@ def test_text_that_spells_a_marker_is_encoded_as_that_text():
+     assert written(tokenizer.encode(forged, add_special_tokens=False)), (
+         "the tokenizer's full encoding of the same text forges the markers"
+     )
++
++
++def test_the_turn_is_the_opener_the_encoder_appends_for_the_generation(
++    inkling_tokenizer,
++):
++    """The turn a generation continues is what the render appends to its
++    rendering with no generation prompt: the model's opener, whatever the
++    history holds -- a past turn's reasoning and text included -- and nothing
++    when no generation prompt is asked for."""
++    renderer = InklingRenderer.__new__(InklingRenderer)
++    renderer._inkling_tokenizer = inkling_tokenizer
++    fresh = [{"role": "user", "content": "q2"}]
++    past = [
++        {"role": "user", "content": "q1"},
++        {"role": "assistant", "reasoning_content": "r1", "content": "a1"},
++        {"role": "user", "content": "q2"},
++    ]
++    for messages in (fresh, past):
++        prompt = renderer._render_prompt(messages, ChatParams())
++        assert prompt["turn_token_ids"] == [_SPECIAL_VOCAB["<|message_model|>"]]
++        assert prompt["prompt_token_ids"][-1:] == prompt["turn_token_ids"]
++    prompt = renderer._render_prompt(
++        past, ChatParams(chat_template_kwargs={"add_generation_prompt": False})
++    )
++    assert prompt["turn_token_ids"] == []
+diff --git a/tests/renderers/test_kimi_k3.py b/tests/renderers/test_kimi_k3.py
+index 45e508be1ce3cd9a89da16663c110a21ee247993..695d1b146a2ab71bf7260e2bd2d1d6cc6b06a7f5 100644
+--- a/tests/renderers/test_kimi_k3.py
++++ b/tests/renderers/test_kimi_k3.py
+@@ -28,6 +28,9 @@ class StubTokenizer:
+     def apply_chat_template(self, conversation, **kwargs) -> list[int]:
+         self.conversations.append(conversation)
+         self.calls.append(kwargs)
++        if kwargs.get("add_generation_prompt", True) is False:
++            # The stand-in's generation prompt is its last id.
++            return list(self.token_ids[:-1])
+         return list(self.token_ids)
+ 
+ 
+@@ -255,7 +258,8 @@ def test_render_messages_returns_token_prompt():
+         [{"role": "user", "content": "hi"}], ChatParams()
+     )
+ 
+-    assert prompt == {"prompt_token_ids": [1, 2, 3]}
++    # The turn its generation continues is what the encoding appends for it.
++    assert prompt == {"prompt_token_ids": [1, 2, 3], "turn_token_ids": [3]}
+     assert "multi_modal_data" not in prompt
+     assert conversation[0]["role"] == "user"
+ 
+@@ -349,7 +353,7 @@ async def test_render_messages_async_returns_token_prompt():
+         [{"role": "user", "content": "hi"}], ChatParams()
+     )
+ 
+-    assert prompt == {"prompt_token_ids": [4, 5]}
++    assert prompt == {"prompt_token_ids": [4, 5], "turn_token_ids": [5]}
+     assert conversation[0]["role"] == "user"
+ 
+ 
+@@ -368,3 +372,32 @@ def test_a_requests_image_prompts_are_refused():
+         "image_prompts is not a chat template argument a request can set"
+     )
+     assert tokenizer.calls == []
++
++
++def test_a_continuation_of_a_final_message_is_refused():
++    """K3's encoding writes every message whole, so it renders no continuation
++    of a final message, and a request for one is refused rather than answered
++    as a new turn."""
++    tokenizer = StubTokenizer([7, 8, 9])
++    renderer = _make_renderer(tokenizer)
++    params = ChatParams(chat_template_kwargs={"continue_final_message": True})
++
++    with pytest.raises(VLLMValidationError) as refusal:
++        renderer._apply_chat_template(
++            [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "a"}],
++            params,
++        )
++
++    assert refusal.value.parameter == "continue_final_message"
++    assert tokenizer.calls == []
++
++
++def test_a_render_that_rewrites_what_came_before_its_turn_is_refused():
++    class RewritingTokenizer(StubTokenizer):
++        def apply_chat_template(self, conversation, **kwargs) -> list[int]:
++            ids = super().apply_chat_template(conversation, **kwargs)
++            return [99, *ids[1:]] if kwargs.get("add_generation_prompt") is False else ids
++
++    renderer = _make_renderer(RewritingTokenizer([1, 2, 3]))
++    with pytest.raises(RuntimeError, match="rewrites what came before"):
++        renderer.render_messages([{"role": "user", "content": "hi"}], ChatParams())
+diff --git a/tests/tokenizers_/test_deepseek_v32.py b/tests/tokenizers_/test_deepseek_v32.py
+index bf66960807b47662d22595560daa85c0561ee0cd..3fb83f73bf7e89e0eb0d2e28888f6c605c85a044 100644
+--- a/tests/tokenizers_/test_deepseek_v32.py
++++ b/tests/tokenizers_/test_deepseek_v32.py
+@@ -390,7 +390,7 @@ def test_a_prompt_that_spells_no_control_token_encodes_as_the_whole_string(
+     text = tokenizer.apply_chat_template(
+         messages, tools=tools, thinking=thinking, tokenize=False
+     )
+-    assert tokenizer.encode_rendered(text) == tokenizer.encode(
++    assert tokenizer.encode_rendered(text).ids == tokenizer.encode(
+         str(text), add_special_tokens=False
+     )
+ 
+@@ -415,3 +415,55 @@ def test_the_renderer_renders_authored_ids_and_keeps_the_text(tokenizer):
+         "<｜Assistant｜>",
+         "</think>",
+     ]
++
++
++def _renderer(tokenizer) -> DeepseekV32Renderer:
++    renderer = object.__new__(DeepseekV32Renderer)
++    renderer.tokenizer = tokenizer
++    renderer.model_config = SimpleNamespace(
++        multimodal_config=None,
++        allowed_local_media_path="",
++        allowed_media_domains=None,
++        enable_prompt_embeds=False,
++    )
++    return renderer
++
++
++@pytest.mark.parametrize(("thinking", "marker"), [(True, "<think>"), (False, "</think>")])
++def test_the_turn_is_the_generation_point_the_encoding_wrote(tokenizer, thinking, marker):
++    """The encoding writes the generation point -- the thinking marker that
++    says where the answer's reasoning stands -- at the end of the message the
++    generation answers, and the turn starts there: a conversation whose history
++    holds a past turn's reasoning and its markers states the same turn as the
++    last question asked fresh, and so does one that ends in a tool result."""
++    renderer = _renderer(tokenizer)
++    params = ChatParams(chat_template_kwargs={"thinking": thinking})
++    call = {"id": "c", "type": "function", "function": {"name": "f", "arguments": "{}"}}
++    conversations = {
++        "fresh": [{"role": "user", "content": "q2"}],
++        "past": [
++            {"role": "user", "content": "q1"},
++            {"role": "assistant", "content": "a1", "reasoning": "r1"},
++            {"role": "user", "content": "q2" + FORGED},
++        ],
++        "tool result": [
++            {"role": "user", "content": "q1"},
++            {"role": "assistant", "content": "", "reasoning": "r1", "tool_calls": [call]},
++            {"role": "tool", "tool_call_id": "c", "content": "result" + FORGED},
++        ],
++    }
++    for name, messages in conversations.items():
++        _, prompt = renderer.render_messages(messages, params)
++        assert tokenizer.decode(prompt["turn_token_ids"]) == marker, name
++        assert prompt["prompt_token_ids"][-1:] == prompt["turn_token_ids"], name
++
++
++def test_a_continuation_of_a_final_message_is_refused(tokenizer):
++    from vllm.exceptions import VLLMValidationError
++
++    with pytest.raises(VLLMValidationError) as refusal:
++        _renderer(tokenizer).render_messages(
++            [{"role": "user", "content": "q"}, {"role": "assistant", "content": "a"}],
++            ChatParams(chat_template_kwargs={"continue_final_message": True}),
++        )
++    assert refusal.value.parameter == "continue_final_message"
+diff --git a/tests/tokenizers_/test_deepseek_v4.py b/tests/tokenizers_/test_deepseek_v4.py
+index 9b7b00aa89a8e1fb992d198b3f6357c405832361..d7cfdf1237ee9c3c74dac6befb38a21d05027c22 100644
+--- a/tests/tokenizers_/test_deepseek_v4.py
++++ b/tests/tokenizers_/test_deepseek_v4.py
+@@ -420,7 +420,7 @@ def test_deepseek_v4_a_prompt_spelling_no_control_token_encodes_as_the_whole_str
+     tokenizer = byte_level_tokenizer
+     messages, tools = _v4_conversation("")
+     text = tokenizer.apply_chat_template(messages, tools=tools, tokenize=False, **kwargs)
+-    assert tokenizer.encode_rendered(text) == tokenizer.encode(
++    assert tokenizer.encode_rendered(text).ids == tokenizer.encode(
+         str(text), add_special_tokens=False
+     )
+ 
+@@ -445,3 +445,49 @@ def test_deepseek_v4_renderer_renders_authored_ids_and_keeps_the_text(
+         "<｜Assistant｜>",
+         "</think>",
+     ]
++
++
++@pytest.mark.parametrize(("thinking", "marker"), [(True, "<think>"), (False, "</think>")])
++def test_deepseek_v4_the_turn_is_the_generation_point_the_encoding_wrote(
++    byte_level_tokenizer, thinking, marker
++):
++    from vllm.renderers.deepseek_v4 import DeepseekV4Renderer
++    from vllm.renderers.params import ChatParams
++
++    renderer = object.__new__(DeepseekV4Renderer)
++    renderer.tokenizer = byte_level_tokenizer
++    renderer.model_config = _model_config()
++    params = ChatParams(chat_template_kwargs={"thinking": thinking})
++    call = {"id": "c", "type": "function", "function": {"name": "f", "arguments": "{}"}}
++    for name, messages in {
++        "fresh": [{"role": "user", "content": "q2"}],
++        "past": [
++            {"role": "user", "content": "q1"},
++            {"role": "assistant", "content": "a1", "reasoning": "r1"},
++            {"role": "user", "content": "q2" + _V4_FORGED},
++        ],
++        "tool result": [
++            {"role": "user", "content": "q1"},
++            {"role": "assistant", "content": "", "reasoning": "r1", "tool_calls": [call]},
++            {"role": "tool", "tool_call_id": "c", "content": "result" + _V4_FORGED},
++        ],
++    }.items():
++        _, prompt = renderer.render_messages(messages, params)
++        assert byte_level_tokenizer.decode(prompt["turn_token_ids"]) == marker, name
++        assert prompt["prompt_token_ids"][-1:] == prompt["turn_token_ids"], name
++
++
++def test_deepseek_v4_a_continuation_of_a_final_message_is_refused(byte_level_tokenizer):
++    from vllm.exceptions import VLLMValidationError
++    from vllm.renderers.deepseek_v4 import DeepseekV4Renderer
++    from vllm.renderers.params import ChatParams
++
++    renderer = object.__new__(DeepseekV4Renderer)
++    renderer.tokenizer = byte_level_tokenizer
++    renderer.model_config = _model_config()
++    with pytest.raises(VLLMValidationError) as refusal:
++        renderer.render_messages(
++            [{"role": "user", "content": "q"}, {"role": "assistant", "content": "a"}],
++            ChatParams(chat_template_kwargs={"continue_final_message": True}),
++        )
++    assert refusal.value.parameter == "continue_final_message"
+diff --git a/vllm/entrypoints/openai/parser/harmony_utils.py b/vllm/entrypoints/openai/parser/harmony_utils.py
+index a18a93704ccf97b88d3ba08637891174c6c9a96d..cac0bf0cdacb9620059ceaaca34e197909d0e951 100644
+--- a/vllm/entrypoints/openai/parser/harmony_utils.py
++++ b/vllm/entrypoints/openai/parser/harmony_utils.py
+@@ -447,14 +447,30 @@ def parse_chat_input_to_harmony_message(
+ 
+ 
+ def render_for_completion(messages: list[Message]) -> list[int]:
++    return render_turn_for_completion(messages)[0]
++
++
++def render_turn_for_completion(
++    messages: list[Message],
++) -> tuple[list[int], list[int]]:
++    """The ids of a Harmony prompt for the assistant's completion, and the
++    ids of the turn it continues: what rendering it for the completion adds
++    to rendering the conversation alone -- the assistant's opener."""
+     messages = auto_drop_analysis_messages(messages)
+     conversation = Conversation.from_messages(messages)
+-    token_ids = get_encoding().render_conversation_for_completion(
+-        conversation,
+-        Role.ASSISTANT,
+-        config=RenderConversationConfig(auto_drop_analysis=False),
++    config = RenderConversationConfig(auto_drop_analysis=False)
++    encoding = get_encoding()
++    token_ids = encoding.render_conversation_for_completion(
++        conversation, Role.ASSISTANT, config=config
+     )
+-    return token_ids
++    before = encoding.render_conversation(conversation, config=config)
++    if token_ids[: len(before)] != before:
++        raise RuntimeError(
++            "Harmony renders the conversation for a completion as other than its "
++            "rendering of the conversation followed by the completion's opener, "
++            "so the turn the completion continues cannot be told."
++        )
++    return token_ids, token_ids[len(before) :]
+ 
+ 
+ def get_streamable_parser_for_assistant() -> StreamableParser:
+diff --git a/vllm/inputs/engine.py b/vllm/inputs/engine.py
+index 2e06fde81386aa6010a6b106001ee05536c06dcd..8eb1cce42c6b80f7c6c32e6064505bdfd8f836ea 100644
+--- a/vllm/inputs/engine.py
++++ b/vllm/inputs/engine.py
+@@ -49,9 +49,10 @@ class TokensInput(_InputOptions):
+     Populated when ``return_assistant_tokens_mask=True`` is set on the
+     render request and the chat template supports ``{% generation %}``."""
+     turn_token_ids: NotRequired[list[int]]
+-    """The ids of the turn the generation continues, when a chat render
+-    rendered one: the generation prompt its template appended for a new turn,
+-    or the final message it continues. Read through `generation_turn_ids`."""
++    """The ids of the turn the generation continues, which every chat render
++    states: the generation prompt it appended for a new turn, or the final
++    message it continues from the generation point that opens it. Read through
++    `generation_turn_ids`."""
+ 
+ 
+ def tokens_input(
+@@ -59,6 +60,7 @@ def tokens_input(
+     *,
+     prompt: str | None = None,
+     cache_salt: str | None = None,
++    turn_token_ids: list[int] | None = None,
+ ) -> TokensInput:
+     """
+     Construct [`TokensInput`][vllm.inputs.engine.TokensInput]
+@@ -70,6 +72,8 @@ def tokens_input(
+         inputs["prompt"] = prompt
+     if cache_salt is not None:
+         inputs["cache_salt"] = cache_salt
++    if turn_token_ids is not None:
++        inputs["turn_token_ids"] = turn_token_ids
+ 
+     return inputs
+ 
+@@ -167,9 +171,10 @@ class MultiModalInput(_InputOptions):
+     Populated when ``return_assistant_tokens_mask=True`` is set on the
+     render request and the chat template supports ``{% generation %}``."""
+     turn_token_ids: NotRequired[list[int]]
+-    """The ids of the turn the generation continues, when a chat render
+-    rendered one: the generation prompt its template appended for a new turn,
+-    or the final message it continues. Read through `generation_turn_ids`."""
++    """The ids of the turn the generation continues, which every chat render
++    states: the generation prompt it appended for a new turn, or the final
++    message it continues from the generation point that opens it. Read through
++    `generation_turn_ids`."""
+ 
+ 
+ def mm_input(
+@@ -296,16 +301,16 @@ def generation_turn_ids(engine_input: EngineInput) -> list[int] | None:
+     """The ids of the turn a generation continues, from which a parser reads
+     where the prompt leaves reasoning.
+ 
+-    A chat render that rendered the turn states it (``turn_token_ids``): the
+-    generation prompt its template appended for a new turn, or the final
+-    message it continues, so no earlier turn's marker can decide where a new
+-    generation starts. A prompt rendered as no turn -- a completion's prompt,
+-    or a chat prompt a renderer writes without stating its turn -- continues
+-    as a whole, and one given as embeddings alone has no ids to read.
++    Every chat render states the turn (``turn_token_ids``; BaseRenderer
++    render_chat refuses a renderer that does not): the generation prompt it
++    appended for a new turn, or the final message it continues from the
++    generation point that opens it, so no earlier turn's marker can decide
++    where a new generation starts. Only a chat's generation is read from a
++    turn, and one given as embeddings alone has no ids to read.
+     """
+-    if "turn_token_ids" in engine_input:
+-        return engine_input["turn_token_ids"]  # type: ignore[typeddict-item]
+-    return engine_input.get("prompt_token_ids")  # type: ignore[return-value]
++    if engine_input["type"] == "embeds":
++        return None
++    return engine_input["turn_token_ids"]  # type: ignore[typeddict-item]
+ 
+ 
+ def _validate_enc_input(enc_input: SingletonInput) -> EncoderInput:
+diff --git a/vllm/renderers/base.py b/vllm/renderers/base.py
+index 0b1e46a61d0f29884fead7770209edcf330565ca..834def256aa9ce68715715873def1c1698fec708 100644
+--- a/vllm/renderers/base.py
++++ b/vllm/renderers/base.py
+@@ -71,6 +71,23 @@ logger = init_logger(__name__)
+ _T = TypeVar("_T", bound=TokenizerLike, default=TokenizerLike)
+ 
+ 
++def appended_turn(renderer: str, token_ids: list[int], before: list[int]) -> list[int]:
++    """The ids a chat render adds to its rendering of the conversation before
++    the turn its generation continues: the turn, read from what the render
++    appended, so no earlier turn's marker can decide where the generation
++    starts. A render that does not begin with that rendering rewrites what
++    came before, has no such turn to read, and is refused."""
++    if token_ids[: len(before)] != before:
++        raise RuntimeError(
++            f"{renderer} renders this conversation with the turn its generation "
++            "continues as other than its rendering of what came before followed "
++            "by the turn: it rewrites what came before. A generation starts "
++            "where the turn it continues leaves reasoning, which cannot be told "
++            "from this rendering."
++        )
++    return token_ids[len(before) :]
++
++
+ class BaseRenderer(ABC, Generic[_T]):
+     def __init__(self, config: "VllmConfig", tokenizer: _T | None) -> None:
+         super().__init__()
+@@ -484,6 +501,20 @@ class BaseRenderer(ABC, Generic[_T]):
+             )
+         return processor.derive_chat_media_refusal(self.encode_request_text)
+ 
++    def _require_stated_turns(self, dict_prompts: Sequence[DictPrompt]) -> None:
++        """Every chat this renderer renders states the turn its generation
++        continues (``turn_token_ids``), so where a generation starts is read
++        from that turn and never from an earlier one; a prompt given as
++        embeddings alone has no ids to read."""
++        for prompt in dict_prompts:
++            if "turn_token_ids" not in prompt and "prompt_embeds" not in prompt:
++                raise RuntimeError(
++                    f"{type(self).__name__} rendered a chat without stating the "
++                    "turn its generation continues (turn_token_ids), so where "
++                    "the generation starts could not be read from that turn. "
++                    "Every chat renderer states it."
++                )
++
+     def require_authored_chat_media(self) -> None:
+         """Refuse a chat that carries media this renderer's processor could
+         place, or rewrite the ids around, from text a request sent.
+@@ -1173,6 +1204,7 @@ class BaseRenderer(ABC, Generic[_T]):
+         for conv, prompt in rendered:
+             out_conversations.append(conv)
+             dict_prompts.append(prompt)
++        self._require_stated_turns(dict_prompts)
+         if any("multi_modal_data" in prompt for prompt in dict_prompts):
+             self.require_authored_chat_media()
+ 
+@@ -1211,6 +1243,7 @@ class BaseRenderer(ABC, Generic[_T]):
+         for conv, prompt in await asyncio.gather(*rendered):
+             out_conversations.append(conv)
+             dict_prompts.append(prompt)
++        self._require_stated_turns(dict_prompts)
+         if any("multi_modal_data" in prompt for prompt in dict_prompts):
+             self.require_authored_chat_media()
+ 
+diff --git a/vllm/renderers/deepseek_v32.py b/vllm/renderers/deepseek_v32.py
+index db4352ecb280a32288d5c9b7c39880fc39bc5912..90b83ef11d97787407d60ea549686354fcd6cc34 100644
+--- a/vllm/renderers/deepseek_v32.py
++++ b/vllm/renderers/deepseek_v32.py
+@@ -8,13 +8,19 @@ from vllm.entrypoints.chat_utils import (
+     parse_chat_messages,
+     parse_chat_messages_async,
+ )
++from vllm.exceptions import VLLMValidationError
+ from vllm.inputs import TokensPrompt
+ from vllm.tokenizers.deepseek_v32 import DeepseekV32Tokenizer
++from vllm.tokenizers.deepseek_v32_encoding import (
++    thinking_end_token,
++    thinking_start_token,
++)
+ from vllm.utils.async_utils import make_async
+ 
+ from .base import BaseRenderer
+ from .inputs import DictPrompt
+ from .params import ChatParams
++from .template_authorship import TEMPLATE
+ 
+ 
+ class DeepseekV32Renderer(BaseRenderer[DeepseekV32Tokenizer]):
+@@ -27,6 +33,14 @@ class DeepseekV32Renderer(BaseRenderer[DeepseekV32Tokenizer]):
+     turn boundary, a thinking boundary or a tool-call marker is encoded as
+     that text. The rendered text is kept for logging and ``echo``, never
+     tokenized again.
++
++    The encoding writes the generation point -- the assistant's opener and
++    the thinking marker that says where its reasoning stands -- at the end of
++    the message the generation answers, and a continued final message after
++    it, so the turn a generation continues starts at the last generation
++    point the encoding wrote: no earlier turn's marker can decide where the
++    generation starts. A conversation it writes none for continues from its
++    start.
+     """
+ 
+     def __init__(
+@@ -46,14 +60,30 @@ class DeepseekV32Renderer(BaseRenderer[DeepseekV32Tokenizer]):
+     ) -> DictPrompt:
+         tokenizer = self.get_tokenizer()
+         kwargs = params.get_apply_chat_template_kwargs()
++        if kwargs.get("continue_final_message"):
++            raise VLLMValidationError(
++                "DeepSeek's encoding renders no continuation of a final message: "
++                "it writes an assistant message whole, ending in its "
++                "end-of-sentence token. Send the conversation without "
++                "continue_final_message.",
++                parameter="continue_final_message",
++            )
+         # OnlineRenderer tells every renderer whether to return text or ids; a
+         # chat rendered here is always encoded to ids, from its authored text.
+         kwargs["tokenize"] = False
+         text = tokenizer.apply_chat_template(
+             conversation=conversation, messages=messages, **kwargs
+         )
++        encoded = tokenizer.encode_rendered(text)
++        generation_point = max(
++            text.rfind_written_by(thinking_start_token, TEMPLATE),
++            text.rfind_written_by(thinking_end_token, TEMPLATE),
++            0,
++        )
+         return TokensPrompt(
+-            prompt_token_ids=tokenizer.encode_rendered(text), prompt=str(text)
++            prompt_token_ids=encoded.ids,
++            prompt=str(text),
++            turn_token_ids=encoded.ids_from(generation_point),
+         )
+ 
+     def render_messages(
+diff --git a/vllm/renderers/deepseek_v4.py b/vllm/renderers/deepseek_v4.py
+index f3dbb4f347e2fde0155cd3527f71e27d279f5540..e3f44aa0288d8867e6ebea9e05324bc4cf2b0364 100644
+--- a/vllm/renderers/deepseek_v4.py
++++ b/vllm/renderers/deepseek_v4.py
+@@ -8,13 +8,19 @@ from vllm.entrypoints.chat_utils import (
+     parse_chat_messages,
+     parse_chat_messages_async,
+ )
++from vllm.exceptions import VLLMValidationError
+ from vllm.inputs import TokensPrompt
+ from vllm.tokenizers.deepseek_v4 import DeepseekV4Tokenizer
++from vllm.tokenizers.deepseek_v4_encoding import (
++    thinking_end_token,
++    thinking_start_token,
++)
+ from vllm.utils.async_utils import make_async
+ 
+ from .base import BaseRenderer
+ from .inputs import DictPrompt
+ from .params import ChatParams
++from .template_authorship import TEMPLATE
+ 
+ 
+ class DeepseekV4Renderer(BaseRenderer[DeepseekV4Tokenizer]):
+@@ -27,6 +33,14 @@ class DeepseekV4Renderer(BaseRenderer[DeepseekV4Tokenizer]):
+     turn boundary, a thinking boundary or a tool-call marker is encoded as
+     that text. The rendered text is kept for logging and ``echo``, never
+     tokenized again.
++
++    The encoding writes the generation point -- the assistant's opener and
++    the thinking marker that says where its reasoning stands -- at the end of
++    the message the generation answers, and a continued final message after
++    it, so the turn a generation continues starts at the last generation
++    point the encoding wrote: no earlier turn's marker can decide where the
++    generation starts. A conversation it writes none for continues from its
++    start.
+     """
+ 
+     def __init__(
+@@ -46,14 +60,30 @@ class DeepseekV4Renderer(BaseRenderer[DeepseekV4Tokenizer]):
+     ) -> DictPrompt:
+         tokenizer = self.get_tokenizer()
+         kwargs = params.get_apply_chat_template_kwargs()
++        if kwargs.get("continue_final_message"):
++            raise VLLMValidationError(
++                "DeepSeek's encoding renders no continuation of a final message: "
++                "it writes an assistant message whole, ending in its "
++                "end-of-sentence token. Send the conversation without "
++                "continue_final_message.",
++                parameter="continue_final_message",
++            )
+         # OnlineRenderer tells every renderer whether to return text or ids; a
+         # chat rendered here is always encoded to ids, from its authored text.
+         kwargs["tokenize"] = False
+         text = tokenizer.apply_chat_template(
+             conversation=conversation, messages=messages, **kwargs
+         )
++        encoded = tokenizer.encode_rendered(text)
++        generation_point = max(
++            text.rfind_written_by(thinking_start_token, TEMPLATE),
++            text.rfind_written_by(thinking_end_token, TEMPLATE),
++            0,
++        )
+         return TokensPrompt(
+-            prompt_token_ids=tokenizer.encode_rendered(text), prompt=str(text)
++            prompt_token_ids=encoded.ids,
++            prompt=str(text),
++            turn_token_ids=encoded.ids_from(generation_point),
+         )
+ 
+     def render_messages(
+diff --git a/vllm/renderers/inkling.py b/vllm/renderers/inkling.py
+index a185a217868cdb32c56603e61397910ff74b1809..ff0421ca6ce5bf47523680be8f7129ed3652f18f 100644
+--- a/vllm/renderers/inkling.py
++++ b/vllm/renderers/inkling.py
+@@ -13,6 +13,8 @@ in :meth:`InklingRenderer._render` for adopting a standalone Inkling
+ input-processing library (mistral-common style) later.
+ """
+ 
++from dataclasses import replace
++
+ from vllm.config import VllmConfig
+ from vllm.entrypoints.chat_utils import (
+     ChatCompletionMessageParam,
+@@ -21,15 +23,15 @@ from vllm.entrypoints.chat_utils import (
+     parse_chat_messages_async,
+ )
+ from vllm.exceptions import VLLMValidationError
++from vllm.inputs import TokensPrompt
+ from vllm.logger import init_logger
+ from vllm.tokenizers.hf import HfTokenizer
+ from vllm.utils.async_utils import make_async
+ 
+-from .base import BaseRenderer
++from .base import BaseRenderer, appended_turn
+ from .inkling_encoding import SPECIAL_TOKEN_SPELLINGS, render_inkling_messages
+ from .template_authorship import TemplateTokenEncoder
+ from .inputs import DictPrompt
+-from .inputs.preprocess import parse_dec_only_prompt
+ from .params import ChatParams
+ 
+ logger = init_logger(__name__)
+@@ -114,7 +116,7 @@ class InklingRenderer(BaseRenderer[HfTokenizer]):
+         super().__init__(config, tokenizer)
+ 
+         self._inkling_tokenizer = _HfBackedTmlTokenizer(self.get_tokenizer())
+-        self._render_async = make_async(self._render, executor=self._executor)
++        self._render_async = make_async(self._render_prompt, executor=self._executor)
+ 
+     def encode_request_text(self, text: str) -> list[int]:
+         return self._inkling_tokenizer.encode_text(text)
+@@ -155,6 +157,30 @@ class InklingRenderer(BaseRenderer[HfTokenizer]):
+             logger.exception("Error while rendering Inkling chat messages")
+             raise
+ 
++    def _render_prompt(
++        self,
++        messages: list[ChatCompletionMessageParam],
++        params: ChatParams,
++    ) -> TokensPrompt:
++        """The prompt, with the turn its generation continues: what the
++        render appends to its rendering of the conversation with no
++        generation prompt (the model's opener)."""
++        token_ids = self._render(messages, params)
++        before = self._render(
++            messages,
++            replace(
++                params,
++                chat_template_kwargs={
++                    **(params.chat_template_kwargs or {}),
++                    "add_generation_prompt": False,
++                },
++            ),
++        )
++        return TokensPrompt(
++            prompt_token_ids=token_ids,
++            turn_token_ids=appended_turn(type(self).__name__, token_ids, before),
++        )
++
+     def render_messages(
+         self,
+         messages: list[ChatCompletionMessageParam],
+@@ -168,9 +194,7 @@ class InklingRenderer(BaseRenderer[HfTokenizer]):
+             mm_processor_kwargs=params.mm_processor_kwargs,
+         )
+ 
+-        token_ids = self._render(messages, params)
+-
+-        prompt = parse_dec_only_prompt(token_ids)
++        prompt = self._render_prompt(messages, params)
+         if mm_data is not None:
+             prompt["multi_modal_data"] = mm_data
+         if mm_uuids is not None:
+@@ -191,9 +215,7 @@ class InklingRenderer(BaseRenderer[HfTokenizer]):
+             mm_processor_kwargs=params.mm_processor_kwargs,
+         )
+ 
+-        token_ids = await self._render_async(messages, params)
+-
+-        prompt = parse_dec_only_prompt(token_ids)
++        prompt = await self._render_async(messages, params)
+         if mm_data is not None:
+             prompt["multi_modal_data"] = mm_data
+         if mm_uuids is not None:
+diff --git a/vllm/renderers/kimi_k3.py b/vllm/renderers/kimi_k3.py
+index 0039070052119305ffcaf4e5dc9c1839f2ae3d60..2d4c5048f03adec260cd77115f3ac8a4e53e3fa1 100644
+--- a/vllm/renderers/kimi_k3.py
++++ b/vllm/renderers/kimi_k3.py
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
++from dataclasses import replace
+ from typing import Any, cast
+ 
+ from vllm.config import VllmConfig
+@@ -10,13 +11,13 @@ from vllm.entrypoints.chat_utils import (
+     parse_chat_messages_async,
+ )
+ from vllm.exceptions import VLLMValidationError
++from vllm.inputs import TokensPrompt
+ from vllm.multimodal.media.connector import merge_media_io_kwargs
+ from vllm.tokenizers.hf import HfTokenizer
+ from vllm.utils.async_utils import make_async
+ 
+-from .base import BaseRenderer
++from .base import BaseRenderer, appended_turn
+ from .inputs import DictPrompt
+-from .inputs.preprocess import parse_dec_only_prompt
+ from .params import ChatParams
+ 
+ # Keep the original image mode (including the alpha channel) for K3 instead of
+@@ -153,9 +154,7 @@ class KimiK3Renderer(BaseRenderer[HfTokenizer]):
+     def __init__(self, config: VllmConfig, tokenizer: HfTokenizer | None) -> None:
+         super().__init__(config, tokenizer)
+ 
+-        self._apply_chat_template_async = make_async(
+-            self._apply_chat_template, executor=self._executor
+-        )
++        self._render_async = make_async(self._render, executor=self._executor)
+ 
+     def encode_request_text(self, text: str) -> list[int]:
+         # The tokenizer's own encoding of a text segment that may hold no
+@@ -171,6 +170,13 @@ class KimiK3Renderer(BaseRenderer[HfTokenizer]):
+         # user/tool text as ordinary tokens, so we cannot defer to a plain
+         # re-tokenization of the rendered string downstream.
+         kwargs = params.get_apply_chat_template_kwargs()
++        if kwargs.get("continue_final_message"):
++            raise VLLMValidationError(
++                "Kimi K3's encoding renders no continuation of a final message: "
++                "it writes every message whole. Send the conversation without "
++                "continue_final_message.",
++                parameter="continue_final_message",
++            )
+         if "image_prompts" in kwargs:
+             raise VLLMValidationError(
+                 "image_prompts is not a chat template argument a request can "
+@@ -187,6 +193,30 @@ class KimiK3Renderer(BaseRenderer[HfTokenizer]):
+         kwargs["tokenize"] = True
+         return self.get_tokenizer().apply_chat_template(conversation, **kwargs)
+ 
++    def _render(
++        self,
++        conversation: list[dict[str, Any]],
++        params: ChatParams,
++    ) -> TokensPrompt:
++        """The prompt, with the turn its generation continues: what the
++        encoding appends to its rendering of the conversation with no
++        generation prompt (the assistant's message and channel openers)."""
++        token_ids = self._apply_chat_template(conversation, params)
++        before = self._apply_chat_template(
++            conversation,
++            replace(
++                params,
++                chat_template_kwargs={
++                    **(params.chat_template_kwargs or {}),
++                    "add_generation_prompt": False,
++                },
++            ),
++        )
++        return TokensPrompt(
++            prompt_token_ids=token_ids,
++            turn_token_ids=appended_turn(type(self).__name__, token_ids, before),
++        )
++
+     def render_messages(
+         self,
+         messages: list[ChatCompletionMessageParam],
+@@ -201,9 +231,7 @@ class KimiK3Renderer(BaseRenderer[HfTokenizer]):
+         )
+ 
+         rendered_conversation = _normalize_k3_tool_messages(conversation)
+-        prompt = parse_dec_only_prompt(
+-            self._apply_chat_template(rendered_conversation, params)
+-        )
++        prompt = self._render(rendered_conversation, params)
+         if mm_data is not None:
+             prompt["multi_modal_data"] = mm_data
+         if mm_uuids is not None:
+@@ -225,8 +253,7 @@ class KimiK3Renderer(BaseRenderer[HfTokenizer]):
+         )
+ 
+         rendered_conversation = _normalize_k3_tool_messages(conversation)
+-        token_ids = await self._apply_chat_template_async(rendered_conversation, params)
+-        prompt = parse_dec_only_prompt(token_ids)
++        prompt = await self._render_async(rendered_conversation, params)
+         if mm_data is not None:
+             prompt["multi_modal_data"] = mm_data
+         if mm_uuids is not None:
+diff --git a/vllm/renderers/mistral.py b/vllm/renderers/mistral.py
+index 38d19b8ebee840b424fde08d8aec8d900342c91f..462a0742e440378dc85355bf231cb44f97f655b7 100644
+--- a/vllm/renderers/mistral.py
++++ b/vllm/renderers/mistral.py
+@@ -9,13 +9,13 @@ from vllm.entrypoints.chat_utils import (
+     parse_chat_messages_async,
+ )
+ from vllm.exceptions import VLLMValidationError
++from vllm.inputs import TokensPrompt
+ from vllm.logger import init_logger
+ from vllm.tokenizers.mistral import MistralTokenizer
+ from vllm.utils.async_utils import make_async
+ 
+ from .base import BaseRenderer
+ from .inputs import DictPrompt
+-from .inputs.preprocess import parse_dec_only_prompt
+ from .params import ChatParams
+ 
+ logger = init_logger(__name__)
+@@ -48,6 +48,33 @@ def safe_apply_chat_template(
+         raise
+ 
+ 
++def render_mistral_prompt(
++    tokenizer: MistralTokenizer,
++    messages: list[ChatCompletionMessageParam],
++    **kwargs,
++) -> TokensPrompt:
++    """The prompt mistral-common encodes, with the turn its generation
++    continues.
++
++    mistral-common writes no generation prompt: it closes every instruction
++    with [/INST], and a generation answers the last one -- after it come the
++    assistant's own output in that turn, the tool results that answer its
++    calls, and the final message a continuation continues. So the turn starts
++    at the last [/INST] it wrote, which request text cannot write, and no
++    earlier turn's [THINK] or [/THINK] can decide where the generation starts.
++    A conversation it closes no instruction in continues from its start.
++    """
++    from mistral_common.tokens.tokenizers.base import SpecialTokens
++
++    token_ids = safe_apply_chat_template(tokenizer, messages, **kwargs)
++    end_inst = tokenizer.tokenizer.get_special_token(SpecialTokens.end_inst)
++    start = max(
++        (index for index, token in enumerate(token_ids) if token == end_inst),
++        default=0,
++    )
++    return TokensPrompt(prompt_token_ids=token_ids, turn_token_ids=token_ids[start:])
++
++
+ class MistralRenderer(BaseRenderer[MistralTokenizer]):
+     def __init__(
+         self,
+@@ -56,9 +83,7 @@ class MistralRenderer(BaseRenderer[MistralTokenizer]):
+     ) -> None:
+         super().__init__(config, tokenizer)
+ 
+-        self._apply_chat_template_async = make_async(
+-            safe_apply_chat_template, executor=self._executor
+-        )
++        self._render_async = make_async(render_mistral_prompt, executor=self._executor)
+ 
+     def encode_request_text(self, text: str) -> list[int]:
+         # mistral-common encodes message text with no special token: Tekken
+@@ -81,13 +106,11 @@ class MistralRenderer(BaseRenderer[MistralTokenizer]):
+             mm_processor_kwargs=params.mm_processor_kwargs,
+         )
+ 
+-        prompt_raw = safe_apply_chat_template(
++        prompt = render_mistral_prompt(
+             tokenizer,
+             messages,
+             **params.get_apply_chat_template_kwargs(),
+         )
+-
+-        prompt = parse_dec_only_prompt(prompt_raw)
+         if mm_data is not None:
+             prompt["multi_modal_data"] = mm_data
+         if mm_uuids is not None:
+@@ -109,13 +132,11 @@ class MistralRenderer(BaseRenderer[MistralTokenizer]):
+             mm_processor_kwargs=params.mm_processor_kwargs,
+         )
+ 
+-        prompt_raw = await self._apply_chat_template_async(
++        prompt = await self._render_async(
+             tokenizer,
+             messages,
+             **params.get_apply_chat_template_kwargs(),
+         )
+-
+-        prompt = parse_dec_only_prompt(prompt_raw)
+         if mm_data is not None:
+             prompt["multi_modal_data"] = mm_data
+         if mm_uuids is not None:
+diff --git a/vllm/renderers/online_renderer.py b/vllm/renderers/online_renderer.py
+index 2c4e41541e30ae4d36829ca4584e7027591cde93..b35146e41c70549726d0b9dd8cc57412a20da875 100644
+--- a/vllm/renderers/online_renderer.py
++++ b/vllm/renderers/online_renderer.py
+@@ -25,7 +25,7 @@ from vllm.entrypoints.openai.parser.harmony_utils import (
+     build_harmony_preamble,
+     extract_instructions_from_messages,
+     parse_chat_inputs_to_harmony_messages,
+-    render_for_completion,
++    render_turn_for_completion,
+ )
+ from vllm.entrypoints.openai.responses.protocol import ResponsesRequest
+ from vllm.entrypoints.serve import create_error_response
+@@ -258,9 +258,13 @@ class OnlineRenderer:
+         # Add remaining conversation messages.
+         messages.extend(parse_chat_inputs_to_harmony_messages(chat_messages))
+ 
+-        # Render prompt token ids.
+-        prompt_token_ids = render_for_completion(messages)
+-        engine_input = tokens_input(prompt_token_ids, cache_salt=request.cache_salt)
++        # Render prompt token ids, and the turn the completion continues.
++        prompt_token_ids, turn_token_ids = render_turn_for_completion(messages)
++        engine_input = tokens_input(
++            prompt_token_ids,
++            cache_salt=request.cache_salt,
++            turn_token_ids=turn_token_ids,
++        )
+ 
+         return messages, [engine_input]
+ 
+diff --git a/vllm/renderers/template_authorship.py b/vllm/renderers/template_authorship.py
+index c407e84d54bd7ccd60869cecc9c6c52ab9ac5c2a..415f5b525fa83a6f8cdf1924264c1364609bdc26 100644
+--- a/vllm/renderers/template_authorship.py
++++ b/vllm/renderers/template_authorship.py
+@@ -151,6 +151,16 @@ class AuthoredText(str):
+             _slice_runs(self._runs, start, stop),
+         )
+ 
++    def rfind_written_by(self, sub: str, author: int) -> int:
++        """The index of the last occurrence of *sub* that *author* alone
++        wrote, or -1."""
++        end = len(self)
++        while (found := str.rfind(self, sub, 0, end)) >= 0:
++            if self.authors(found, found + len(sub)) == {author}:
++                return found
++            end = found + len(sub) - 1
++        return -1
++
+     def authors(self, start: int, stop: int) -> frozenset[int]:
+         """The authors of the characters in ``[start, stop)``."""
+         ends = self.__dict__.get("_ends")
+diff --git a/vllm/renderers/terratorch.py b/vllm/renderers/terratorch.py
+index c7b9eac57fee4d1623498c4de9b60109a26c627f..9e968a35337b85ccdaa34a707349fe671ce6709f 100644
+--- a/vllm/renderers/terratorch.py
++++ b/vllm/renderers/terratorch.py
+@@ -39,6 +39,9 @@ class TerratorchRenderer(BaseRenderer):
+         )
+ 
+         prompt = parse_dec_only_prompt([1])  # Dummy token IDs
++        # The prompt is one dummy id, whatever the chat holds, and continues
++        # no turn.
++        prompt["turn_token_ids"] = []
+         if mm_data is not None:
+             prompt["multi_modal_data"] = mm_data
+         if mm_uuids is not None:
+@@ -62,6 +65,7 @@ class TerratorchRenderer(BaseRenderer):
+         )
+ 
+         prompt = parse_dec_only_prompt([1])  # Dummy token IDs
++        prompt["turn_token_ids"] = []
+         if mm_data is not None:
+             prompt["multi_modal_data"] = mm_data
+         if mm_uuids is not None:
+diff --git a/vllm/tokenizers/deepseek_v32.py b/vllm/tokenizers/deepseek_v32.py
+index dd5e55980c0bf8b84e76085ddde1def7eeb2b6d7..2f3ebfa46b6061db655b132cd6ed0598be4d6311 100644
+--- a/vllm/tokenizers/deepseek_v32.py
++++ b/vllm/tokenizers/deepseek_v32.py
+@@ -9,6 +9,7 @@ from transformers import TokenizersBackend
+ from vllm.entrypoints.chat_utils import ChatCompletionMessageParam
+ from vllm.renderers.template_authorship import (
+     AuthoredText,
++    EncodedPrompt,
+     TemplateTokenEncoder,
+     written_by_request,
+ )
+@@ -62,14 +63,14 @@ def get_deepseek_v32_tokenizer(tokenizer: HfTokenizer) -> HfTokenizer:
+             prompt_str = encode_messages(messages, **encode_config)  # type: ignore
+ 
+             if kwargs.get("tokenize", True):
+-                ids = self.encode_rendered(prompt_str)
++                ids = self.encode_rendered(prompt_str).ids
+                 if kwargs.get("truncation") and kwargs.get("max_length") is not None:
+                     return ids[: kwargs["max_length"]]
+                 return ids
+ 
+             return prompt_str
+ 
+-        def encode_rendered(self, text: str) -> list[int]:
++        def encode_rendered(self, text: str) -> EncodedPrompt:
+             """The ids of a prompt this encoding rendered: only the encoding's
+             own text is matched against the added vocabulary, and the
+             request's text is encoded with none of it."""
+@@ -78,7 +79,7 @@ def get_deepseek_v32_tokenizer(tokenizer: HfTokenizer) -> HfTokenizer:
+                     "Only a prompt this encoding rendered, which records who "
+                     "wrote each character, is encoded as a rendered prompt."
+                 )
+-            return template_encoder().encode(text).ids
++            return template_encoder().encode(text)
+ 
+         def num_special_tokens_to_add(self) -> int:
+             return len(self.encode(""))
+diff --git a/vllm/tokenizers/deepseek_v4.py b/vllm/tokenizers/deepseek_v4.py
+index 0f0fac0da7c75436587af803dedfd8365e3ff261..ddc01fecf11ee027166b164ec87c80e7494e81a6 100644
+--- a/vllm/tokenizers/deepseek_v4.py
++++ b/vllm/tokenizers/deepseek_v4.py
+@@ -9,6 +9,7 @@ from transformers import TokenizersBackend
+ from vllm.entrypoints.chat_utils import ChatCompletionMessageParam
+ from vllm.renderers.template_authorship import (
+     AuthoredText,
++    EncodedPrompt,
+     TemplateTokenEncoder,
+     written_by_request,
+ )
+@@ -74,14 +75,14 @@ def get_deepseek_v4_tokenizer(tokenizer: HfTokenizer) -> HfTokenizer:
+             prompt_str = encode_messages(messages, **encode_config)  # type: ignore
+ 
+             if kwargs.get("tokenize", True):
+-                ids = self.encode_rendered(prompt_str)
++                ids = self.encode_rendered(prompt_str).ids
+                 if kwargs.get("truncation") and kwargs.get("max_length") is not None:
+                     return ids[: kwargs["max_length"]]
+                 return ids
+ 
+             return prompt_str
+ 
+-        def encode_rendered(self, text: str) -> list[int]:
++        def encode_rendered(self, text: str) -> EncodedPrompt:
+             """The ids of a prompt this encoding rendered: only the encoding's
+             own text is matched against the added vocabulary, and the
+             request's text is encoded with none of it."""
+@@ -90,7 +91,7 @@ def get_deepseek_v4_tokenizer(tokenizer: HfTokenizer) -> HfTokenizer:
+                     "Only a prompt this encoding rendered, which records who "
+                     "wrote each character, is encoded as a rendered prompt."
+                 )
+-            return template_encoder().encode(text).ids
++            return template_encoder().encode(text)
+ 
+         def num_special_tokens_to_add(self) -> int:
+             return len(self.encode(""))
