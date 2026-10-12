@@ -194,6 +194,7 @@ QWEN_ONE_ENGINE_PATCH_FILE="${PROJECT_DIR}/patches/vllm-qwen-format-is-served-as
 REVIEWED_TESTS_KV_DECLARATIONS_PATCH_FILE="${PROJECT_DIR}/patches/vllm-reviewed-tests-declare-their-kv-pool-and-line-of-work.patch"
 GENERATION_TURN_PATCH_FILE="${PROJECT_DIR}/patches/vllm-generation-starts-where-its-turn-leaves.patch"
 STRING_CONTENT_MEDIA_PATCH_FILE="${PROJECT_DIR}/patches/vllm-string-content-templates-serve-no-media.patch"
+REFUSALS_NAME_CAUSE_PATCH_FILE="${PROJECT_DIR}/patches/vllm-refusals-name-their-cause.patch"
 
 if [[ ! -f "${DEPLOYMENT_INPUT_MANIFEST}" || -L "${DEPLOYMENT_INPUT_MANIFEST}" ]]; then
   echo "Deployment-input manifest is missing or is not a regular non-symlink file." >&2
@@ -354,7 +355,8 @@ printf '%s  %s\n' \
   "${QWEN_ONE_ENGINE_PATCH_DIFF_SHA256}" "${QWEN_ONE_ENGINE_PATCH_FILE}" \
   "${REVIEWED_TESTS_KV_DECLARATIONS_PATCH_DIFF_SHA256}" "${REVIEWED_TESTS_KV_DECLARATIONS_PATCH_FILE}" \
   "${GENERATION_TURN_PATCH_DIFF_SHA256}" "${GENERATION_TURN_PATCH_FILE}" \
-  "${STRING_CONTENT_MEDIA_PATCH_DIFF_SHA256}" "${STRING_CONTENT_MEDIA_PATCH_FILE}" | \
+  "${STRING_CONTENT_MEDIA_PATCH_DIFF_SHA256}" "${STRING_CONTENT_MEDIA_PATCH_FILE}" \
+  "${REFUSALS_NAME_CAUSE_PATCH_DIFF_SHA256}" "${REFUSALS_NAME_CAUSE_PATCH_FILE}" | \
   sha256sum --check --strict
 
 printf '%s  %s\n' \
@@ -827,6 +829,12 @@ image_build_options=(
   --build-arg "STREAMING_PARSER_ENGINE_PATCHED_FILE_SHA256=${STREAMING_PARSER_ENGINE_PATCHED_FILE_SHA256}"
   --build-arg "TOKEN_ID_SCANNER_PATCHED_FILE_SHA256=${TOKEN_ID_SCANNER_PATCHED_FILE_SHA256}"
   --build-arg "ENGINE_PROTOCOL_PATCHED_FILE_SHA256=${ENGINE_PROTOCOL_PATCHED_FILE_SHA256}"
+  --build-arg "MISTRAL_RENDERER_PATCHED_FILE_SHA256=${MISTRAL_RENDERER_PATCHED_FILE_SHA256}"
+  --build-arg "MISTRAL_RENDERER_UPSTREAM_FILE_SHA256=${MISTRAL_RENDERER_UPSTREAM_FILE_SHA256}"
+  --build-arg "INKLING_RENDERER_PATCHED_FILE_SHA256=${INKLING_RENDERER_PATCHED_FILE_SHA256}"
+  --build-arg "INKLING_RENDERER_UPSTREAM_FILE_SHA256=${INKLING_RENDERER_UPSTREAM_FILE_SHA256}"
+  --build-arg "COHERE_RENDERER_PATCHED_FILE_SHA256=${COHERE_RENDERER_PATCHED_FILE_SHA256}"
+  --build-arg "COHERE_RENDERER_UPSTREAM_FILE_SHA256=${COHERE_RENDERER_UPSTREAM_FILE_SHA256}"
   --build-arg "PLATFORM_INTERFACE_PATCHED_FILE_SHA256=${PLATFORM_INTERFACE_PATCHED_FILE_SHA256}"
   --build-arg "PLATFORM_INTERFACE_UPSTREAM_FILE_SHA256=${PLATFORM_INTERFACE_UPSTREAM_FILE_SHA256}"
   --build-arg "LONGCAT_FLASH_NGRAM_MODEL_PATCHED_FILE_SHA256=${LONGCAT_FLASH_NGRAM_MODEL_PATCHED_FILE_SHA256}"
@@ -1344,6 +1352,9 @@ actual_installed_report="$(
     /usr/local/lib/python3.12/dist-packages/vllm/v1/engine/detokenizer.py \
     /usr/local/lib/python3.12/dist-packages/vllm/v1/core/sched/scheduler.py \
     /usr/local/lib/python3.12/dist-packages/vllm/v1/engine/async_llm.py \
+    /usr/local/lib/python3.12/dist-packages/vllm/renderers/mistral.py \
+    /usr/local/lib/python3.12/dist-packages/vllm/renderers/inkling.py \
+    /usr/local/lib/python3.12/dist-packages/vllm/renderers/cohere.py \
     /usr/local/lib/python3.12/dist-packages/vllm/platforms/interface.py \
     /usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/longcat_flash_ngram.py \
     /usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/registry.py \
@@ -1454,6 +1465,9 @@ expected_installed_report="$(printf '%s  %s\n' \
   "${V1_DETOKENIZER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/v1/engine/detokenizer.py \
   "${V1_SCHEDULER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/v1/core/sched/scheduler.py \
   "${ASYNC_LLM_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/v1/engine/async_llm.py \
+  "${MISTRAL_RENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/mistral.py \
+  "${INKLING_RENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/inkling.py \
+  "${COHERE_RENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/cohere.py \
   "${PLATFORM_INTERFACE_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/platforms/interface.py \
   "${LONGCAT_FLASH_NGRAM_MODEL_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/longcat_flash_ngram.py \
   "${MODEL_REGISTRY_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/registry.py \

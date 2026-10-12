@@ -1,0 +1,454 @@
+diff --git a/tests/entrypoints/multimodal/openai/chat_completion/test_video.py b/tests/entrypoints/multimodal/openai/chat_completion/test_video.py
+index eebc32a96b5b569a07659ba604d5f386b5453d6d..9b8dbcc9b948861c0adb1a5874bcabae22a2c1d8 100644
+--- a/tests/entrypoints/multimodal/openai/chat_completion/test_video.py
++++ b/tests/entrypoints/multimodal/openai/chat_completion/test_video.py
+@@ -261,8 +261,10 @@ async def test_error_on_invalid_video_url_type(
+         }
+     ]
+ 
+-    # video_url should be a dict {"url": "some url"}, not directly a string
+-    with pytest.raises(openai.BadRequestError):
++    # video_url should be a dict {"url": "some url"}, not directly a string;
++    # the Qwen3.8 image contract refuses the part by its type before its shape
++    # is read (stage qwen38-vision-runtime), so that is the 400 it meets.
++    with pytest.raises(openai.BadRequestError) as refusal:
+         _ = await client.chat.completions.create(
+             model=model_name,
+             messages=messages,
+@@ -270,6 +272,8 @@ async def test_error_on_invalid_video_url_type(
+             temperature=0.0,
+             extra_body={"kv_scope": str(uuid.uuid4())},
+         )
++    assert refusal.value.param == "type"
++    assert "Content part type 'video_url' is forbidden" in refusal.value.message
+ 
+ 
+ @VIDEO_PART_REFUSED
+diff --git a/tests/multimodal/media/test_unprocessable_entity_error.py b/tests/multimodal/media/test_unprocessable_entity_error.py
+index fb761ba6f8f6132a105a84521ef6a8c68efd2453..19256a3409f0196bda13eb80d4056b0a7b5219ac 100644
+--- a/tests/multimodal/media/test_unprocessable_entity_error.py
++++ b/tests/multimodal/media/test_unprocessable_entity_error.py
+@@ -53,3 +53,61 @@ class TestErrorResponse:
+ 
+         assert response.error.message == "Test error message"
+         assert response.error.code == 422
++
++    def test_an_unexpected_exception_is_a_500_that_names_its_type(self):
++        """An exception nothing types is one the server did not expect: its
++        type names what failed, which its message may omit or not state."""
++        for exc, message in (
++            (AssertionError(), "AssertionError"),
++            (KeyError("max_tokens"), "KeyError: 'max_tokens'"),
++            (RuntimeError("the reader failed"), "RuntimeError: the reader failed"),
++        ):
++            error = create_error_response(exc).error
++            assert (error.code, error.type, error.message) == (
++                500,
++                "InternalServerError",
++                message,
++            )
++
++    def test_a_typed_error_keeps_its_message_and_is_never_empty(self):
++        from vllm.entrypoints.openai.engine.protocol import GenerationError
++
++        error = create_error_response(GenerationError("Internal server error")).error
++        assert (error.code, error.message) == (500, "Internal server error")
++        error = create_error_response(VLLMUnprocessableEntityError("")).error
++        assert (error.code, error.message) == (422, "VLLMUnprocessableEntityError")
++
++    def test_request_refusals_are_typed_400s_naming_their_parameter(self):
++        """A refusal of what the request asked for is the caller's: a 400
++        naming the parameter, never the 500 an untyped exception is."""
++        from types import SimpleNamespace
++
++        import pytest
++        import torch
++
++        from vllm.entrypoints.openai.engine.protocol import get_logits_processors
++        from vllm.exceptions import VLLMValidationError
++        from vllm.renderers.hf import HfRenderer
++
++        refusals = []
++        for processors, pattern in (
++            (["any.processor"], None),
++            (["any.processor"], r"only\.this"),
++            (["no_such_module_anywhere.processor"], ".*"),
++        ):
++            with pytest.raises(VLLMValidationError) as refusal:
++                get_logits_processors(processors, pattern)
++            refusals.append(("logits_processors", refusal.value))
++        renderer = object.__new__(HfRenderer)
++        for enabled, embeds in ((False, torch.zeros(2, 4)), (True, torch.zeros(4))):
++            renderer.model_config = SimpleNamespace(enable_prompt_embeds=enabled)
++            with pytest.raises(VLLMValidationError) as refusal:
++                renderer._process_embeds({"prompt_embeds": embeds})
++            refusals.append(("prompt_embeds", refusal.value))
++        for parameter, exc in refusals:
++            error = create_error_response(exc).error
++            assert (error.code, error.type, error.param) == (
++                400,
++                "BadRequestError",
++                parameter,
++            ), str(exc)
+diff --git a/tests/renderers/test_cohere.py b/tests/renderers/test_cohere.py
+index 0ec2156d71d9ae932a860b6000411f8d18c6d21e..9cca8435f94b4963aa9c4e4f93d10a1ea5a3827f 100644
+--- a/tests/renderers/test_cohere.py
++++ b/tests/renderers/test_cohere.py
+@@ -19,6 +19,7 @@ from unittest.mock import Mock
+ 
+ import pytest
+ 
++from vllm.exceptions import VLLMValidationError
+ from vllm.renderers import ChatParams
+ from vllm.renderers.cohere import (
+     CohereRenderer,
+@@ -71,7 +72,7 @@ class TestRoleToMelody:
+     def test_unknown_roles_raise(self, role):
+         # Silently dropping unknown roles produces malformed prompts
+         # (the templates' role chain has no else branch).
+-        with pytest.raises(ValueError, match="Unsupported message role"):
++        with pytest.raises(VLLMValidationError, match="Unsupported message role"):
+             _role_to_melody(role)
+ 
+     def test_non_string_role_rejected(self):
+@@ -470,7 +471,7 @@ class TestBuildRenderConfig:
+         assert fmt == "cmd3"
+ 
+     def test_invalid_format_raises(self):
+-        with pytest.raises(ValueError, match="Invalid cohere_format"):
++        with pytest.raises(VLLMValidationError, match="Invalid cohere_format"):
+             _build_render_config(self._conv(), {"cohere_format": "cmd5"})  # type: ignore[arg-type]
+ 
+     def test_documents_converted(self):
+@@ -654,7 +655,7 @@ class TestBuildRenderConfig:
+         assert cfg["grounding"] == expected
+ 
+     def test_cmd4_grounding_rejects_unknown_value(self):
+-        with pytest.raises(ValueError, match="Unrecognized cmd4 grounding"):
++        with pytest.raises(VLLMValidationError, match="Unrecognized cmd4 grounding"):
+             _build_render_config(
+                 self._conv(),
+                 {"cohere_format": "cmd4", "grounding": "foobar"},
+@@ -722,7 +723,7 @@ class TestBuildRenderConfig:
+         # Silently dropping these keys would hide client misconfiguration,
+         # so we reject them loudly instead.
+         with pytest.raises(
+-            ValueError,
++            VLLMValidationError,
+             match=f"chat_template_kwargs.{cohere_only_key!r}",
+         ):
+             _build_render_config(
+@@ -811,6 +812,9 @@ class _MockVllmConfig:
+ 
+ @pytest.mark.asyncio
+ async def test_async_cohere_renderer_does_not_block_event_loop():
++    # The renderer is built on cohere_melody, which an image without it
++    # cannot construct.
++    pytest.importorskip("cohere_melody")
+     expected_prompt = "MOCK_RENDERED_PROMPT"
+ 
+     def slow_render(*_a, **_kw):
+diff --git a/vllm/entrypoints/openai/engine/protocol.py b/vllm/entrypoints/openai/engine/protocol.py
+index ec87db4eede52e35ddddceb96d5abdb0f86ed70c..c2944ce2d20b96809b0627bb01f83e91e1992612 100644
+--- a/vllm/entrypoints/openai/engine/protocol.py
++++ b/vllm/entrypoints/openai/engine/protocol.py
+@@ -437,16 +437,18 @@ def get_logits_processors(
+         for processor in processors:
+             qualname = processor if isinstance(processor, str) else processor.qualname
+             if not re.match(pattern, qualname):
+-                raise ValueError(
++                raise VLLMValidationError(
+                     f"Logits processor '{qualname}' is not allowed by this "
+                     "server. See --logits-processor-pattern engine argument "
+-                    "for more information."
++                    "for more information.",
++                    parameter="logits_processors",
+                 )
+             try:
+                 logits_processor = resolve_obj_by_qualname(qualname)
+             except Exception as e:
+-                raise ValueError(
+-                    f"Logits processor '{qualname}' could not be resolved: {e}"
++                raise VLLMValidationError(
++                    f"Logits processor '{qualname}' could not be resolved: {e}",
++                    parameter="logits_processors",
+                 ) from e
+             if isinstance(processor, LogitsProcessorConstructor):
+                 logits_processor = logits_processor(
+@@ -455,10 +457,11 @@ def get_logits_processors(
+             logits_processors.append(logits_processor)
+         return logits_processors
+     elif processors:
+-        raise ValueError(
++        raise VLLMValidationError(
+             "The `logits_processors` argument is not supported by this "
+             "server. See --logits-processor-pattern engine argument "
+-            "for more information."
++            "for more information.",
++            parameter="logits_processors",
+         )
+     return None
+ 
+diff --git a/vllm/entrypoints/serve/exception_handling/error_response.py b/vllm/entrypoints/serve/exception_handling/error_response.py
+index 908ebd3f66d1b646f29afe9a9b30b6f9e87715e8..5ae68dad75e69aa5f8c657e273f1b635f27f6da4 100644
+--- a/vllm/entrypoints/serve/exception_handling/error_response.py
++++ b/vllm/entrypoints/serve/exception_handling/error_response.py
+@@ -61,6 +61,7 @@ def create_error_response(
+             VLLMValidationError,
+         )
+ 
++        unexpected = False
+         if isinstance(exc, ToolCallRefusedError):
+             # An unprocessable-entity refusal named by the type its kind
+             # declares, so a caller can tell it from the others: the model's
+@@ -103,8 +104,17 @@ def create_error_response(
+             err_type = "InternalServerError"
+             status_code = HTTPStatus.INTERNAL_SERVER_ERROR
+             param = None
++            unexpected = True
+ 
+         message = str(exc)
++        if unexpected:
++            # An exception no branch above types is one the server did not
++            # expect, and its type is the name of what failed, which its
++            # message may not state (a KeyError's is the key alone) or may be
++            # empty (a bare assert).
++            message = f"{type(exc).__name__}: {message}" if message else type(exc).__name__
++        elif not message:
++            message = type(exc).__name__
+ 
+     return ErrorResponse(
+         error=ErrorInfo(
+diff --git a/vllm/renderers/base.py b/vllm/renderers/base.py
+index c2fd3a4edf60026613e721c04cf61a8024cc9775..881decdb1e8d5893ea9b6d6e20ffe45e4e7af85c 100644
+--- a/vllm/renderers/base.py
++++ b/vllm/renderers/base.py
+@@ -26,6 +26,7 @@ from vllm.inputs import (
+     embeds_input,
+     tokens_input,
+ )
++from vllm.exceptions import VLLMValidationError
+ from vllm.logger import init_logger
+ from vllm.multimodal import MULTIMODAL_REGISTRY as mm_registry
+ from vllm.multimodal.cache import BaseMultiModalProcessorCache
+@@ -866,8 +867,9 @@ class BaseRenderer(ABC, Generic[_T]):
+ 
+     def _process_embeds(self, prompt: EmbedsPrompt) -> EmbedsInput:
+         if not self.model_config.enable_prompt_embeds:
+-            raise ValueError(
+-                "You must set `--enable-prompt-embeds` to input `prompt_embeds`."
++            raise VLLMValidationError(
++                "You must set `--enable-prompt-embeds` to input `prompt_embeds`.",
++                parameter="prompt_embeds",
+             )
+ 
+         prompt_embeds = prompt["prompt_embeds"]
+@@ -880,7 +882,10 @@ class BaseRenderer(ABC, Generic[_T]):
+             prompt_embeds = prompt_embeds.squeeze(dim=0)
+ 
+         if prompt_embeds.ndim != 2:
+-            raise ValueError("prompt_embeds must be of shape (seq_len, hidden_size).")
++            raise VLLMValidationError(
++                "prompt_embeds must be of shape (seq_len, hidden_size).",
++                parameter="prompt_embeds",
++            )
+ 
+         # Tensors must be on CPU for serialization between processes
+         # in the MsgpackEncoder. Casting to CPU here ensures that there is no
+diff --git a/vllm/renderers/cohere.py b/vllm/renderers/cohere.py
+index d3bf9dbfd8cc3f17836383978f7ec5826ea58dc0..6ef3424c68228306d18e2dd373d618f70d535ffa 100644
+--- a/vllm/renderers/cohere.py
++++ b/vllm/renderers/cohere.py
+@@ -100,6 +100,7 @@ from vllm.entrypoints.chat_utils import (
+     parse_chat_messages,
+     parse_chat_messages_async,
+ )
++from vllm.exceptions import VLLMValidationError
+ from vllm.logger import init_logger
+ from vllm.tokenizers.hf import HfTokenizer
+ from vllm.utils.async_utils import make_async
+@@ -237,17 +238,18 @@ _CMD4_GROUNDING_FROM_MODE = {
+ def _normalize_cmd4_grounding(value: Any) -> str:
+     """Coerce a user-facing grounding/citation mode to melody's vocab.
+ 
+-    Raises ``ValueError`` rather than letting an unrecognized value
++    Raises ``VLLMValidationError`` rather than letting an unrecognized value
+     slip through to ``render_cmd4`` and surface as a generic
+     ``Invalid config: grounding`` from melody.
+     """
+     out = _CMD4_GROUNDING_FROM_MODE.get(value.lower())
+     if out is None:
+-        raise ValueError(
++        raise VLLMValidationError(
+             f"Unrecognized cmd4 grounding value: {value!r}. Expected one "
+             f"of ENABLED / DISABLED / FAST / ACCURATE / OFF (from "
+             f"citation_options.mode), or the direct melody values "
+-            f"enabled / disabled / unknown."
++            f"enabled / disabled / unknown.",
++            parameter="citation_options.mode",
+         )
+     return out
+ 
+@@ -276,9 +278,10 @@ def _role_to_melody(role: str) -> str:
+         return "system"
+     if role in _MELODY_ROLES:
+         return role
+-    raise ValueError(
++    raise VLLMValidationError(
+         f"Unsupported message role for the cohere renderer: {role!r}. "
+-        "Expected one of: system, developer, user, assistant, chatbot, tool."
++        "Expected one of: system, developer, user, assistant, chatbot, tool.",
++        parameter="messages",
+     )
+ 
+ 
+@@ -492,8 +495,9 @@ def _build_render_config(
+     """
+     fmt = chat_template_kwargs.get("cohere_format", _DEFAULT_FORMAT)
+     if fmt not in _VALID_FORMATS:
+-        raise ValueError(
+-            f"Invalid cohere_format={fmt!r}; expected one of {_VALID_FORMATS}"
++        raise VLLMValidationError(
++            f"Invalid cohere_format={fmt!r}; expected one of {_VALID_FORMATS}",
++            parameter="chat_template_kwargs.cohere_format",
+         )
+ 
+     # Reject Cohere-only inlets for raw Jinja source. These keys are
+@@ -502,11 +506,12 @@ def _build_render_config(
+     # ``--trust-request-chat-template`` guard applies uniformly.
+     for cohere_only_key in ("template_jinja", "template"):
+         if chat_template_kwargs.get(cohere_only_key) is not None:
+-            raise ValueError(
++            raise VLLMValidationError(
+                 f"chat_template_kwargs.{cohere_only_key!r} is not accepted "
+                 "in vLLM (it is a Cohere-only field); pass the template "
+                 "body via the standard 'chat_template' request field "
+-                "instead (requires --trust-request-chat-template)."
++                "instead (requires --trust-request-chat-template).",
++                parameter=f"chat_template_kwargs.{cohere_only_key}",
+             )
+ 
+     config: dict[str, Any] = {
+diff --git a/vllm/renderers/inkling.py b/vllm/renderers/inkling.py
+index 87eedfd69de4d0c34e130616da5d0e19f64b2d22..ddab11d2a8672f1775b3b99dc058de11aa911632 100644
+--- a/vllm/renderers/inkling.py
++++ b/vllm/renderers/inkling.py
+@@ -20,6 +20,7 @@ from vllm.entrypoints.chat_utils import (
+     parse_chat_messages,
+     parse_chat_messages_async,
+ )
++from vllm.exceptions import VLLMValidationError
+ from vllm.logger import init_logger
+ from vllm.tokenizers.hf import HfTokenizer
+ from vllm.utils.async_utils import make_async
+@@ -107,7 +108,10 @@ class InklingRenderer(BaseRenderer[HfTokenizer]):
+         kwargs = params.chat_template_kwargs or {}
+ 
+         if kwargs.get("continue_final_message"):
+-            raise ValueError("Inkling renderer does not support continue_final_message")
++            raise VLLMValidationError(
++                "Inkling renderer does not support continue_final_message",
++                parameter="continue_final_message",
++            )
+ 
+         reasoning_effort = _resolve_reasoning_effort(kwargs.get("reasoning_effort"))
+ 
+@@ -122,14 +126,15 @@ class InklingRenderer(BaseRenderer[HfTokenizer]):
+                 tools=kwargs.get("tools"),
+                 reasoning_effort=reasoning_effort,
+             )
+-        except ValueError:
+-            raise
+-        except (TypeError, KeyError) as e:
+-            # Malformed request content; surface as a request error.
+-            raise ValueError(str(e)) from e
+-        except Exception as e:
++        except (ValueError, TypeError, KeyError) as e:
++            # The encoder refuses content it cannot render -- a part, a role
++            # or a reasoning effort the format has no form for -- with a
++            # ValueError, and malformed content fails it with a TypeError or
++            # a KeyError: each is the request's.
++            raise VLLMValidationError(str(e), parameter="messages") from e
++        except Exception:
+             logger.exception("Error while rendering Inkling chat messages")
+-            raise ValueError(str(e)) from e
++            raise
+ 
+     def render_messages(
+         self,
+diff --git a/vllm/renderers/mistral.py b/vllm/renderers/mistral.py
+index da2275afc6c1bb175d246cd5e8dfb17e39a66c60..8becbc4fd4e6888de1a0057ee7fba93e03ad687e 100644
+--- a/vllm/renderers/mistral.py
++++ b/vllm/renderers/mistral.py
+@@ -8,6 +8,7 @@ from vllm.entrypoints.chat_utils import (
+     parse_chat_messages,
+     parse_chat_messages_async,
+ )
++from vllm.exceptions import VLLMValidationError
+ from vllm.logger import init_logger
+ from vllm.tokenizers.mistral import MistralTokenizer
+ from vllm.utils.async_utils import make_async
+@@ -29,22 +30,22 @@ def safe_apply_chat_template(
+ 
+     try:
+         return tokenizer.apply_chat_template(messages, **kwargs)
+-    # mistral-common uses assert statements to stop processing of input
+-    # if input does not comply with the expected format.
+-    # We convert those assertion errors to ValueErrors so they can be
+-    # properly caught in the preprocessing_input step
++    # mistral-common uses assert statements, and its own exceptions, to stop
++    # processing of input that does not comply with the expected format:
++    # those are the request's.
+     except (AssertionError, MistralCommonException) as e:
+-        raise ValueError(str(e)) from e
++        raise VLLMValidationError(str(e), parameter="messages") from e
+ 
+     # External library exceptions can sometimes occur despite the framework's
+-    # internal exception management capabilities.
+-    except Exception as e:
++    # internal exception management capabilities; one is the server's, and
++    # keeps its type.
++    except Exception:
+         # Log and report any library-related exceptions for further
+         # investigation.
+         logger.exception(
+             "An error occurred in `mistral_common` while applying chat template"
+         )
+-        raise ValueError(str(e)) from e
++        raise
+ 
+ 
+ class MistralRenderer(BaseRenderer[MistralTokenizer]):
+diff --git a/vllm/renderers/online_renderer.py b/vllm/renderers/online_renderer.py
+index ee52b512124ba98021bc91f5b6ac05fef2964618..2c4e41541e30ae4d36829ca4584e7027591cde93 100644
+--- a/vllm/renderers/online_renderer.py
++++ b/vllm/renderers/online_renderer.py
+@@ -241,7 +241,10 @@ class OnlineRenderer:
+         assert not self.supports_browsing
+         assert not self.supports_code_interpreter
+         if (reasoning_effort := request.reasoning_effort) == "none":
+-            raise ValueError(f"Harmony does not support {reasoning_effort=}")
++            raise VLLMValidationError(
++                f"Harmony does not support {reasoning_effort=}",
++                parameter="reasoning_effort",
++            )
+         tools = request.tools if should_include_tools else None
+         messages.extend(
+             build_harmony_preamble(
+diff --git a/vllm/sampling_params.py b/vllm/sampling_params.py
+index 7aefc3556d295c2af8d06974b0e22c835de88529..06e56641ba23738ddf2772c4954e254aebdcbb32 100644
+--- a/vllm/sampling_params.py
++++ b/vllm/sampling_params.py
+@@ -1042,9 +1042,10 @@ class SamplingParams(
+             speculative_config.enable_adaptive_verification
+             and self.num_logprobs is not None
+         ):
+-            raise ValueError(
++            raise VLLMValidationError(
+                 "Output logprobs are not supported with DSpark confidence-based "
+-                "verification."
++                "verification.",
++                parameter="logprobs",
+             )
+ 
+         # Some sampling parameters are not yet compatible with spec decoding.

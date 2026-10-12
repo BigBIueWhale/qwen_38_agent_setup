@@ -553,6 +553,21 @@ RUN printf '%s  %s\n' \
   "${PLATFORM_INTERFACE_UPSTREAM_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/platforms/interface.py \
   | sha256sum --check --strict
 
+ARG COHERE_RENDERER_UPSTREAM_FILE_SHA256
+RUN printf '%s  %s\n' \
+  "${COHERE_RENDERER_UPSTREAM_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/cohere.py \
+  | sha256sum --check --strict
+
+ARG INKLING_RENDERER_UPSTREAM_FILE_SHA256
+RUN printf '%s  %s\n' \
+  "${INKLING_RENDERER_UPSTREAM_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/inkling.py \
+  | sha256sum --check --strict
+
+ARG MISTRAL_RENDERER_UPSTREAM_FILE_SHA256
+RUN printf '%s  %s\n' \
+  "${MISTRAL_RENDERER_UPSTREAM_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/mistral.py \
+  | sha256sum --check --strict
+
 FROM upstream-verifier AS runtime
 ARG HF_RENDERER_PATCHED_FILE_SHA256
 ARG TEMPLATE_AUTHORSHIP_PATCHED_FILE_SHA256
@@ -573,6 +588,9 @@ ARG V1_OUTPUT_PROCESSOR_PATCHED_FILE_SHA256
 ARG V1_DETOKENIZER_PATCHED_FILE_SHA256
 ARG V1_SCHEDULER_PATCHED_FILE_SHA256
 ARG ASYNC_LLM_PATCHED_FILE_SHA256
+ARG MISTRAL_RENDERER_PATCHED_FILE_SHA256
+ARG INKLING_RENDERER_PATCHED_FILE_SHA256
+ARG COHERE_RENDERER_PATCHED_FILE_SHA256
 ARG PLATFORM_INTERFACE_PATCHED_FILE_SHA256
 ARG LONGCAT_FLASH_NGRAM_MODEL_PATCHED_FILE_SHA256
 ARG MODEL_REGISTRY_PATCHED_FILE_SHA256
@@ -1239,6 +1257,18 @@ RUN printf '%s  %s\n' \
 COPY --chmod=0644 vllm/vllm/platforms/interface.py /usr/local/lib/python3.12/dist-packages/vllm/platforms/interface.py
 RUN printf '%s  %s\n' \
   "${PLATFORM_INTERFACE_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/platforms/interface.py \
+  | sha256sum --check --strict
+COPY --chmod=0644 vllm/vllm/renderers/cohere.py /usr/local/lib/python3.12/dist-packages/vllm/renderers/cohere.py
+RUN printf '%s  %s\n' \
+  "${COHERE_RENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/cohere.py \
+  | sha256sum --check --strict
+COPY --chmod=0644 vllm/vllm/renderers/inkling.py /usr/local/lib/python3.12/dist-packages/vllm/renderers/inkling.py
+RUN printf '%s  %s\n' \
+  "${INKLING_RENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/inkling.py \
+  | sha256sum --check --strict
+COPY --chmod=0644 vllm/vllm/renderers/mistral.py /usr/local/lib/python3.12/dist-packages/vllm/renderers/mistral.py
+RUN printf '%s  %s\n' \
+  "${MISTRAL_RENDERER_PATCHED_FILE_SHA256}" /usr/local/lib/python3.12/dist-packages/vllm/renderers/mistral.py \
   | sha256sum --check --strict
 COPY --chmod=0644 chat_template.jinja /opt/qwen38/chat_template.jinja
 COPY --chmod=0644 scripts/phase_budget_unit.py /opt/qwen38/phase_budget_unit.py

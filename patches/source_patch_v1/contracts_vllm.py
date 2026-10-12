@@ -6271,6 +6271,82 @@ def _validate_string_content_media_after(state: State) -> None:
     ), label=label)
 
 
+_TYPED_REQUEST_REFUSALS = (
+    ("vllm/entrypoints/openai/engine/protocol.py", "get_logits_processors", 'parameter="logits_processors"'),
+    ("vllm/renderers/online_renderer.py", "OnlineRenderer._make_request_with_harmony", 'parameter="reasoning_effort"'),
+    ("vllm/renderers/base.py", "BaseRenderer._process_embeds", 'parameter="prompt_embeds"'),
+    ("vllm/sampling_params.py", "SamplingParams._validate_spec_decode", 'parameter="logprobs"'),
+    ("vllm/renderers/mistral.py", "safe_apply_chat_template", 'parameter="messages"'),
+    ("vllm/renderers/inkling.py", "InklingRenderer._render", 'parameter="messages"'),
+    ("vllm/renderers/cohere.py", "_normalize_cmd4_grounding", 'parameter="citation_options.mode"'),
+    ("vllm/renderers/cohere.py", "_role_to_melody", 'parameter="messages"'),
+    ("vllm/renderers/cohere.py", "_build_render_config", 'parameter="chat_template_kwargs.cohere_format"'),
+)
+
+
+def _validate_refusals_name_their_cause_before(state: State) -> None:
+    label = "Refusals name their cause precondition"
+    errors = "vllm/entrypoints/serve/exception_handling/error_response.py"
+    forbid_text(state, errors, "unexpected = True", label=label)
+    _require_in_symbol(state, "vllm/entrypoints/openai/engine/protocol.py",
+                       "get_logits_processors", ("raise ValueError(",), label=label)
+
+
+def _validate_refusals_name_their_cause_after(state: State) -> None:
+    label = "Refusals name their cause result"
+    # An exception nothing types is the server's, and its 500 names its type,
+    # which its message may omit (a bare assert) or not state (a KeyError's
+    # key); no error is ever an empty message.
+    errors = "vllm/entrypoints/serve/exception_handling/error_response.py"
+    _require_in_symbol(state, errors, "create_error_response", (
+        "unexpected = False",
+        "unexpected = True",
+        'message = f"{type(exc).__name__}: {message}" if message else type(exc).__name__',
+        "elif not message:\n            message = type(exc).__name__",
+    ), label=label)
+    # A refusal of what the request asked for is the caller's: a typed 400
+    # naming its parameter, never the 500 an untyped exception is.
+    for path, qualname, parameter in _TYPED_REQUEST_REFUSALS:
+        source = _require_in_symbol(state, path, qualname, (
+            "raise VLLMValidationError(", parameter,
+        ), label=label)
+        _require(
+            "raise ValueError(" not in source,
+            f"{label}: {path}:{qualname} refuses a request with an untyped ValueError",
+        )
+    # A library failure stays the server's, with its own type.
+    for path, qualname in (("vllm/renderers/mistral.py", "safe_apply_chat_template"),
+                           ("vllm/renderers/inkling.py", "InklingRenderer._render")):
+        handlers = [
+            node for node in ast.walk(_find_symbol(state, path, qualname, label=label))
+            if isinstance(node, ast.ExceptHandler)
+            and isinstance(node.type, ast.Name) and node.type.id == "Exception"
+        ]
+        _require(
+            len(handlers) == 1
+            and isinstance(handlers[0].body[-1], ast.Raise)
+            and handlers[0].body[-1].exc is None,
+            f"{label}: {path}:{qualname} must end its one Exception handler by "
+            "raising the library's own exception",
+        )
+    require_python_symbols(state, "tests/multimodal/media/test_unprocessable_entity_error.py", {
+        "TestErrorResponse.test_an_unexpected_exception_is_a_500_that_names_its_type": ("self",),
+        "TestErrorResponse.test_a_typed_error_keeps_its_message_and_is_never_empty": ("self",),
+        "TestErrorResponse.test_request_refusals_are_typed_400s_naming_their_parameter": ("self",),
+    }, label=label)
+    cohere = "tests/renderers/test_cohere.py"
+    require_text(state, cohere, "pytest.raises(VLLMValidationError, match=", count=3, label=label)
+    require_text(state, cohere, "            VLLMValidationError,\n            match=f\"chat_template_kwargs.", label=label)
+    forbid_text(state, cohere, "pytest.raises(ValueError", label=label)
+    # The video URL type test meets the part-type refusal before the shape it
+    # names is read, and says so.
+    _require_in_symbol(state, "tests/entrypoints/multimodal/openai/chat_completion/test_video.py",
+                       "test_error_on_invalid_video_url_type", (
+        'assert refusal.value.param == "type"',
+        "Content part type 'video_url' is forbidden",
+    ), label=label)
+
+
 CONTRACTS: Mapping[str, SemanticContract] = {
     "qwen-repeated-parameter-refusal": SemanticContract(
         rationale=(
@@ -7917,5 +7993,30 @@ CONTRACTS: Mapping[str, SemanticContract] = {
         ),
         validate_before=_validate_string_content_media_before,
         validate_after=_validate_string_content_media_after,
+    ),
+    "refusals-name-their-cause": SemanticContract(
+        rationale=(
+            "An exception nothing types reached the client as a 500 whose "
+            "message was str(exc): empty for a bare assert, the key alone for a "
+            "KeyError, so a server failure named nothing. Its 500 now names the "
+            "exception's type, and no error is an empty message. Raw request "
+            "refusals reached the same 500, since this tree types request "
+            "causes at their producers (precise-request-errors): a logits "
+            "processor the server does not allow or cannot resolve, Harmony's "
+            "unsupported reasoning effort, prompt_embeds without "
+            "--enable-prompt-embeds or of the wrong shape, logprobs under "
+            "DSpark verification, and request content the Cohere, Mistral and "
+            "Inkling renderers cannot render. Each is now a VLLMValidationError, "
+            "a 400 naming its parameter, and a library failure inside a "
+            "renderer keeps its own type rather than becoming a ValueError. The "
+            "video URL type test met the part-type refusal before the shape it "
+            "names, and now asserts that refusal."
+        ),
+        removal_condition=(
+            "Remove when pinned upstream names an unexpected exception's type in "
+            "its 500 and raises these request refusals as VLLMValidationError."
+        ),
+        validate_before=_validate_refusals_name_their_cause_before,
+        validate_after=_validate_refusals_name_their_cause_after,
     ),
 }
