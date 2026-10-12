@@ -196,6 +196,7 @@ GENERATION_TURN_PATCH_FILE="${PROJECT_DIR}/patches/vllm-generation-starts-where-
 STRING_CONTENT_MEDIA_PATCH_FILE="${PROJECT_DIR}/patches/vllm-string-content-templates-serve-no-media.patch"
 REFUSALS_NAME_CAUSE_PATCH_FILE="${PROJECT_DIR}/patches/vllm-refusals-name-their-cause.patch"
 HARMONY_REAL_READER_PATCH_FILE="${PROJECT_DIR}/patches/vllm-harmony-tests-read-with-the-real-reader.patch"
+HARMONY_FLUSH_PATCH_FILE="${PROJECT_DIR}/patches/vllm-harmony-ends-a-generation-as-its-reader-reads-it.patch"
 
 if [[ ! -f "${DEPLOYMENT_INPUT_MANIFEST}" || -L "${DEPLOYMENT_INPUT_MANIFEST}" ]]; then
   echo "Deployment-input manifest is missing or is not a regular non-symlink file." >&2
@@ -358,7 +359,8 @@ printf '%s  %s\n' \
   "${GENERATION_TURN_PATCH_DIFF_SHA256}" "${GENERATION_TURN_PATCH_FILE}" \
   "${STRING_CONTENT_MEDIA_PATCH_DIFF_SHA256}" "${STRING_CONTENT_MEDIA_PATCH_FILE}" \
   "${REFUSALS_NAME_CAUSE_PATCH_DIFF_SHA256}" "${REFUSALS_NAME_CAUSE_PATCH_FILE}" \
-  "${HARMONY_REAL_READER_PATCH_DIFF_SHA256}" "${HARMONY_REAL_READER_PATCH_FILE}" | \
+  "${HARMONY_REAL_READER_PATCH_DIFF_SHA256}" "${HARMONY_REAL_READER_PATCH_FILE}" \
+  "${HARMONY_FLUSH_PATCH_DIFF_SHA256}" "${HARMONY_FLUSH_PATCH_FILE}" | \
   sha256sum --check --strict
 
 printf '%s  %s\n' \

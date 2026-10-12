@@ -1,0 +1,197 @@
+diff --git a/tests/parser/engine/test_parser_engine.py b/tests/parser/engine/test_parser_engine.py
+index 33cf025359249008c81878f9aa8d014508033b4b..8f7523ebc44cec9ab1257229decc133a87fe21b8 100644
+--- a/tests/parser/engine/test_parser_engine.py
++++ b/tests/parser/engine/test_parser_engine.py
+@@ -969,12 +969,30 @@ def _harmony_parser() -> HarmonyParser:
+     parser._parser = None
+     parser._next_tool_call_index = 0
+     parser._num_processed_messages = 0
+-    parser._current_message_tokens = []
+     parser._reasoning_parser = object()
+     parser._tool_parser = object()
+     return parser
+ 
+ 
++def _parse_whole(ids: list[int]):
++    return _harmony_parser().parse_output(
++        "",
++        _make_delegating_request(),
++        prompt_token_ids=[],
++        finish_reason="length",
++        stop_reason=None,
++        model_output_token_ids=ids,
++    )
++
++
++def _stream(ids: list[int], cut: int):
++    parser = _harmony_parser()
++    request = _make_delegating_request()
++    first = parser.parse_delta("", ids[:cut], request, [], finished=False)
++    last = parser.parse_delta("", ids[cut:], request, [], finished=True)
++    return first, last
++
++
+ def test_a_harmony_generation_its_reader_refuses_goes_back_to_its_author():
+     """Harmony's reader refuses a token the format does not allow where it
+     stands. The generation is the model's and the server did not fail, so the
+@@ -1009,6 +1027,54 @@ def test_a_harmony_generation_its_reader_refuses_goes_back_to_its_author():
+         stream.parse_delta("", ids[-1:], request, [], finished=True)
+ 
+ 
++def test_a_harmony_generation_cut_inside_a_header_returns_no_message_and_no_markup():
++    """A generation stopped inside a message's header holds no text of that
++    message: the reader refuses the end there, and the parse returns the
++    messages before it and nothing of the header, on a whole parse and a
++    stream alike -- never the header's markup as the model's answer."""
++    ids = _harmony_ids(
++        "<|channel|>analysis<|message|>Think.<|end|><|start|>assistant<|channel|>fin"
++    )
++    assert _parse_whole(ids) == ("Think.", None, None)
++    first, last = _stream(ids, len(_harmony_ids("<|channel|>analysis<|message|>Think.")))
++    assert (first.reasoning, first.content) == ("Think.", None)
++    assert last is None
++
++
++@pytest.mark.parametrize(
++    ("text", "parsed"),
++    [
++        ("<|channel|>analysis<|message|>The user wants 2 plus 3", ("The user wants 2 plus 3", None, None)),
++        ("<|channel|>final<|message|>The answer is", (None, "The answer is", None)),
++    ],
++)
++def test_a_harmony_generation_cut_inside_a_message_returns_it_in_its_channel(text, parsed):
++    """A generation stopped inside a message's text returns that text as far
++    as it was written, in the channel it was written in; a stream sent it as
++    it came and sends nothing more at the end."""
++    ids = _harmony_ids(text)
++    assert _parse_whole(ids) == parsed
++    sent = "".join(
++        (delta.reasoning or "") + (delta.content or "")
++        for delta in _stream(ids, len(ids) - 1)
++        if delta is not None
++    )
++    assert sent == parsed[0] or sent == parsed[1]
++
++
++def test_a_harmony_call_cut_inside_its_arguments_returns_them_as_far_as_written():
++    """A call the generation stopped inside of keeps its arguments as written,
++    the diagnostic prefix a length terminal leaves, never content."""
++    ids = _harmony_ids(
++        '<|channel|>commentary to=functions.get_weather <|constrain|>json<|message|>{"city": "Par'
++    )
++    reasoning, content, calls = _parse_whole(ids)
++    assert (reasoning, content) == (None, None)
++    assert [(call.name, call.arguments) for call in calls] == [
++        ("get_weather", '{"city": "Par')
++    ]
++
++
+ class TestAdapterFinishOnStreamEnd:
+     """Engine adapters must flush buffered text when streaming ends.
+ 
+diff --git a/vllm/parser/harmony.py b/vllm/parser/harmony.py
+index f603fe5d17064d1450d917461684137b57595a8c..f33df78d388f4df4d0e37e1682f2ba348a8607ff 100644
+--- a/vllm/parser/harmony.py
++++ b/vllm/parser/harmony.py
+@@ -9,7 +9,7 @@ from dataclasses import dataclass, replace
+ from enum import Enum, auto
+ from typing import TYPE_CHECKING, NamedTuple
+ 
+-from openai_harmony import HarmonyError, Message, Role
++from openai_harmony import HarmonyError
+ from xgrammar import StructuralTag
+ from xgrammar.openai_tool_call_schema import BuiltinToolParam, FunctionToolParam
+ from xgrammar.structural_tag import (
+@@ -43,7 +43,6 @@ from vllm.entrypoints.openai.parser.harmony_utils import (
+ )
+ from vllm.entrypoints.openai.responses.protocol import ResponsesRequest
+ from vllm.exceptions import VLLMUnprocessableEntityError
+-from vllm.logger import init_logger
+ from vllm.parser.abstract_parser import DelegatingParser, Parser
+ from vllm.reasoning.gptoss_reasoning_parser import GptOssReasoningParser
+ from vllm.sampling_params import StructuredOutputsParams
+@@ -58,9 +57,6 @@ if TYPE_CHECKING:
+     from openai_harmony import Message, StreamableParser
+ 
+ 
+-logger = init_logger(__name__)
+-
+-
+ class _SegmentType(Enum):
+     TOOL = auto()
+     REASONING = auto()
+@@ -115,9 +111,6 @@ class HarmonyParser(DelegatingParser):
+         self._next_tool_call_index = 0
+         self._num_processed_messages = 0
+ 
+-        # For error recovery
+-        self._current_message_tokens: list[int] = []
+-
+     @property
+     def _harmony_parser(self) -> StreamableParser:
+         """Lazily initializes the Harmony parser."""
+@@ -136,33 +129,32 @@ class HarmonyParser(DelegatingParser):
+ 
+     def flush(self) -> list[Segment]:
+         segments: list[Segment] = []
++        # The reader completes a message the generation ended inside of, in
++        # the channel and to the recipient it was written in, as far as it was
++        # written -- a generation stopped at its token limit or a stop string
++        # before the model ended it. It refuses the end only inside a message's
++        # header, before the message holds any text: the generation stopped
++        # before the model finished saying which message comes next, so there
++        # is no message to return, and the header the model began is structure,
++        # not text. A refusal of an end while the reader holds text is a reader
++        # this parser does not know, and fails as the server's.
++        held = self._harmony_parser.current_content
+         try:
+             self._harmony_parser.process_eos()
+             msg = self._poll_completed_message()
+-        except HarmonyError:
+-            logger.warning(
+-                "Harmony parser ended in a non-terminal state; returning the "
+-                "recovered raw output."
+-            )
+-
+-            final_channel = "final"
+-            text = self.model_tokenizer.decode(self._current_message_tokens)
+-            segments.append(
+-                Segment(
+-                    channel=final_channel,
+-                    recipient=None,
+-                    delta=text,
+-                    completed_message=None,
+-                )
+-            )
+-            msg = Message.from_role_and_content(Role.ASSISTANT, text).with_channel(
+-                final_channel
+-            )
++        except HarmonyError as exc:
++            if held:
++                raise RuntimeError(
++                    "Harmony's reader refused the end of a generation while "
++                    f"holding {len(held)} characters of an unfinished message "
++                    f"({exc}), which it completes in every version this server "
++                    "was built against."
++                ) from exc
++            msg = None
+ 
+         # Reset to the initial assistant-parser state for the next turn.
+         self._parser = None
+         self._num_processed_messages = 0
+-        self._current_message_tokens.clear()
+ 
+         if msg is None:
+             return segments
+@@ -367,11 +359,6 @@ class HarmonyParser(DelegatingParser):
+             delta = self._harmony_parser.last_content_delta or ""
+             completed_message = self._poll_completed_message()
+ 
+-            if completed_message is not None:
+-                self._current_message_tokens.clear()
+-            else:
+-                self._current_message_tokens.append(token_id)
+-
+             if channel == "analysis" or (
+                 channel == "commentary" and recipient is not None
+             ):

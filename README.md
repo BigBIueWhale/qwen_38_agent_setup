@@ -498,6 +498,7 @@ It is intentionally reconstructed by the ordered, reviewed semantic transformati
 | patches/vllm-string-content-templates-serve-no-media.patch | 80dd159fec8c7ee2967353186d0b4adf71bd95fbdcb10babd88fcaa83f9449f6 |
 | patches/vllm-refusals-name-their-cause.patch | a8905940a03e9878c5556f58cf76fb082d072e3ea1f1a248576748ddf445ef47 |
 | patches/vllm-harmony-tests-read-with-the-real-reader.patch | 52bddd35cbe0fbb2ecfc68eaca1e1c4aed67e11f94967ab747bd9bf6eb7f8ead |
+| patches/vllm-harmony-ends-a-generation-as-its-reader-reads-it.patch | 0f276823f884db57842d8400d4b2e8df9cc693fe678e4f6e1294f139530a1a14 |
 
 The reconstructed tree's runtime-source and test changes, new files and
 deletions are counted by ./scripts/build-vllm.sh check, which derives and prints
@@ -556,7 +557,7 @@ Pinned build inputs and products:
 | Immutable base tag | qwen38-vllm:main-9df9b0b |
 | Immutable base ID | sha256:fa4a002a88b7043a1a89966dea8a500fe9696f84e75730d9da916f916048d401 |
 | Runtime Dockerfile SHA-256 | 863359c517e16443b7cb8b0c329cedc793681d6107ade2f22edd33c68e98d783 |
-| Build verifier SHA-256 | 551b1382266e02a5d614d02d41bb53a4e8cf40f8422c3249f657af07e73bff40 |
+| Build verifier SHA-256 | e4c06120ad48208bc5f9bf91e41a9f410d0bfbee089e3f27b8aa00ac555fe307 |
 | Runtime validator SHA-256 | f8287e3ce2ab908bb415d7dd0f112548c65e8e86131efa188a2421a9d8f0c2e7 |
 
 The runtime image's profile, tag and archive name, which every release advances

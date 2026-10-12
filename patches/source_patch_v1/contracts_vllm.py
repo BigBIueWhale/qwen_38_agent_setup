@@ -6374,6 +6374,34 @@ def _validate_harmony_real_reader_after(state: State) -> None:
     ), label=label)
 
 
+def _validate_harmony_flush_before(state: State) -> None:
+    require_text(state, "vllm/parser/harmony.py", "recovered raw output",
+                 label="Harmony end of generation precondition")
+
+
+def _validate_harmony_flush_after(state: State) -> None:
+    label = "Harmony end of generation result"
+    # The reader completes a message the generation ended inside of, in its own
+    # channel; it refuses the end only inside a header, where no text exists, so
+    # nothing is returned for it, and a refusal while it holds text is the
+    # server's. Nothing re-sends a streamed message or returns markup as text.
+    harmony = "vllm/parser/harmony.py"
+    _require_in_symbol(state, harmony, "HarmonyParser.flush", (
+        "held = self._harmony_parser.current_content",
+        "except HarmonyError as exc:",
+        "if held:",
+        "raise RuntimeError(",
+        "msg = None",
+    ), label=label)
+    for retired in ("_current_message_tokens", "recovered raw output", 'final_channel = "final"'):
+        forbid_text(state, harmony, retired, label=label)
+    require_python_symbols(state, "tests/parser/engine/test_parser_engine.py", {
+        "test_a_harmony_generation_cut_inside_a_header_returns_no_message_and_no_markup": (),
+        "test_a_harmony_generation_cut_inside_a_message_returns_it_in_its_channel": ("text", "parsed"),
+        "test_a_harmony_call_cut_inside_its_arguments_returns_them_as_far_as_written": (),
+    }, label=label)
+
+
 CONTRACTS: Mapping[str, SemanticContract] = {
     "qwen-repeated-parameter-refusal": SemanticContract(
         rationale=(
@@ -8064,5 +8092,27 @@ CONTRACTS: Mapping[str, SemanticContract] = {
         ),
         validate_before=_validate_harmony_real_reader_before,
         validate_after=_validate_harmony_real_reader_after,
+    ),
+    "harmony-ends-a-generation-as-its-reader-reads-it": SemanticContract(
+        rationale=(
+            "Upstream's flush returned, when the reader refused the end of a "
+            "generation, the tokens since the last completed message decoded as "
+            "text on the final channel. With the real reader that happens only "
+            "when the generation stopped inside a message's header -- a token "
+            "limit or a stop string after <|start|>assistant -- so the model's "
+            "header markup became its answer's content, and a stream sent it as "
+            "a content delta; a generation stopped inside a message's text the "
+            "reader completes in its own channel, and a token it refuses "
+            "mid-stream is already the model's 422. The cut header now returns "
+            "no message, and a refusal of an end while the reader holds text, "
+            "which the reader this server is built against never makes, fails as "
+            "the server's."
+        ),
+        removal_condition=(
+            "Remove when pinned upstream's flush returns no text for a "
+            "generation that ended inside a header."
+        ),
+        validate_before=_validate_harmony_flush_before,
+        validate_after=_validate_harmony_flush_after,
     ),
 }
