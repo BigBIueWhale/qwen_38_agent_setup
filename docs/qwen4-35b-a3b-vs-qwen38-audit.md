@@ -1,8 +1,6 @@
 # Qwen4-35B-A3B versus the Qwen3.8-27B deployment: what it solves, what it does not
 
-Status: **in progress** — this report is built up section by section while the
-investigation runs. Sections marked *(pending)* are not yet written; nothing in a
-written section is a placeholder.
+Status: complete as of 2026-12-07. The bottom lines are in §7.
 
 Date of investigation: 2026-12-07. Every claim below cites the file or source it
 was read from. "Derived" means computed from shapes/config by arithmetic, not
@@ -17,6 +15,12 @@ run on an RTX 5090.
 | `Qwen/Qwen4-35B-A3B-FP8` (HF) | `4d35041fcd017a5608bd83bb65388757919d029c` | same files; `quantization_config`; all 33 safetensors headers |
 | `vllm-project/vllm` `main` | `a43016526df7be761f82ed02cb6a0cfaf0d52264` (2026-12-06) | `vllm/models/qwen4_exp/**`, `vllm/renderers/qwen4.py`, `vllm/parser/qwen4.py`, `vllm/tool_parsers/qwen4_engine_tool_parser.py`, `vllm/v1/hisparse/**`, `vllm/config/{attention,engram,kv_transfer,vllm}.py`, `docs/features/engram.md`, `recipes/models/Qwen/Qwen4-35B-A3B.yaml`, commit history of all of these |
 | This repository | `master` at `061834cb861c2786554fc937573176737c3b9e8a` | `README.md`, every file in `docs/`, `config.json`, `chat_template.jinja`, `config/runtime-v1.sh`, the patch list, the requirements transcript |
+| `huggingface/transformers` `main` | `fbdb715` (2026-12-05) | `models/qwen4`, `models/qwen4_moe`, `models/qwen4_exp`, `docs/source/en/model_doc/qwen4*.md`, `cache_utils.py` QSA cache |
+| `ggml-org/llama.cpp` `master` | `56354d9` | `src/models/qwen4exp.cpp`, `conversion/qwen4exp.py`, hybrid indexer memory, KV-type checks |
+| `sgl-project/sglang` | `main` `cbf69f1`; day-0 PR #55182 head | `models/qwen4_exp.py`, `mem_cache/qsa_kv_pool.py`, the FP4 KV and Qwen4 parser PRs |
+| vLLM launch post | `vllm-project.github.io/_posts/2026-12-04-qwen4-35b-a3b.md` | full text |
+| TechPrototyper card | `huggingface.co/TechPrototyper/Qwen4-35B-A3B-NVFP4-W4A16-vllm` | full text: build, measurements, run command |
+| Reached through search or a research sub-agent (second-hand, marked where used) | 2026-12-07 | vLLM PRs/issues #72026, #72074, #72161, #72239, #72244, #72288; `aeternums/qwen4-35b-dual-rtx5090`; `B0dre/qwen4-35b-a3b-single-5090`; ModelOpt PR #2663; llm-compressor PR #3621; the Qwen3.8-Flash-Next tech report; TurboQuant (arXiv 2504.19874, vLLM PR #38479) |
 
 ## 1. What Qwen4-35B-A3B actually is (from the checkpoint, not the press)
 
@@ -467,6 +471,141 @@ not mean this repository's fix is upstream.
 | 13 | **MTP**: disabled | 1 trained MTP layer: +24% single-stream speed at n=1 for −40% context (TechPrototyper); 244 tok/s at n=3 with 498K context (PR #72244) | **Optional.** Speed is traded against context. |
 | 14 | **Pinned, reproducible stack** | NVFP4 QSA cache on SM 12.0 only on vLLM `main` since 2026-12-06. Recipe image `vllm/vllm-openai:qwen4` is a tag, not a commit. SGLang `main` cannot serve Qwen4. llama.cpp has no NVFP4 cache and does not round K/V. | **Young.** Pin a vLLM commit ≥ `4f086f584`, by digest if an image is used. |
 
-## 6. What a migration would cost *(pending)*
+## 6. What a migration would cost
 
-## 7. Bottom lines *(pending)*
+**The vLLM base.** This repository pins vLLM `9df9b0b0` (2026-08-14) and rebuilds
+it with 78 ordered patches: 69,636 patch lines touching 309 files. Qwen4 needs
+`main` at or after `4f086f584` (2026-12-06). That is **6,969 commits** later.
+
+The patches modify 276 upstream files. Comparing each file's blob at the two
+commits:
+
+- **250 have changed upstream**;
+- **12 no longer exist** at their path, among them
+  `vllm/v1/worker/gpu_model_runner.py`, `vllm/entrypoints/chat_utils.py`,
+  `vllm/entrypoints/openai/cli_args.py`,
+  `vllm/v1/sample/thinking_budget_state.py` and
+  `vllm/v1/kv_offload/cpu/gpu_worker.py`;
+- **14 are byte-identical**.
+
+This is a re-port, not a rebase.
+
+**What the patch set becomes.**
+
+| Patch family | Fate on Qwen4 |
+|---|---|
+| TurboQuant: `turboquant-k8v4-direct-workspace`, `turboquant-fail-closed-guards`, the K8V4 parts of the numerical audits | **Dropped.** QSA never uses it. |
+| Control-token authorship: `template-authored-control-tokens`, `request-text-writes-no-control-token`, the Jinja renderer rules | **Replaced** by the native encoder. That encoder should be vendored into the image as reviewed, hash-pinned code, not loaded through `trust_remote_code`. |
+| `chat_template.jinja` | **Dropped.** vLLM refuses a Jinja template for Qwen4. The encoder's behaviour (xhigh, `preserve_thinking`, tool role) is set through kwargs, which must be refused when unknown (§5 #9). |
+| Qwen XML tool language: `schema-faithful-xml`, `xml-text-fidelity`, `qwen-owned-tool-grammar`, `qwen-canonical-parameter-framing`, `qwen-repeated-parameter-refusal`, `qwen-unique-tool-parameters`, `qwen-single-call-grammar`, `qwen-arguments-read-by-grammar`, `qwen-exact-tool-language`, `phase-aware-parser-terminals`, `qwen-implicit-tool-grammar-boundary` | **Still needed.** They must be re-ported onto `parser/qwen4.py` and the parser engine. |
+| Budgets and thinking: `qwen38-separate-final-response-budget`, `one-way-thinking-boundary`, `exact-reasoning-usage` | **Still needed.** Their base file `thinking_budget_state.py` moved to `v1/worker/gpu/sample/thinking_budget.py`. |
+| KV accounting and host tier: `kv-capacity-in-declared-users`, `kv-declaration-within-physical-bound`, `kv-physical-free-memory`, `kv-offload-pinning-fail-closed`, `agent-grouped-offload-retention`, `startup-plan-admission-bound`, `grouped-kv-specs-use-layer-geometry` | **Re-derived from scratch.** The pages now mix Gated DeltaNet state, NVFP4 QSA K/V, the indexer cache and an MTP layer. QSA refuses the KV connector, so the host tier must move to HiSparse (BF16/FP8 only) or be dropped. |
+| API fidelity: Anthropic, Responses, request errors, sampling, terminal metadata, generation integrity, tool-result correlation | **Still needed.** They are mostly model-independent, but each one lands on code that has moved. |
+| Vision admission: `png-source-admission`, `raw-image-token-transport`, `qwen38-vision-runtime` | **Still needed.** The processor limits are identical, but the renderer is new. |
+| NVFP4 weight kernels: `nvfp4-native-kernel-required`, `batch-invariance-substitutes-no-nvfp4-kernel` | **Re-audited.** The experts would be W4A4 or W4A16 MoE, a different kernel family from Qwen3.8's dense layers. |
+
+**Weights.** Choose one of three:
+
+1. **The official FP8 checkpoint on two cards.** Qwen's own bytes, no export
+   risk.
+2. **A community expert-only 4-bit build on one card.** TechPrototyper's is
+   deterministic from Qwen's revisions, uses no calibration data and keeps every
+   non-expert tensor byte-identical.
+3. **This repository's own expert-only export.**
+
+Each needs the provenance treatment the Qwen3.8 checkpoint received. The 20.48 GB
+FP8 n-gram table is a new artefact to pin and to place: host RAM or disk.
+`tiktoken.model` must be pinned as the copy actually mounted (§1).
+
+**Validation.** Every live proof in the README has to be re-run on the new stack.
+That includes:
+
+- the context boundary;
+- the fifteen 16.7 MP images;
+- the residency figures;
+- the agent acceptance with Qwen Code.
+
+Whether Qwen Code 0.21.12 handles the Qwen4 protocol was not checked. Nothing
+carries over by argument.
+
+## 7. Bottom lines
+
+1. **Does Qwen4-35B-A3B solve the Qwen3.8 problems? Some of the largest, not
+   all.**
+   - **Solved:**
+     - context, 1M native;
+     - KV size and the TurboQuant dependence;
+     - control-token injection, through the native ID-level encoder;
+     - the tool-result wrapper, through a native `tool` role;
+     - speed, with 3B active.
+   - **Not solved:**
+     - the whole XML tool-call language: same format, same ambiguities, none of
+       this repository's fixes upstream;
+     - tool-result correlation: ids are not rendered, and unresolved ids are not
+       refused;
+     - the separate final-answer budget;
+     - the offset-norm export hazard;
+     - the host KV tier, which QSA declares unsupported.
+   - **New problems:**
+     - `trust_remote_code` for the encoder;
+     - silently dropped chat kwargs;
+     - a 20.48 GB n-gram table in host RAM or on disk;
+     - a one-day-old SM 12.0 code path;
+     - a 6,969-commit re-port of 78 patches.
+
+2. **1M context: real, native and cheap.** The whole window in the trained NVFP4
+   cache is 5.94 GiB by tensor shapes, 8 GiB by vLLM's own figure. That is less
+   than this repository spends on 262K today. The architecture's tech report
+   shows QSA beating full attention on RULER at 512K–1M. For *this checkpoint*,
+   though, only needle tests exist at ~1M.
+
+3. **One RTX 5090: yes, with conditions.**
+   - Requirements:
+     - community expert-only 4-bit weights, at about 23 GiB;
+     - the NVFP4 cache;
+     - no MTP;
+     - the n-gram table on host or disk;
+     - vLLM from 2026-12-06 on.
+   - Measured by others:
+     - 992k text-only at about 181 tok/s;
+     - 860k with images capped at 4.2 MP.
+   - With this repository's 16.7 MP image limit, expect about 0.63–0.8M.
+   - The official FP8 checkpoint does not fit on one card at all: 36.96 GiB.
+
+4. **Two RTX 5090s: the clean configuration.**
+   - Qwen's own FP8 weights at about 18.5 GiB per card under TP2.
+   - The full 1M cache at 3.1 GiB per card in NVFP4.
+   - MTP and the full image limit both fit.
+   - Costs: no P2P on GeForce, and open TP bugs on SM 12.0.
+   - Reported working in vLLM and SGLang (second-hand), with 373 tok/s single
+     stream in an SGLang TP2 recipe.
+
+5. **Qwen4-27B: not released, but real inside Qwen.** transformers already
+   carries a dense `qwen4` type whose docs load `Qwen/Qwen4-27B`, with no n-gram
+   table and "Checkpoint not public". Its true dimensions are unknown.
+   - If it keeps Qwen3.8-27B's attention geometry, NVFP4 KV would be about
+     19 KB per token: **about 0.45M tokens on one 5090, 1M on two**.
+   - It would decode at dense-27B speed.
+   - Whether it is trained for the NVFP4 cache must be checked when it ships.
+
+6. **TurboQuant on Qwen4.**
+   - **Not legitimate:** the attention is trained against NVFP4-rounded K/V
+     (vLLM, and independently SGLang's day-0 PR). A post-training quantizer
+     would replace the trained format.
+   - **Not available:** vLLM's QSA accepts only BF16, FP8 and NVFP4. TurboQuant's
+     backend is dense-only.
+   - **Not needed:** NVFP4 is 144 B per head per token against K8V4's 388.
+   - On vLLM, the faithful cache is NVFP4. BF16 is the one that departs from
+     training, because vLLM does not round K/V the way SGLang's PR does.
+
+7. **What I would do.**
+   - Keep the Qwen3.8 deployment in service. The Qwen4 path on SM 12.0 is one
+     day old, and the re-port is large.
+   - If 1M context or speed is the driver, plan the migration on **two 5090s
+     with Qwen's FP8 weights and the NVFP4 cache**. That configuration needs no
+     community weights and has the most headroom.
+   - Re-port the XML tool-language, budget and API-fidelity patches first.
+     Qwen4 does not make those obsolete.
+   - Vendor the native encoder instead of enabling `trust_remote_code`.
+   - Re-check when Qwen4-27B ships, or when an official 4-bit checkpoint
+     appears.
