@@ -53,6 +53,9 @@ Planning assumptions used throughout:
 - **Two separate servers** give two independent agents, each with the
   one-server context above. They do not give one context of twice the size
   (§3.5).
+- **Many agents:** each server's pool of about 1M tokens is shared by all the
+  agents on that server. Two servers give about 2M in total. Each agent is
+  capped at about 1M, and its cache stays on one server (§3.5).
 - **The 4-bit training claim is likely, not proven.**
   - vLLM and SGLang say Qwen4-35B-A3B was trained for a 4-bit cache, and both
     act on it in code.
@@ -565,6 +568,29 @@ weights, so about 15 GiB across both:
 gives two agents, each with its own context of up to about 1M in NVFP4, not one
 shared 2M context.
 
+**Many agents.** Each server's NVFP4 pool holds about 1M tokens *in total*, and
+every agent placed on that server draws from it. TechPrototyper's maximum is
+1,024,320 tokens for the whole pool. So one server holds, for example:
+
+- one agent at about 1M;
+- four agents at about 250k each;
+- eight agents at about 125k each.
+
+Each active agent also costs 62.8 MiB of Gated DeltaNet state, about 10.8k
+NVFP4 tokens' worth.
+
+Two servers double the *total* to about 2M tokens. Any single agent's context
+still lives entirely on one server and is capped there at about 1M.
+
+When a server's pool is full, vLLM preempts a request and later recomputes its
+prefill. No host-RAM spill exists for the NVFP4 QSA cache: HiSparse is BF16/FP8
+only, and the KV connector is refused. At several hundred thousand tokens that
+recompute takes minutes.
+
+Agents on the *same* server can share identical prompt prefixes through prefix
+caching. Agents on different servers cannot. Moving an agent between servers
+means re-sending its history and recomputing it, not moving its cache.
+
 A single machine holding both cards would be different. There, vLLM's tensor
 parallelism splits weights and cache across them (§3.6). Over 1 GbE, tensor
 parallelism would need two network all-reduces per layer per token, which is
@@ -876,6 +902,10 @@ carries over by argument.
      (§3.5).
    - Two servers give two independent agents, each with up to about 1M in
      NVFP4.
+   - With many agents, each server's pool holds about 1M tokens in total,
+     shared by the agents on it. Two servers hold about 2M in total, but no
+     single agent can exceed about 1M, and no cache is shared between the
+     servers.
    - Building the split would be feasible in principle, at about 10 small
      network round trips per token. It would only matter for a BF16 or FP8
      cache, since NVFP4 already reaches about 1M on one card.
