@@ -619,6 +619,12 @@ What this means:
   cache-heavy whatever the format.
 - **NVFP4 is the only format that beats today on one card**: about 255k–366k.
   It is not 1M.
+  - The upper end could reach about 420k if the 1 GiB TurboQuant workspace this
+    repository reserves today is freed and the pool grows to about 7.45 GiB.
+  - If Qwen instead gives the 27B only 2 KV heads, as the 35B has, the NVFP4
+    cache halves to 9,728 B/token, about 710k at 6.45 GiB. The head count
+    decides the answer more than anything else, and only the released config
+    will show it.
 - **Two cards** give about 0.5M in BF16, or the full 1M in FP8 or NVFP4.
 - **Which of these is "full quality" depends on training.**
   - If the 27B is trained for an NVFP4 cache, as the 35B is (§2.2), NVFP4 is
