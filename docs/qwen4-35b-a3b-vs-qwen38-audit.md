@@ -711,8 +711,8 @@ What this means:
   than the 262K this repository serves today. Four KV heads over 16 attention
   layers cost three times the 35B's two heads over 10 layers, so a dense 27B is
   cache-heavy whatever the format.
-- **NVFP4 is the only format that beats today on one card**: about 255k–366k.
-  It is not 1M.
+- **NVFP4 is the only format that beats today on one card**: about 255k–420k
+  with 4 KV heads, about 350k at today's pool. It is not 1M.
   - The upper end could reach about 420k if the 1 GiB TurboQuant workspace this
     repository reserves today is freed and the pool grows to about 7.45 GiB.
   - If Qwen instead gives the 27B only 2 KV heads, as the 35B has, the NVFP4
@@ -721,7 +721,7 @@ What this means:
     will show it.
 - **Two cards** give about 0.5M in BF16, or the full 1M in FP8 or NVFP4.
 - **Which of these is "full quality" depends on training.**
-  - If the 27B is trained for an NVFP4 cache, as the 35B is (§2.2), NVFP4 is
+  - If the 27B is trained for an NVFP4 cache, as the 35B is said to be (§2.2), NVFP4 is
     its native format. BF16 is then more precise, but not what it was trained
     on.
   - If it is not, NVFP4 is just another post-training quantizer, like
