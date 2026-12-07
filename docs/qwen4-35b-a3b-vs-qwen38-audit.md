@@ -377,7 +377,66 @@ What it costs:
 Pipeline parallelism instead of TP removes the per-layer all-reduce, but
 HiSparse does not support it.
 
-## 4. The future Qwen4-27B *(pending)*
+## 4. The future Qwen4-27B
+
+### 4.1 What exists
+
+Qwen has published nothing about a Qwen4-27B. The 35B card says only that "the
+Qwen4 open model series is now on its way". `Qwen/Qwen4-27B` answers HTTP 401,
+but so does an invented repository name, so that proves nothing. The
+"Qwen4-27B" repositories from other accounts are placeholders.
+
+The concrete trace is in transformers. PR
+[#51678](https://github.com/huggingface/transformers/pull/51678) was merged on
+2026-12-03. It adds a **dense** `qwen4` model type beside `qwen4_moe`. Read at
+transformers `fbdb715`, it contains:
+
+- `docs/source/en/model_doc/qwen4.md`: "Qwen4 uses Gated DeltaNet and Qwen
+  Sparse Attention with GatedResidual connections and a dense SwiGLU
+  feed-forward network". Both usage examples load
+  `checkpoint = "Qwen/Qwen4-27B"`.
+- `modular_qwen4.py`: `Qwen4Config` carries
+  `# config-defaults-check: skip(gated) Checkpoint not public`. It deletes every
+  PLE and n-gram attribute (`ple_layer_ids`, `ngram_size`, `heads_per_ngram`,
+  `split_ngram_parts`, …), and the decoder layer runs `del self.ple`. **The dense
+  model has no n-gram table.**
+- The class defaults are not 27B dimensions: hidden 2048, 40 layers, 16 Q / 2 KV
+  heads, MLP 12,288, indexer 16 heads x 256. Those make a model of roughly 5B.
+  They are inherited placeholders, so the real geometry is unknown.
+- vLLM and llama.cpp have no dense Qwen4 architecture yet. vLLM gates its QAT
+  NVFP4 cache by the class name `Qwen4MoeForConditionalGeneration`.
+
+So a dense Qwen4 checkpoint exists inside Qwen, and transformers names it
+"Qwen4-27B" in its own documentation. Its size, context length, release date and
+whether it is trained for an NVFP4 cache are all unknown.
+
+### 4.2 What it would cost, if it keeps Qwen3.8-27B's geometry (derived, speculative)
+
+Assume the 27B keeps Qwen3.8-27B's attention: 64 layers, 16 of them attention,
+4 KV heads of 256. Assume also that it adopts QSA and the NVFP4 cache like the
+35B, and an indexer of 128 or 256 dims.
+
+| Quantity | Qwen3.8-27B today (this repo) | Hypothetical Qwen4-27B |
+|---|---:|---:|
+| Weights on the GPU | 21.34 GiB (loaded, NVFP4) | about the same, plus about 1 GiB of hyper-connections |
+| KV bytes per token | 24,832 (TurboQuant K8V4) | 18,432 main + 512–1,024 indexer ≈ 18,944–19,456 |
+| KV at 1M tokens | 23.1 GiB | 18.5–19.0 GiB |
+| Room on one 5090 after weights and ~1.5 GiB working memory | about 9 GiB | about 8 GiB → **about 0.45M tokens**, not 1M |
+| Per card under TP2 (2 KV heads each) at 1M | – | about 9.5–10 GiB KV (the indexer key head is replicated) + about 11 GiB weights: **fits on two 5090s** |
+| Weight bytes read per decoded token | 27B dense | 27B dense: about 9x the 35B-A3B's 3B active |
+| Host n-gram table | none | none |
+
+The direction is clear even with the speculation:
+
+- A dense Qwen4-27B would remove the 35B's host-RAM table and its community-quant
+  dependence.
+- It would still not hold 1M tokens on one 32 GB card. Four KV heads over 16
+  attention layers cost three times the 35B's two heads over 10 layers.
+- It would decode at dense-27B speed.
+- On one card the gain over this repository is QSA's flat per-token attention
+  cost and a cache about 25% smaller per token than K8V4 — if it is trained for
+  NVFP4. That last condition must be checked against the actual checkpoint and
+  vLLM's gate, not assumed from the 35B.
 
 ## 5. This repository's problems, one by one *(pending)*
 
