@@ -139,51 +139,148 @@ x fp32 = 60 MiB of recurrent state, plus 2.8 MiB of fp32 convolution state, so
 (`llama-hparams.cpp`), and SGLang's recipes halve the recurrent part with
 `--mamba-ssm-dtype bfloat16`.
 
-### 2.2 The NVFP4 KV cache is the model's trained format (per vLLM)
+### 2.2 Was it trained for a 4-bit cache? Review of the evidence
 
-vLLM's recipe states "The model is trained with quantization-aware training for
-a native NVFP4 KV cache (`--kv-cache-dtype nvfp4`), about 3.6x smaller than BF16
-K/V". The code matches that wording: the NVFP4 path is called the "QAT NVFP4 KV
-cache" and is refused for any architecture other than
-`Qwen4MoeForConditionalGeneration`
-(`vllm/models/qwen4_exp/nvidia/qsa.py`, "QSA QAT NVFP4 KV cache requires
-Qwen4MoeForConditionalGeneration"); the store kernel is `_store_qat_row`
-(`ops/qsa_nvfp4.py`): per 16 values, scale = clamp(amax/6, 2^-9, 448) rounded to
-E4M3, round-to-nearest-even E2M1 codes, no per-tensor global scale.
+The claim matters more than any other in this report. If it is true, a 4-bit
+cache is this model's native precision, and the 1M window costs 6–8 GiB. If it
+is false, a 4-bit cache is a post-training compromise like TurboQuant, only
+cruder.
 
-vLLM's launch post says the same in its own words: "Qwen4 is trained for an
-NVFP4 KV cache, 3.6x smaller than BF16", and it credits the Qwen team with
-"working with us on day-0 support".
+**Verdict: likely, not proven.** Two inference teams with launch-day access say
+it and act on it in code, one of them in a way that only makes sense if it is
+true. Qwen itself has never said it in public. And the exact rounding both
+engines use is a stock recipe that already ships in both codebases for other
+models, so it may be an assumption rather than Qwen's specification.
 
-Caveat, stated plainly: neither the Hugging Face card nor the Qwen3.8-Next tech
-report mentions QAT or an NVFP4 KV cache. The claim is vLLM's (recipe, blog,
-code naming), made with Qwen's day-0 cooperation, and the exact training-time
-quantizer is not public, so "the store kernel equals what training simulated"
-is taken on vLLM's word, not proved here. Note also what the gate implies: vLLM
-refuses the NVFP4 cache for Qwen3.8-Flash-Next, which has the same architecture,
-so the QAT is a property of this checkpoint, not of the architecture — a future
-Qwen4 model must be checked on its own.
+#### What Qwen says: nothing
 
-A second, independent engine says the same. SGLang's open day-0 PR #55684 adds an
-`fp4_e4m3_block16` cache (E2M1 plus one E4M3 scale per 16, no global scale: the
-same layout as vLLM's) and states "Qwen4 is trained with FP4 KV". Its model PR
-#55182 goes further: with a BF16 cache it still rounds K and V through FP4 before
-attention, so that BF16 serving reproduces the trained numerics
-(`qwen4_exp.py` lines 2119–2122 and 2242–2244 on the PR head). vLLM does not do
-this. Its BF16 and FP8 paths store K/V with the ordinary `reshape_and_cache_flash`,
-and only the `nvfp4` path quantizes (`nvidia/qsa.py` lines 478–482).
-transformers and llama.cpp do not round either. So, if the QAT claim holds,
-**on vLLM the NVFP4 cache is the faithful format, and BF16 is the one that
-departs from training.** BF16 is more precise, but it is not what the attention
-weights were trained against. No measurement here says whether that departure
-matters.
+- Neither model card mentions QAT, FP4, NVFP4 or the KV cache's precision.
+  Neither does `config.json`, `generation_config.json` or the tokenizer README
+  (all searched).
+- The architecture's tech report (Qwen3.8-Flash-Next) does not mention it
+  either.
+- The checkpoints carry no KV scale tensors: no `k_scale`, `v_scale` or
+  `kv_scale` among 1,466 BF16 and 64,361 FP8 tensor names. That is neutral. The
+  quantizer below computes its scales on the fly and needs none.
+- None of the 115 discussions on the Hugging Face repository asks Qwen about it.
+- A news piece is headlined "Is Qwen4-35B-A3B QAT-trained for 4-bit KV cache?
+  vLLM docs say yes, Alibaba is silent" (agihunt.info; its host was unreachable
+  from this session, so only the headline was read).
 
-Community evidence that NVFP4 KV costs nothing measurable comes from the
-TechPrototyper card (below). With the same weights, GSM8K scored 294 with an
-NVFP4 KV cache on an RTX 5090 and 295 with an FP8 KV cache on a DGX Spark.
-McNemar's test against the official FP8 checkpoint gives p = 1.0, and the two
-arms solve the same 294 items. This is a short-context arithmetic test, not
-proof of equivalence at long context.
+#### What vLLM says and does
+
+- **Says**, in two places:
+  - recipe: "trained with quantization-aware training for a native NVFP4 KV
+    cache";
+  - launch post: "Qwen4 is trained for an NVFP4 KV cache", crediting the Qwen
+    team with "working with us on day-0 support".
+- **Who wrote it.** The code came in commit `937ab3837e` ("[Model] Add Qwen4
+  MoE", #71659), authored by vLLM and AMD contributors. No co-author has an
+  Alibaba address. By contrast, the Qwen3.8-Flash-Next support was written from
+  an `@alibaba-inc.com` address. Publicly, the words are vLLM's.
+- **Does: a per-checkpoint gate.** The 4-bit QSA cache is refused for every
+  architecture except `Qwen4MoeForConditionalGeneration`. That includes
+  Qwen3.8-Flash-Next, which has the same attention design. A gate on the
+  checkpoint, not the architecture, suggests vLLM was told something about
+  *this model's* training.
+- **Does: a dedicated quantizer.** For other models vLLM's generic NVFP4 cache
+  uses a per-tensor global scale and an error-minimising "4-over-6" scale search
+  (#45187). For Qwen4 it wrote a separate, plainer quantizer, `_store_qat_row`:
+  - one E4M3 scale per 16 values, equal to amax/6 clamped to [2⁻⁹, 448];
+  - round-to-nearest-even onto the E2M1 grid;
+  - no global scale.
+
+  Choosing a less accurate but specific rounding is what one does to reproduce a
+  training recipe.
+- **Does: reads the 4-bit cache in prefill too.** The forward path stores K/V
+  in 4 bits and then attends over the stored cache, in prefill and decode alike
+  (`nvidia/qsa.py`, `forward`). So prompt log-likelihoods measured on vLLM
+  reflect the 4-bit cache. The test below relies on that.
+
+#### What SGLang says and does (a second team, launch-day PRs, not yet merged)
+
+- **Says**: PR #55684, "Qwen4 is trained with FP4 KV". It makes its
+  `fp4_e4m3_block16` cache the default on Blackwell.
+- **Does, the strongest single piece of evidence**: in PR #55182, when Qwen4 is
+  served with a BF16 cache, SGLang still rounds K and V through FP4 before
+  attention (`qwen4_exp.py`, `kv_fp4_quant`, lines 2119–2122 and 2242–2244 on
+  the PR head). It does this only for Qwen4 model types.
+  - Deliberately adding 4-bit rounding noise to a full-precision path only makes
+    sense if the model is known, or measured, to expect it.
+- **But the rounding is borrowed.** SGLang's round-trip calls
+  `fake_quant_compressed_kv`, whose module says "Pure-torch FP4 fake
+  quantization for DeepSeek-V4.1". It computes exactly vLLM's rule: amax/6 to
+  E4M3, clamp [2⁻⁹, 448], round-half-even E2M1.
+  - The same constants appear in vLLM's DeepSeek-V4.1 and MiniMax-M3 code. So
+    the two engines' agreement does not prove a shared Qwen specification.
+  - Both may have applied the recipe the industry already uses for 4-bit
+    caches. Qwen may well have trained with that same recipe; nothing public
+    says so.
+
+#### Measurements: consistent with the claim, and unable to decide it
+
+- TechPrototyper:
+  - GSM8K 294 with the 4-bit cache against 295 with FP8, the same weights;
+  - needle 3/3 at 836k with the 4-bit cache.
+- A model that was *not* trained for 4-bit could also pass these short or
+  single-fact tests.
+- No public perplexity or KL comparison of BF16, FP8 and 4-bit caches exists for
+  this model. inference.rs issue #1149 lists one as "to find out".
+- NVIDIA's NeMo-RL guide reports that 4-bit K/V has degraded training quality in
+  its experiments. A 4-bit cache is not free for models that were not trained
+  for it, which is why the question matters.
+
+#### The reference implementation does not do it
+
+transformers, merged with Qwen staff copied on the PR, keeps K/V in BF16 with no
+FP4 round-trip. So does llama.cpp. That is weak evidence against: reference code
+often leaves training-only fake-quantization out.
+
+#### What would settle it: a one-afternoon test on the 5090
+
+A model trained against one specific 4-bit rounding should tolerate *that*
+rounding better than a *different* 4-bit rounding with equal or smaller error. A
+model that is merely robust should degrade in proportion to the error, whatever
+the rounding. That is the fingerprint.
+
+1. Fix an evaluation set: a few hundred natural-text and code documents of
+   8k–32k tokens, plus a handful above 128k, where the attention layers matter
+   most.
+2. Score every document's tokens with vLLM prompt log-probabilities. Use the
+   same weights and the same pinned vLLM commit in five configurations:
+   - **A** `--kv-cache-dtype bfloat16`;
+   - **B** `fp8`;
+   - **C** `nvfp4`, the claimed trained rounding;
+   - **D** BF16 plus a fake round-trip through a *different* 4-bit rounding
+     with error at most C's: MXFP4-style per-32 power-of-two scales, or C's
+     grid with the 4-over-6 scale search;
+   - **E** BF16 plus a fake round-trip through C's exact rounding, as SGLang
+     does.
+
+   D and E need a few lines added to vLLM's BF16 store path.
+3. Measure each rounding's mean squared error on the same K/V activations, to
+   confirm D's error is no larger than C's.
+4. Compare mean log-likelihood per token against A, with paired bootstrap
+   confidence intervals.
+
+How to read the result:
+
+- **Trained for it:** C ≈ E ≈ A, and possibly slightly better than A, while D
+  is clearly worse than C despite its equal or smaller error.
+- **Merely robust:** C and D degrade by amounts that track their errors.
+- **Either way, the run answers the practical question:** what the 4-bit cache
+  costs this model, in numbers, on this repository's own hardware.
+
+#### What it means here
+
+- If the claim holds, the 4-bit cache is the right choice on vLLM, not a
+  compromise. vLLM's BF16 path does *not* round, so it is the configuration
+  that departs from training. BF16 is more precise, but not what the attention
+  was trained against.
+- If the claim fails, 4-bit is a cruder post-training cache than this
+  repository's K8V4. In that case only FP8, about 440k on one card, or BF16,
+  about 220k, would clearly be at least as faithful as today's cache.
+- Until the test is run, plan as if it is true, but do not treat it as proved.
 
 ### 2.3 Support on the RTX 5090 (SM 12.0)
 
@@ -696,14 +793,22 @@ carries over by argument.
    - Whether it is trained for the NVFP4 cache must be checked when it ships.
 
 6. **TurboQuant on Qwen4.**
-   - **Not legitimate:** the attention is trained against NVFP4-rounded K/V
-     (vLLM, and independently SGLang's day-0 PR). A post-training quantizer
-     would replace the trained format.
+   - **Not legitimate, if the 4-bit training claim holds.** vLLM and SGLang say
+     the attention was trained against 4-bit K/V; Qwen has said nothing (§2.2).
+     A post-training quantizer would then replace the trained format.
    - **Not available:** vLLM's QSA accepts only BF16, FP8 and NVFP4. TurboQuant's
      backend is dense-only.
    - **Not needed:** NVFP4 is 144 B per head per token against K8V4's 388.
-   - On vLLM, the faithful cache is NVFP4. BF16 is the one that departs from
-     training, because vLLM does not round K/V the way SGLang's PR does.
+   - If the claim holds, the faithful cache on vLLM is NVFP4, and BF16 is the
+     one that departs from training, because vLLM does not round K/V the way
+     SGLang's PR does.
+   - **The 4-bit training claim is likely, not proven.** Two engine teams with
+     launch-day access state it and build on it. SGLang even rounds its BF16
+     path to 4 bits for Qwen4 alone. But Qwen has never confirmed it, and the
+     exact rounding both engines use is a stock recipe from DeepSeek-V4.1.
+   - §2.2 gives a one-afternoon test on the 5090 that would settle it. It
+     compares the claimed rounding against a different 4-bit rounding of equal
+     error.
 
 7. **What I would do.**
    - Keep the Qwen3.8 deployment in service. The Qwen4 path on SM 12.0 is one
