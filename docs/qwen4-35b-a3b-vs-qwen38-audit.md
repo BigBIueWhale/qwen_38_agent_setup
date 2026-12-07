@@ -28,9 +28,11 @@ Planning assumptions used throughout:
   Community expert-only 4-bit checkpoints do, at about 23 GiB (§3).
 - **TurboQuant cannot run on Qwen4's attention in vLLM**, and is not needed
   (§2.4).
-- **One conversation's cache cannot be split across two separate servers** in
-  any engine today. vLLM refuses context parallelism and KV connectors for
-  Qwen4's attention (§3.5).
+- **Two separate servers can serve one agent together by splitting the
+  model's layers between them** (pipeline parallelism). vLLM supports this for
+  Qwen4 in code (`5c1eb11cb3`), and it sends only 16 KB per token between the
+  servers. Splitting one conversation's history *by tokens* is refused, and so
+  is shipping cache between servers (§3.5).
 - **Qwen4-27B is not released.** transformers already contains a dense `qwen4`
   model type whose docs load `Qwen/Qwen4-27B`, with no n-gram table and
   "Checkpoint not public" (§4.1).
@@ -39,23 +41,36 @@ Planning assumptions used throughout:
 
 ### What we understand (derived, or measured by others)
 
-- **Qwen4-35B-A3B on one 5090, NVFP4 cache: about 1M tokens.**
-  - Measured by others: 992k text-only, 860k with images capped at 4.2 MP.
-  - Estimate for this repository's 16.7 MP image limit: about 0.63–0.8M.
-  - Other caches: FP8 440k (measured); BF16 about 220k (derived).
-  - Today's Qwen3.8 deployment: 262,144 with TurboQuant K8V4, which is not a
-    full-precision cache either (§3.4).
+- **Qwen4-35B-A3B on one 5090, NVFP4 cache, vision on at full size: about
+  0.63–0.8M tokens.**
+  - Vision stays on, at this repository's 16.7 MP image limit.
+  - Nearest measurement: 633,600, with one 16.7 MP image allowed and 16
+    sequences.
+  - Running one user instead of 16 sequences frees about 0.9 GiB, which gives
+    the upper end, about 0.8M.
+  - The effect of this repository's 15-image limit is not measured.
+  - **One 5090 does not reach the native 1M with vision on at full size.**
+    - Only text-only (992k) or images capped at 4.2 MP (860k) come close.
+  - Other caches, with vision on: FP8 about 0.27–0.36M, BF16 about 0.13–0.18M
+    (both derived from the measured text-only figures, §3.4).
+  - Today's Qwen3.8 deployment: 262,144 with TurboQuant K8V4, vision on. That
+    cache is not full precision either.
 - **Qwen4-27B on one 5090, NVFP4 cache** (estimate):
   - **about 350k tokens** (range about 255k–420k) if it keeps Qwen3.8-27B's 4
     KV heads per attention layer;
   - **about 700k** (range about 500k–820k) if it has 2 KV heads like the 35B
     (§4.2).
-- **Two separate servers** give two independent agents, each with the
-  one-server context above. They do not give one context of twice the size
-  (§3.5).
-- **Many agents:** each server's pool of about 1M tokens is shared by all the
-  agents on that server. Two servers give about 2M in total. Each agent is
-  capped at about 1M, and its cache stays on one server (§3.5).
+- **Two separate servers, two ways** (§3.5):
+  - **As two independent copies**, each with all the weights: two pools of
+    about 0.63–0.8M tokens (vision on), about 1.3–1.6M in total. Each pool is
+    shared by the agents on its server, and no agent exceeds its server's pool.
+  - **As one engine with the layers split between them** (pipeline
+    parallelism): each server holds half the weights and the cache of its 5
+    attention layers. That gives the **full 1,048,576 per agent with vision on
+    at full size**, even with a BF16 cache.
+    - In NVFP4 the shared pool is about 5–6M tokens, for many agents.
+    - Supported in vLLM's code, not yet reported by anyone on 5090s; prefill
+      sends about 16 GiB per million tokens across 1 GbE (about 2.5 min).
 - **The 4-bit training claim is likely, not proven.**
   - vLLM and SGLang say Qwen4-35B-A3B was trained for a 4-bit cache, and both
     act on it in code.
@@ -517,70 +532,62 @@ expert weights:
 
 | Cache format | Context on one 5090 | Source |
 |---|---:|---|
-| BF16 (full precision) | about 220k | derived: half the measured FP8 figure (21,120 versus 10,560 B/token) |
-| FP8 | 440k | measured, TechPrototyper |
-| NVFP4 (the format vLLM and SGLang say it was trained for; Qwen has not confirmed, §2.2) | 992k text-only; 860k with images capped at 4.2 MP | measured, TechPrototyper |
-| *Today: Qwen3.8-27B, TurboQuant K8V4 (8-bit keys, 4-bit values)* | *262,144* | *this repository* |
+| Cache format | **Vision on, 16.7 MP images (this repository's profile)** | Text only | Images capped at 4.2 MP | Source |
+|---|---:|---:|---:|---|
+| BF16 (full precision) | about 0.13–0.18M | about 220k | – | derived: half the FP8 figure (21,120 versus 10,560 B/token), less the vision reservation |
+| FP8 | about 0.27–0.36M | 440k | – | text only measured (TechPrototyper); vision-on derived |
+| NVFP4 (the format vLLM and SGLang say it was trained for; Qwen has not confirmed, §2.2) | **about 0.63–0.8M** | 992k | 860k | measured (TechPrototyper): 633,600 with one 16.7 MP image allowed and 16 sequences; the upper end assumes one user |
+| *Today: Qwen3.8-27B, TurboQuant K8V4 (8-bit keys, 4-bit values)* | *262,144* | – | – | *this repository, vision on* |
 
-This repository's cache today is not full precision either: it is K8V4.
+How the vision-on figures follow from TechPrototyper's measurements:
+
+- Allowing one 16.7 MP image cuts the NVFP4 pool from about 5.8 GiB (text only,
+  8 sequences) to about 3.6 GiB (16 sequences).
+- About 0.5 GiB of that is the extra sequences' Gated DeltaNet state. The rest,
+  about 1.7 GiB, is vLLM's startup reservation for encoding the largest allowed
+  image.
+- That fixed reservation is subtracted from the FP8 and BF16 pools the same way.
+- A single user returns about 0.9 GiB of per-sequence state, which gives the
+  upper end of each range.
+- With 15 images allowed, the reservation is not measured. vLLM profiles the
+  largest single item, so it should not multiply by 15, but this has not been
+  checked (§8, item 10).
+
+**With vision on at full size, one 5090 does not reach the native 1,048,576
+tokens in any cache format.** The full window with vision on needs a second
+5090: either split by layers across two separate servers (pipeline
+parallelism, §3.5 (c)) or in the same machine (§3.6). This repository's cache
+today is not full precision either: it is K8V4.
 
 ### 3.5 Two RTX 5090s in two separate servers, over 1 GbE
 
-The setup: two computers, each with one 5090 and a complete copy of the weights,
-joined by 1 GbE. The question is whether one conversation's cache can grow across
-both machines.
+The setup: two computers, each with one 5090, joined by 1 GbE. There are three
+ways to use both cards. Only the third gives one agent more than one card's
+worth of context.
 
-**Not in any engine for Qwen4 today.**
+#### (a) Two independent copies: each server holds all the weights
 
-- vLLM refuses to split one sequence's cache across GPUs for this attention
-  type: "Qwen4Exp QSA does not support context parallelism"
-  (`nvidia/qsa.py`, lines 772–777) and "… does not support decode context
-  parallelism" (line 434).
-- The KV-connector route, which ships cache between machines (LMCache, NIXL and
-  the like), is also declared unsupported for QSA:
-  `supports_kv_connector() → False`.
-- HiSparse spills the cache only to the same machine's RAM.
-- SGLang `main` does not serve Qwen4 at all, and llama.cpp has no
-  multi-machine context split for it.
+This is the setup as first proposed. Each server runs its own engine with a
+complete copy of the weights.
 
-**If someone built it**, Qwen4 is about the best case for it, because each new
-token reads only 2,048 selected earlier tokens per attention layer.
+- The two servers do **not** pool their caches. Each agent's cache lives in one
+  server's GPU memory.
+- With vision on at full size, each server holds about 0.63–0.8M tokens in NVFP4
+  (§3.4).
 
-- Each machine would hold half the history.
-- Per decoded token, each of the 10 attention layers would need one exchange:
-  - scores from both halves, to choose the 2,048;
-  - then two partial attention results to merge.
-- That is a few kilobytes each, but 10 network round trips per token. On 1 GbE,
-  at roughly 0.1–0.3 ms each, that adds about 1–3 ms to a ~5.5 ms token.
-- Moving a whole cache in bulk is slow on 1 GbE (about 110 MB/s): about 55 s for
-  1M tokens in NVFP4 and about 3 minutes in BF16.
+**Many agents.** Each server's NVFP4 pool holds about 0.63–0.8M tokens *in
+total* with vision on, and every agent placed on that server draws from it. So
+one server holds, for example:
 
-That design is engineering nobody has done. It is not a configuration.
-
-**What it would buy.** Per machine, about 7–8 GiB is free for cache beside the
-weights, so about 15 GiB across both:
-
-- **BF16 at about 0.7–0.8M** instead of about 220k;
-- **FP8 at the full 1M** instead of 440k;
-- NVFP4 does not need it: one machine already holds about 1M.
-
-**What two separate servers can do today:** run two independent copies. That
-gives two agents, each with its own context of up to about 1M in NVFP4, not one
-shared 2M context.
-
-**Many agents.** Each server's NVFP4 pool holds about 1M tokens *in total*, and
-every agent placed on that server draws from it. TechPrototyper's maximum is
-1,024,320 tokens for the whole pool. So one server holds, for example:
-
-- one agent at about 1M;
-- four agents at about 250k each;
-- eight agents at about 125k each.
+- one agent at about 0.7M;
+- four agents at about 170k each;
+- eight agents at about 80k each.
 
 Each active agent also costs 62.8 MiB of Gated DeltaNet state, about 10.8k
-NVFP4 tokens' worth.
+NVFP4 tokens' worth. That is why the total shrinks as agents are added.
 
-Two servers double the *total* to about 2M tokens. Any single agent's context
-still lives entirely on one server and is capped there at about 1M.
+Two servers give about 1.3–1.6M tokens in total. No single agent can exceed its
+server's pool.
 
 When a server's pool is full, vLLM preempts a request and later recomputes its
 prefill. No host-RAM spill exists for the NVFP4 QSA cache: HiSparse is BF16/FP8
@@ -588,13 +595,87 @@ only, and the KV connector is refused. At several hundred thousand tokens that
 recompute takes minutes.
 
 Agents on the *same* server can share identical prompt prefixes through prefix
-caching. Agents on different servers cannot. Moving an agent between servers
-means re-sending its history and recomputing it, not moving its cache.
+caching. Moving an agent between servers means re-sending its history and
+recomputing it.
 
-A single machine holding both cards would be different. There, vLLM's tensor
-parallelism splits weights and cache across them (§3.6). Over 1 GbE, tensor
-parallelism would need two network all-reduces per layer per token, which is
-far too slow.
+#### (b) Splitting one conversation's history across servers: refused
+
+- vLLM refuses to split one sequence's cache by tokens for this attention type:
+  - "Qwen4Exp QSA does not support context parallelism" (`nvidia/qsa.py`,
+    lines 772–777);
+  - "… does not support decode context parallelism" (line 434).
+- Shipping cache between machines through a KV connector (LMCache, NIXL and the
+  like) is declared unsupported for QSA: `supports_kv_connector() → False`.
+- SGLang `main` does not serve Qwen4. llama.cpp has no multi-machine context
+  split for it.
+
+Building it would be feasible in principle: about 10 small network round trips
+per token. Nobody has done it.
+
+#### (c) Splitting the model's layers across servers: pipeline parallelism, supported
+
+vLLM's Qwen4 model declares pipeline-parallel support:
+
+- `SupportsPP`, `make_layers` and `PPMissingLayer` in `nvidia/model.py`;
+- commit `5c1eb11cb3` (2026-10-27): "Allow pipeline parallelism for Qwen4Exp PLE
+  models and their MTP drafter" (#60234);
+- the MTP drafter runs as a single stage (`663daccfb9`).
+
+The only Qwen4-related refusal under pipeline parallelism found in the code is
+the optional Engram `peer_group_size` sharing (`config/engram.py`).
+
+How it divides the work:
+
+- Server 1 runs the first 20 layers, with the embeddings, the vision tower and
+  the n-gram table lookup.
+- Server 2 runs the last 20 layers and the output head.
+- Each server loads **half the weights**, not a full copy. Both can still keep
+  the full checkpoint on disk and switch back to setup (a) at will.
+- Each server holds the cache for **its own 5 attention layers**.
+
+**What crosses the network.** Only one hidden state per token per stage
+boundary: `hidden_size x hc_count` = 2048 x 4 values in BF16 = **16 KB per
+token** (`make_empty_intermediate_tensors`, `nvidia/model.py`).
+
+- **Decode:** a few small messages per generated token. That adds well under a
+  millisecond on 1 GbE to a ~5.5 ms token. With one agent the two halves run one
+  after the other, so single-stream speed stays near one card's (about 180
+  tok/s, less the network hops). With many agents both cards stay busy.
+- **Prefill:** 1M tokens x 16 KB = 16 GiB across the link, about 2.5 minutes at
+  1 GbE, partly overlapped with compute. A 10 GbE link would make this
+  negligible.
+
+**Memory, per server** (derived; 4-bit expert build, about 11.5 GiB of weights
+per server; vision reservation about 1.7 GiB, on server 1 only):
+
+| Cache format | Bytes per token per server (5 attention layers) | Per server at 1M | Full 1M with vision on? |
+|---|---:|---:|---|
+| NVFP4 | 2,880 + 160 = 3,040 | 2.97 GiB | **yes, easily** |
+| FP8 | 5,120 + 160 = 5,280 | 5.16 GiB | yes |
+| BF16 (full precision) | 10,240 + 320 = 10,560 | 10.31 GiB | yes, about 25 GiB used on server 1 |
+
+With Qwen's own FP8 weights (about 18.5 GiB per server), NVFP4 and FP8 caches
+still fit at 1M with vision on: about 24.7 GiB used on the first server in NVFP4.
+BF16 would be at the edge. **So pipeline parallelism also lets two separate
+servers run Qwen's own FP8 checkpoint, with no community or self-built quant.**
+
+**Many agents under (c).** Server 1, the tighter one, has about 17 GiB left
+after weights, vision reservation and working memory. In NVFP4 that is a pool of
+about **5–6M tokens** shared by all agents, each up to the native 1,048,576.
+
+- Splitting layers stores no weight twice, and each server keeps only half of
+  each token's cache.
+- So two servers hold several times what two independent copies (a) hold.
+
+**Unverified.** No one has reported Qwen4 pipeline parallelism across two 5090
+servers. Multi-node vLLM needs Ray (or vLLM's multi-node launcher) and NCCL over
+plain TCP on 1 GbE; both work but must be set up and tested. The open SM 12.0
+bugs in §3.3 apply.
+
+A single machine holding both cards can use tensor parallelism instead (§3.6).
+Over 1 GbE tensor parallelism is far too slow: two network all-reduces per layer
+per token, and gigabytes per prefill chunk. Pipeline parallelism is the way to
+use two separate servers as one.
 
 ### 3.6 Two RTX 5090s in one machine (derived, plus second-hand reports)
 
@@ -686,8 +767,16 @@ RTX 5090:**
 - **about 700k tokens** if it has 2 KV heads, like the 35B (range about
   500k–820k).
 
-That compares with 262K today and about 1M for Qwen4-35B-A3B on the same card.
+These figures already include vision on at this repository's limits: they
+start from the 6.45 GiB pool this repository measured with fifteen 16.7 MP
+images admitted. They compare with:
+
+- 262K today;
+- about 0.63–0.8M for Qwen4-35B-A3B on the same card with vision on at full
+  size (§3.4).
+
 The released config's `num_key_value_heads` decides which of the two applies.
+With 2 KV heads, a Qwen4-27B would roughly match the 35B's vision-on context.
 The derivation follows.
 
 **This repository does not run a full-precision cache today.** Its cache is
@@ -721,11 +810,21 @@ about 4.5 GiB, so the one-card figures are upper bounds.
 With a pool of about 7.45 GiB, if the 1 GiB TurboQuant workspace is freed,
 NVFP4 gives about 422k with 4 KV heads and about 822k with 2.
 
-**Two separate servers**, each with one 5090 and a full copy of the weights,
-give two independent agents with the one-card figure each. They do not give
-one context of twice the size: as for the 35B, no engine can split one
-sequence's cache across machines (§3.5). The TP2 column applies only when both
-cards sit in one machine.
+**Two separate servers.** As two independent copies, each with all the
+weights, they give two agents with the one-card figure each, not one context of
+twice the size (§3.5 (a)).
+
+Split by layers with pipeline parallelism (§3.5 (c)), each server holds 8 of the
+16 attention layers:
+
+- 9,472 B/token per server with 4 KV heads, or 4,864 with 2;
+- about 11 GiB of weights per server.
+
+The full 1M then fits on each server, about 9.3 GiB or 4.6 GiB, if the 27B is
+native to 1M. That assumes vLLM supports pipeline parallelism for the dense
+model as it does for the 35B, which is not yet known.
+
+The TP2 column applies only when both cards sit in one machine.
 
 Under TP2 each card holds two of the four KV heads, and the indexer's single key
 head is replicated, so per-card bytes are half the main figure plus the full
@@ -772,7 +871,7 @@ not mean this repository's fix is upstream.
 
 | # | Problem this repository solved for Qwen3.8 | Qwen4-35B-A3B | Verdict |
 |---|---|---|---|
-| 1 | **Context**: native 262,144; 1M only by static YaRN, rejected | Native 1,048,576, no YaRN; flat per-query attention cost (§2) | **Solved by the architecture.** On one 5090 only with community 4-bit experts, about 0.63–1M depending on the image cap (§3). No published long-context benchmark for this checkpoint. |
+| 1 | **Context**: native 262,144; 1M only by static YaRN, rejected | Native 1,048,576, no YaRN; flat per-query attention cost (§2) | **Solved by the architecture.** On one 5090 only with community 4-bit experts: about 0.63–0.8M with vision on at full size, close to 1M only text-only (§3). The full 1M with vision on needs a second 5090: layers split across two servers (pipeline parallelism) or both cards in one machine. No published long-context benchmark for this checkpoint. |
 | 2 | **KV size and precision**: TurboQuant K8V4 needed to fit 262K beside the weights | NVFP4 cache, 6,080 B/token; 1M in 5.94 GiB. vLLM and SGLang say the model was trained for it; Qwen has not confirmed it (§2.2). | **Size solved.** TurboQuant is neither available nor wanted (§2.4). Quality is as good as the training claim, which the §2.2 test would settle. |
 | 3 | **Weight source and offset norms**: 161 offset-RMSNorm tensors restored into the Unsloth NVFP4 export | Norms are still `(1 + w)` everywhere. Official weights are BF16 and FP8, and FP8 does not fit one card. Community expert-only 4-bit builds leave norms untouched. ModelOpt #2663 and llm-compressor #3621 (Qwen4 AWQ) are open. | **Not solved; changed.** One card needs a community or self-built expert quant. The norm hazard applies to any export that folds scales into norms. |
 | 4 | **Control-token injection**: request text spelling `<tool_call>`, `</think>` or `<\|im_end\|>` became control tokens. The repository's template-authorship renderer fixed it. | The native encoder tokenizes every data segment with `allow_special=False`, so control tokens come only from scaffolding. vLLM's `Qwen4Renderer` uses it and refuses a Jinja template. `<tool_call>` and `<think>` are now real control tokens. `Qwen4Parser` opens a call only on the control token. | **Solved upstream, at the token-ID level.** Price: the encoder is Python shipped in the checkpoint repository, so it needs `trust_remote_code`, which this repository keeps false (README). |
@@ -822,10 +921,11 @@ This is a re-port, not a rebase.
 
 **Weights.** Choose one of three:
 
-1. **The official FP8 checkpoint on two cards in one machine.** Qwen's own
-   bytes, no export risk. Not possible with one 5090 per server: the FP8
-   checkpoint does not fit one card, and tensor parallelism over 1 GbE is far too
-   slow.
+1. **The official FP8 checkpoint on two cards.** Qwen's own bytes, no export
+   risk. It does not fit one card, but half of it (about 18.5 GiB) fits each
+   card when the layers are split across two servers (pipeline parallelism,
+   §3.5 (c)), or when both cards sit in one machine (§3.6). Tensor parallelism
+   over 1 GbE is far too slow.
 2. **A community expert-only 4-bit build on one card.** TechPrototyper's is
    deterministic from Qwen's revisions, uses no calibration data and keeps every
    non-expert tensor byte-identical. This is the path for one 5090 per server.
@@ -886,33 +986,44 @@ carries over by argument.
      - no MTP;
      - the n-gram table on host or disk;
      - vLLM from 2026-12-06 on.
-   - Measured by others:
-     - 992k text-only at about 181 tok/s;
-     - 860k with images capped at 4.2 MP.
-   - With this repository's 16.7 MP image limit, expect about 0.63–0.8M.
+   - **With vision on at this repository's 16.7 MP limit: about 0.63–0.8M**
+     in NVFP4.
+     - Nearest measurement: 633,600.
+     - The upper end assumes one user.
+     - Not the full 1M.
+   - Measured by others without full-size images: 992k text-only at about 181
+     tok/s; 860k with images capped at 4.2 MP.
    - The official FP8 checkpoint does not fit on one card at all: 36.96 GiB.
-   - By cache format on one card: BF16 (full precision) about 220k, FP8 440k,
-     NVFP4 about 1M. Today's Qwen3.8 deployment is 262K with TurboQuant K8V4,
+   - By cache format on one card, vision on:
+     - BF16 (full precision) about 0.13–0.18M;
+     - FP8 about 0.27–0.36M;
+     - NVFP4 about 0.63–0.8M.
+   - Today's Qwen3.8 deployment is 262K with TurboQuant K8V4, also vision on,
      which is not full precision either (§3.4).
 
-4. **Two RTX 5090s.**
-   - **In two separate servers over 1 GbE**, each with a full copy of the
-     weights: one conversation's cache cannot grow across both today. vLLM
-     refuses context parallelism and KV connectors for Qwen4's attention
-     (§3.5).
-   - Two servers give two independent agents, each with up to about 1M in
-     NVFP4.
-   - With many agents, each server's pool holds about 1M tokens in total,
-     shared by the agents on it. Two servers hold about 2M in total, but no
-     single agent can exceed about 1M, and no cache is shared between the
-     servers.
-   - Building the split would be feasible in principle, at about 10 small
-     network round trips per token. It would only matter for a BF16 or FP8
-     cache, since NVFP4 already reaches about 1M on one card.
-   - **In one machine**, tensor parallelism works:
-     - Qwen's own FP8 weights at about 18.5 GiB per card;
-     - the full 1M cache at 3.1 GiB per card in NVFP4;
-     - reported running in vLLM and SGLang (second-hand) (§3.6).
+4. **Two RTX 5090s in two separate servers over 1 GbE** (§3.5).
+   - **Split by layers (pipeline parallelism): the full 1M per agent with
+     vision on at full size.**
+     - Each server holds half the weights and the cache of its 5 attention
+       layers: 3,040 B/token in NVFP4, 2.97 GiB at 1M.
+     - Even a full-precision BF16 cache fits at 1M (about 25 GiB used on the
+       first server).
+     - In NVFP4 the pool shared by all agents is about 5–6M tokens.
+     - Only 16 KB per token crosses the network. Decode stays near one card's
+       speed; prefill sends about 16 GiB per million tokens, about 2.5 minutes
+       at 1 GbE.
+     - vLLM supports this for Qwen4 in code (`5c1eb11cb3`). Nobody has
+       reported it on 5090 servers, and multi-node vLLM (Ray, NCCL over TCP)
+       must be set up and tested.
+   - **As two independent copies**, each with all the weights:
+     - two pools of about 0.63–0.8M tokens with vision on, about 1.3–1.6M in
+       total;
+     - each pool is shared by the agents on its server;
+     - no single agent can exceed its server's pool.
+   - **Splitting one conversation's history by tokens** is refused in vLLM for
+     Qwen4's attention, and so is shipping cache between servers.
+   - **Both cards in one machine** (tensor parallelism) also gives the full 1M
+     with vision on, with Qwen's own FP8 weights (§3.6). It is not required.
 
 5. **Qwen4-27B: not released, but real inside Qwen.** transformers already
    carries a dense `qwen4` type whose docs load `Qwen/Qwen4-27B`, with no n-gram
@@ -925,9 +1036,11 @@ carries over by argument.
    - Other caches, with 4 KV heads: about 210k in FP8, and about 100k in BF16,
      which is less than today's 262K. Today's cache is TurboQuant K8V4, not
      full precision.
-   - Two separate servers give two agents with that context each, not one
-     context twice the size. Two cards in one machine give 1M in NVFP4 or FP8
-     (§4.2).
+   - Two separate servers as independent copies give two agents with that
+     context each. Split by layers (pipeline parallelism), they would hold 1M
+     per agent in NVFP4, if vLLM supports pipeline parallelism for the dense
+     model as it does for the 35B. Two cards in one machine give 1M in NVFP4
+     or FP8 (§4.2).
    - It would decode at dense-27B speed.
    - Whether it is trained for the NVFP4 cache must be checked when it ships.
 
@@ -958,18 +1071,29 @@ carries over by argument.
      - an expert-only 4-bit weight build (TechPrototyper's, or this
        repository's own);
      - the NVFP4 cache;
-     - about 1M of context per agent, about 0.63–0.8M with this repository's
-       16.7 MP image limit.
+     - about 0.63–0.8M of context per server with vision on at this
+       repository's 16.7 MP limit, shared by the agents on that server.
 
-     The two servers serve two agents. They cannot pool one context.
-   - Qwen's own FP8 weights need two cards in one machine. Choose that only if
-     avoiding a community or self-built quant matters more than keeping the
-     servers separate.
+     The two servers serve separate agents this way.
+   - If an agent needs the **full 1M with vision on**, run the two servers as
+     one engine split by layers (pipeline parallelism):
+     - Qwen's own FP8 weights, about 18.5 GiB per server, so no community
+       quant;
+     - the NVFP4 cache;
+     - about 2.97 GiB of cache per server at 1M.
+
+     The servers can stay separate on 1 GbE. Each keeps the full checkpoint on
+     disk, so they can switch back to running independently.
+     - Test it before relying on it: nobody has reported it on 5090 servers.
+     - A 10 GbE link would make long prefills much faster.
+   - Moving both 5090s into one machine (tensor parallelism) is the
+     alternative.
    - Re-port the XML tool-language, budget and API-fidelity patches first.
      Qwen4 does not make those obsolete.
    - Vendor the native encoder instead of enabling `trust_remote_code`.
    - Re-check when Qwen4-27B ships (§8). With an NVFP4 cache it would give
-     about 350k or about 700k per server, against the 35B's about 1M.
+     about 350k or about 700k per server with vision on, against the 35B's
+     about 0.63–0.8M.
      - The case for it is dense-model behaviour and no n-gram table.
      - The case against it is context and speed.
 
@@ -981,13 +1105,13 @@ cache.
 
 | # | Waiting for | What settles it | What it changes here |
 |---|---|---|---|
-| 1 | **Whether Qwen4-35B-A3B was trained for its 4-bit cache** (§2.2) | A statement from Qwen (model card, tech report, staff), or the §2.2 test on this repository's 5090: claimed 4-bit rounding against a different 4-bit rounding of equal error, scored against BF16 | If confirmed, NVFP4 is the native format and the ~1M plan stands as stated. If refuted, NVFP4 is a cruder post-training cache than today's K8V4, and the honest one-card figures drop to FP8 at 440k or BF16 at about 220k (§3.4). |
+| 1 | **Whether Qwen4-35B-A3B was trained for its 4-bit cache** (§2.2) | A statement from Qwen (model card, tech report, staff), or the §2.2 test on this repository's 5090: claimed 4-bit rounding against a different 4-bit rounding of equal error, scored against BF16 | If confirmed, NVFP4 is the native format and the 0.63–0.8M-per-server plan (vision on) stands as stated. If refuted, NVFP4 is a cruder post-training cache than today's K8V4, and the honest one-card figures with vision on drop to FP8 at about 0.27–0.36M or BF16 at about 0.13–0.18M (§3.4). |
 | 2 | **Qwen4-27B's release and config** (§4) | The checkpoint's `config.json`: `num_key_value_heads`, the attention-layer pattern, the indexer dims, `max_position_embeddings`. Also whether vLLM allows its NVFP4 cache, since vLLM's gate names the 35B's architecture class only. | The one-5090 NVFP4 context: about 350k with 4 KV heads, about 700k with 2. Whether NVFP4 is even offered for it. |
 | 3 | **Long-context quality of the 35B itself** | Qwen- or third-party RULER, MRCR or LongBench results at 256k–1M for this checkpoint (today: only needle tests) | Whether the ~1M window is usable for agent work, not just addressable. |
 | 4 | **vLLM's RTX 5090 path to mature** | NVFP4 QSA on SM 12.0 is one day old (`4f086f584`, 2026-12-06). Watch for a release tag containing it, the recipe listing a GeForce 5090, and fixes for #72239 (b12x MoE with MTP), #72161 (pinned host RAM at 1M), #72026 (FlashInfer wheels) and #72074 (TP2 on SM 12.0, which only matters for two cards in one machine). | A pin that this repository's reproducibility rules can accept. The re-port should start from that pin. |
 | 5 | **An official 4-bit checkpoint** | Qwen, NVIDIA or Red Hat publishing an expert-only NVFP4 build (none exists; Qwen ships BF16 and FP8 only) | Removes the dependence on a community or self-built quant for one card per server. |
 | 6 | **Safe tooling for a self-built export** | ModelOpt PR #2663 (scale folding into `(1 + w)` norms) and llm-compressor PR #3621 (Qwen4 AWQ) merging | Whether this repository can build its own 4-bit expert export with existing tools rather than hand-written packing. |
-| 7 | **One context across two separate servers** | vLLM (or another engine) adding context parallelism or KV-connector support for Qwen4's QSA attention. Today both are refused in code (§3.5). | Only then could two servers pool one conversation's cache: BF16 at about 0.7–0.8M, FP8 at 1M. With NVFP4 one server already reaches about 1M, so this matters only for a higher-precision cache. |
+| 7 | **Pipeline parallelism across the two servers, proven on this hardware** | A run of vLLM with `--pipeline-parallel-size 2` across the two 5090 servers over 1 GbE: startup, the full 1,048,576 with vision on, decode speed, prefill time, stability (§3.5 (c)). Splitting by tokens (context parallelism) and shipping cache (KV connectors) remain refused in vLLM for Qwen4. | Whether the full 1M per agent with vision on, and a pool of about 5–6M tokens for many agents, is real on two separate servers. If it fails, the fallbacks are two independent pools of about 0.63–0.8M, or both cards in one machine. |
 | 8 | **Other engines** | SGLang's day-0 PRs merging (#55182, #55674–#55676, #55684); llama.cpp NVFP4 KV (#33826) and sparse quantized decode (#33682); transformers loading MTP weights (#51805) | Independent implementations to cross-check vLLM's numerics against, especially SGLang's 4-bit round-trip. |
 | 9 | **Upstream adoption of this repository's tool-call fixes** | Any of the XML-language, tool-result-correlation, final-budget or refusal fixes in §5 landing upstream (none has) | Shrinks the re-port in §6. Until then all of them carry over. |
 | 10 | **Checks this repository can run itself** | (a) whether Qwen Code 0.21.12 handles the Qwen4 protocol; (b) what fifteen 16.7 MP images cost vLLM's startup reservation on one 5090 (one such image costs 37% of the context) | (a) whether the agent client must change; (b) the real one-card context under this repository's image limit, which is estimated at 0.63–0.8M. |
