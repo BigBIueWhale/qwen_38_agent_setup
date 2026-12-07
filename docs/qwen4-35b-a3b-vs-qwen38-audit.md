@@ -372,10 +372,13 @@ datacenter Blackwell, Hopper, RTX PRO 6000 (also SM 12.0, verified 2026-12-06,
   backend (`vllm/v1/attention/backends/turboquant_attn.py`) is a dense
   full-attention backend; it has no indexer, no top-k block selection and no
   QSA cache layout, so it cannot serve these layers.
-- **Not legitimate.** TurboQuant is a post-training cache quantizer. Qwen4's
-  attention was (per §2.2) trained against NVFP4-rounded K/V. Replacing that with
-  a different quantizer replaces the trained arithmetic with an untrained one —
-  exactly the class of substitution this repository refuses everywhere else.
+- **Not legitimate, if the training claim holds.** TurboQuant is a
+  post-training cache quantizer. vLLM and SGLang say Qwen4's attention was
+  trained against NVFP4-rounded K/V; Qwen has not confirmed it (§2.2). If it
+  was, replacing that rounding with a different quantizer replaces the trained
+  arithmetic with an untrained one — exactly the class of substitution this
+  repository refuses everywhere else. If it was not, TurboQuant is still
+  unavailable here, and NVFP4 and FP8 remain the only small formats.
   The indexer's selection uses its own compressed-key cache, so a TurboQuant main
   cache would not even be the thing deciding *which* tokens are read.
 - **Not needed.** TurboQuant K8V4's 388 bytes per head per token is 2.7x the
@@ -513,7 +516,7 @@ expert weights:
 |---|---:|---|
 | BF16 (full precision) | about 220k | derived: half the measured FP8 figure (21,120 versus 10,560 B/token) |
 | FP8 | 440k | measured, TechPrototyper |
-| NVFP4 (the format vLLM and SGLang say it was trained for) | 992k text-only; 860k with images capped at 4.2 MP | measured, TechPrototyper |
+| NVFP4 (the format vLLM and SGLang say it was trained for; Qwen has not confirmed, §2.2) | 992k text-only; 860k with images capped at 4.2 MP | measured, TechPrototyper |
 | *Today: Qwen3.8-27B, TurboQuant K8V4 (8-bit keys, 4-bit values)* | *262,144* | *this repository* |
 
 This repository's cache today is not full precision either: it is K8V4.
@@ -722,7 +725,7 @@ not mean this repository's fix is upstream.
 | # | Problem this repository solved for Qwen3.8 | Qwen4-35B-A3B | Verdict |
 |---|---|---|---|
 | 1 | **Context**: native 262,144; 1M only by static YaRN, rejected | Native 1,048,576, no YaRN; flat per-query attention cost (§2) | **Solved by the architecture.** On one 5090 only with community 4-bit experts, about 0.63–1M depending on the image cap (§3). No published long-context benchmark for this checkpoint. |
-| 2 | **KV size and precision**: TurboQuant K8V4 needed to fit 262K beside the weights | NVFP4 cache, trained for per vLLM and SGLang's PR; 6,080 B/token; 1M in 5.94 GiB | **Solved.** TurboQuant is neither available nor wanted (§2.4). |
+| 2 | **KV size and precision**: TurboQuant K8V4 needed to fit 262K beside the weights | NVFP4 cache, 6,080 B/token; 1M in 5.94 GiB. vLLM and SGLang say the model was trained for it; Qwen has not confirmed it (§2.2). | **Size solved.** TurboQuant is neither available nor wanted (§2.4). Quality is as good as the training claim, which the §2.2 test would settle. |
 | 3 | **Weight source and offset norms**: 161 offset-RMSNorm tensors restored into the Unsloth NVFP4 export | Norms are still `(1 + w)` everywhere. Official weights are BF16 and FP8, and FP8 does not fit one card. Community expert-only 4-bit builds leave norms untouched. ModelOpt #2663 and llm-compressor #3621 (Qwen4 AWQ) are open. | **Not solved; changed.** One card needs a community or self-built expert quant. The norm hazard applies to any export that folds scales into norms. |
 | 4 | **Control-token injection**: request text spelling `<tool_call>`, `</think>` or `<\|im_end\|>` became control tokens. The repository's template-authorship renderer fixed it. | The native encoder tokenizes every data segment with `allow_special=False`, so control tokens come only from scaffolding. vLLM's `Qwen4Renderer` uses it and refuses a Jinja template. `<tool_call>` and `<think>` are now real control tokens. `Qwen4Parser` opens a call only on the control token. | **Solved upstream, at the token-ID level.** Price: the encoder is Python shipped in the checkpoint repository, so it needs `trust_remote_code`, which this repository keeps false (README). |
 | 5 | **Tool-call XML**: schema-faithful values (#2/#18), text and whitespace fidelity, vLLM-owned grammar, canonical framing, refusal of repeated parameters, single-call grammar | Unchanged format: `<function=…>` / `<parameter=…>` is "ordinary data without protocol-level anti-injection" (encoder comment). A value containing `\n</parameter>\n` still cannot be framed. Qwen's reference `_parse_parameters` runs `json.loads` on every value, whatever the schema says, so the string `"123"` returns as `123`. The SGLang-style detector falls back to the raw string on a type mismatch. Duplicate keys: last wins. vLLM's `Qwen4Parser` is the Qwen3 parser engine plus the control-token gate, with the generic coercion and whitespace handling. | **Not solved.** Every fix in `docs/model-output-and-audit-fixes.md` on the XML language still applies and is not upstream. |
@@ -818,8 +821,9 @@ carries over by argument.
      - a one-day-old SM 12.0 code path;
      - a 6,969-commit re-port of 78 patches.
 
-2. **1M context: real, native and cheap.** The whole window in the trained NVFP4
-   cache is 5.94 GiB by tensor shapes, 8 GiB by vLLM's own figure. That is less
+2. **1M context: real, native and cheap.** The whole window in the NVFP4 cache
+   (the format vLLM and SGLang say the model was trained for; §2.2) is 5.94 GiB
+   by tensor shapes, 8 GiB by vLLM's own figure. That is less
    than this repository spends on 262K today. The architecture's tech report
    shows QSA beating full attention on RULER at 512K–1M. For *this checkpoint*,
    though, only needle tests exist at ~1M.
