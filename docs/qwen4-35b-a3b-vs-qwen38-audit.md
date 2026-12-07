@@ -32,7 +32,7 @@ split exact.
 | Attention reads per query | every previous token | an indexer picks **2,048 tokens** (512 groups of 4) per query, plus the open group |
 | Indexer | none | MQA: 4 query heads, 1 key head, dim 128; one compressed key per 4 tokens |
 | Residual | ordinary | 4-branch hyper-connections, rank-256 mixers |
-| Extra memory | none | 20.48B-parameter n-gram embedding (10,000,000 rows x 2048, injected at layer index 1), looked up, never multiplied |
+| Extra memory | none | 20.48B-parameter n-gram embedding: 128 shards of 1,250,028 x 128 = 160,003,584 rows of width 128 (bigram and trigram x 8 hash heads, about 10M rows each; 16 looked-up rows concatenate to 2048), injected at layer index 1, looked up, never multiplied |
 | MTP | yes (repo disables it) | 1 layer, own QSA layer and own 256-expert MoE |
 | Native context | 262,144 (1M only by static YaRN) | **1,048,576 natively**, `rope_type: default`, no YaRN |
 | Vision tower | 27 layers, 1152 wide | identical geometry (27 layers, 1152 wide), output 2048 |
@@ -71,7 +71,29 @@ the copy actually mounted.
 
 ## 2. The 1M context and the KV cache
 
-*(pending: 2.1–2.5 are written below; the single/dual 5090 budget is in §3)*
+The million tokens are native: `max_position_embeddings` 1,048,576, plain RoPE
+with theta 10,000,000, and no YaRN. Qwen3.8-27B reached 1M only through static
+YaRN, which this repository rejected (README, "KV cache, context length, and
+VRAM"). Each QSA query reads at most 2,048 selected tokens, plus up to 3 tokens
+of its own unfinished group of 4. Up to 2,051 visible tokens the selection
+covers everything, so attention is exactly dense. Above that, the main attention
+read per query stops growing with context. Only the indexer scan still grows,
+and it is cheap: 4 heads over one 128-dim key per 4 tokens.
+
+There is no forced sink window and no forced local window. The query's own
+completed group is read only if the indexer scores it into the top 512. This
+holds in transformers (`select_compression_indices`), llama.cpp
+(`build_qsa_sel`) and SGLang alike.
+
+On quality evidence: the architecture's tech report (Qwen3.8-Flash-Next, the
+same QSA design) gives RULER 93.00 for QSA against 90.08 for full attention at
+512K–1M, and MRCR 8-needle 26.44 against 20.71 at 1M. For the 35B itself, Qwen
+publishes no long-context benchmark. Third parties report only single needles:
+3/3 at 836k on a 5090 (TechPrototyper), 939k with a q4_0 cache on a W7800, and
+multi-needle at 1,048,576 on Strix Halo (Hugging Face discussions #56 and #68;
+the last reports "mixed task success" on harder tasks). Native 1M context is
+real in the architecture. That *this checkpoint* reasons well at 1M is not yet
+shown by any benchmark.
 
 ### 2.1 What the cache holds per token (from vLLM's allocations)
 
@@ -96,10 +118,22 @@ Totals (GiB = 2^30 bytes), main K/V plus FP8 indexer:
 | 1,048,576 | **5.938** | 10.313 | 20.625 | 23.125 | 64.000 |
 
 So the whole native million-token window in Qwen4's own cache format costs
-slightly *less* than this repo's 262,144-token TurboQuant cache does today. A
-speculative MTP draft adds one more QSA layer (+608 B/token in NVFP4, +0.59 GiB
-at 1M). Gated DeltaNet state is constant per sequence: 30 layers x (32 heads x
-128 x 128 x fp32 = 2 MiB) + conv state ≈ 64 MiB.
+slightly *less* than this repo's 262,144-token TurboQuant cache does today.
+vLLM's own launch post gives "8 GiB of NVFP4 cache per 1M-token context"
+(`vllm-project.github.io/_posts/2026-12-04-qwen4-35b-a3b.md`) without a
+breakdown. The tensor shapes give 5.94 GiB for the main model and 6.53 GiB with
+the MTP draft layer (+608 B/token, +0.59 GiB at 1M); what makes up the rest of
+vLLM's 8 GiB is not stated. Treat 5.94 GiB as the floor and 8 GiB as vLLM's own
+planning figure. Measured capacity also falls short of per-token arithmetic: the
+SM 12.0 NVFP4 PR (#72087) is reported to give 1.32x the KV tokens of FP8, not the
+1.74x that 6,080 versus 10,560 B/token implies (second-hand, through search; the
+PR page itself was not reachable from this session).
+
+Gated DeltaNet state is constant per sequence: 30 layers x 32 heads x 128 x 128
+x fp32 = 60 MiB of recurrent state, plus 2.8 MiB of fp32 convolution state, so
+62.8 MiB per sequence. llama.cpp allocates exactly this
+(`llama-hparams.cpp`), and SGLang's recipes halve the recurrent part with
+`--mamba-ssm-dtype bfloat16`.
 
 ### 2.2 The NVFP4 KV cache is the model's trained format (per vLLM)
 
@@ -113,10 +147,39 @@ Qwen4MoeForConditionalGeneration"); the store kernel is `_store_qat_row`
 (`ops/qsa_nvfp4.py`): per 16 values, scale = clamp(amax/6, 2^-9, 448) rounded to
 E4M3, round-to-nearest-even E2M1 codes, no per-tensor global scale.
 
-Caveat, stated plainly: the Hugging Face card itself never mentions QAT or an
-NVFP4 KV cache. The QAT claim is vLLM's (recipe text and code naming), and the
-exact training-time quantizer is not public, so "the store kernel equals what
-training simulated" is taken on vLLM's word, not proved here.
+vLLM's launch post says the same in its own words: "Qwen4 is trained for an
+NVFP4 KV cache, 3.6x smaller than BF16", and it credits the Qwen team with
+"working with us on day-0 support".
+
+Caveat, stated plainly: neither the Hugging Face card nor the Qwen3.8-Next tech
+report mentions QAT or an NVFP4 KV cache. The claim is vLLM's (recipe, blog,
+code naming), made with Qwen's day-0 cooperation, and the exact training-time
+quantizer is not public, so "the store kernel equals what training simulated"
+is taken on vLLM's word, not proved here. Note also what the gate implies: vLLM
+refuses the NVFP4 cache for Qwen3.8-Flash-Next, which has the same architecture,
+so the QAT is a property of this checkpoint, not of the architecture — a future
+Qwen4 model must be checked on its own.
+
+A second, independent engine says the same. SGLang's open day-0 PR #55684 adds an
+`fp4_e4m3_block16` cache (E2M1 plus one E4M3 scale per 16, no global scale: the
+same layout as vLLM's) and states "Qwen4 is trained with FP4 KV". Its model PR
+#55182 goes further: with a BF16 cache it still rounds K and V through FP4 before
+attention, so that BF16 serving reproduces the trained numerics
+(`qwen4_exp.py` lines 2119–2122 and 2242–2244 on the PR head). vLLM does not do
+this. Its BF16 and FP8 paths store K/V with the ordinary `reshape_and_cache_flash`,
+and only the `nvfp4` path quantizes (`nvidia/qsa.py` lines 478–482).
+transformers and llama.cpp do not round either. So, if the QAT claim holds,
+**on vLLM the NVFP4 cache is the faithful format, and BF16 is the one that
+departs from training.** BF16 is more precise, but it is not what the attention
+weights were trained against. No measurement here says whether that departure
+matters.
+
+Community evidence that NVFP4 KV costs nothing measurable comes from the
+TechPrototyper card (below). With the same weights, GSM8K scored 294 with an
+NVFP4 KV cache on an RTX 5090 and 295 with an FP8 KV cache on a DGX Spark.
+McNemar's test against the official FP8 checkpoint gives p = 1.0, and the two
+arms solve the same 294 items. This is a short-context arithmetic test, not
+proof of equivalence at long context.
 
 ### 2.3 Support on the RTX 5090 (SM 12.0)
 
@@ -165,7 +228,154 @@ graphs. It is the one way a BF16 cache for the full 1M window (20.6 GiB) could
 be served next to the weights on a single 32 GB card, at the cost of host RAM and
 PCIe traffic for missed rows. No SM 12.0 measurement of it exists in the tree.
 
-## 3. Could one RTX 5090 run it? Two? *(pending)*
+## 3. Could one RTX 5090 run it? Two?
+
+### 3.1 The arithmetic for one card (derived)
+
+All figures in GiB. The card total is this repository's own `nvidia-smi` reading
+(32,607 MiB, README). Weight sizes are summed from the safetensors headers in §1.
+"NVFP4 experts" means 32.212B routed-expert parameters at 0.5625 bytes each
+(E2M1 plus one E4M3 scale per 16), with everything else left in BF16 as shipped.
+
+| Item | GiB |
+|---|---:|
+| RTX 5090 total | 31.84 |
+| Official FP8 checkpoint, GPU-resident part | **36.96**: does not fit even with no cache |
+| Official BF16 checkpoint, GPU-resident part | 67.69 |
+| NVFP4 experts, rest BF16, no MTP layer | **22.93** |
+| the same with the BF16 MTP layer loaded | 24.53 |
+| Left after 22.93 GiB of weights | 8.91 |
+| Full 1M cache, NVFP4: shape floor / vLLM's figure | 5.94 / 8 |
+| Full 1M cache, FP8 | 10.31 (does not fit) |
+| Gated DeltaNet state, per sequence | 0.06 |
+
+The derived 22.93 and 24.53 GiB match what the two community NVFP4-expert
+checkpoints report on the GPU: TechPrototyper, 23.1 GiB, run without MTP; and
+RadixArk through vLLM, 24.81 GiB, with MTP.
+
+So one 5090 can hold the full million-token window only under these conditions:
+
+- the routed experts are at 4 bits, which today means a community checkpoint
+  (Qwen ships BF16 and FP8 only);
+- the cache is NVFP4;
+- MTP is off, or the context shrinks to pay for it;
+- the 20.48 GB n-gram table stays off the GPU.
+
+No other combination fits.
+
+### 3.2 What has actually been measured on one 5090 (community, not reproduced here)
+
+| Source | Weights | Cache | Context | Speed, one stream |
+|---|---|---|---|---|
+| TechPrototyper card ([HF](https://huggingface.co/TechPrototyper/Qwen4-35B-A3B-NVFP4-W4A16-vllm)), read directly | NVFP4 W4A16 experts, MSE-chosen scales | NVFP4, no MTP, text only, 8 seqs | 992k (max 1,024,320) | 181 tok/s |
+| same | same | NVFP4, no MTP, images (4.2 MP cap) + video, 16 seqs | 860k (max 865,920) | 178 tok/s |
+| same | same | as above, image size uncapped (16.7 MP) | max 633,600 | – |
+| same | same | NVFP4, MTP n=1, text only | 592k | 225 tok/s |
+| same | same | FP8, text only | 440k | 182 tok/s |
+| vLLM PR [#72244](https://github.com/vllm-project/vllm/pull/72244), open (second-hand) | RadixArk NVFP4 W4A4 experts | NVFP4, FP8 indexer, MTP 3 | 498,304 | 244 tok/s (1k in / 1k out) |
+| [B0dre](https://github.com/B0dre/qwen4-35b-a3b-single-5090) (own engine, GGUF, second-hand) | GGUF | int8 | 512K (1M passes a needle, ~7 min to first token) | 452–478 tok/s |
+
+Quality checks on the TechPrototyper build, which are the only ones read
+first-hand:
+
+- needle-in-a-haystack 3/3 at 836k tokens;
+- GSM8K 294/300, the same items the official FP8 checkpoint solves;
+- tool calls 14/14 on their own 7-scenario suite.
+
+The card is candid that these small suites "detect gross regressions; they
+cannot prove equivalence" and that no perplexity or KL was measured. For the
+RadixArk W4A4 build, vLLM issue #72288 reports a KL divergence of 0.0721 against
+BF16 (second-hand), cut by about 40% when the experts run weight-only.
+
+### 3.3 What that means for this repository's profile on one card
+
+- **Weights.** The single-card path requires a community 4-bit expert
+  checkpoint, or one this repository builds itself.
+  - Both community builds quantize *only* routed experts and leave every norm as
+    shipped. The offset-norm hazard therefore does not arise in them: the
+    pre-quant scale folding that ModelOpt PR #2663 fixes concerns AWQ-style
+    exports into `(1 + w)` norms.
+  - A repository-owned export would still have to prove that, as it did for
+    Qwen3.8.
+  - TechPrototyper's build is deterministic from Qwen's revisions and uses no
+    calibration data. It takes only ModelOpt's packing class. Of the community
+    builds, it is the closest to this repository's provenance rules.
+- **Images.** This repository admits 15 images of up to 4096 x 4096 (16.7 MP).
+  - With one 16.7 MP image allowed, vLLM's startup reservation already cuts the
+    5090's context to 633,600 tokens (TechPrototyper; 37%).
+  - The effect of 15 such images on that reservation was not measured.
+  - Running one sequence instead of 16 returns 15 x 62.8 MiB = 0.92 GiB, about
+    160k NVFP4 tokens. Expect roughly 0.63–0.8M tokens with this repository's
+    image limits on one card. That range is an estimate, not a measurement.
+- **Host memory.**
+  - The FP8 n-gram table is 20.48 GB. By default vLLM keeps it in pinned host
+    RAM; `--engram-config '{"disk_offload":true}'` streams it from disk instead
+    (TechPrototyper runs it this way).
+  - PR #72244's run used 43 GiB of host RAM.
+  - Issue #72161 reports about 18 GiB of extra pinned host RAM at 1M with the
+    default `max-num-seqs` (second-hand).
+  - The lookup depends only on token IDs, so moving the table off the GPU
+    changes speed, not results.
+- **MTP versus context.** MTP n=1 gives +24% single-stream speed for −40% context
+  (TechPrototyper). On one card you choose one or the other. This repository runs
+  Qwen3.8 without MTP today.
+- **Software.**
+  - The NVFP4 QSA cache on SM 12.0 reached vLLM `main` on 2026-12-06 (§2.3).
+  - The recipe's `vllm/vllm-openai:qwen4` image is a moving tag of unstated
+    source commit. TechPrototyper ran the NVFP4 cache on a 5090 with it.
+  - Under this repository's rule of pinning a commit, the pin must contain
+    `4f086f584`. It must not rely on that tag.
+  - The FlashInfer 0.7.6.post1 wheels reportedly lack the needed kernels (#72026).
+  - The b12x MoE backend reportedly crashes with MTP (#72239).
+  - Both of those reports are second-hand.
+- **Startup behaviour.** TechPrototyper warns not to set
+  `--gpu-memory-utilization`, because that image's "extensible KV cache already
+  takes all memory". This repository's own KV accounting (`--kv-cache-users 1`,
+  profiled bound) would have to be re-derived from scratch for the hybrid
+  GDN + QSA + n-gram layout.
+
+### 3.4 Two RTX 5090s (derived, plus second-hand reports)
+
+Under tensor parallelism of 2, each card holds one of the two KV heads, but the
+indexer's single key head is replicated on both. The official FP8 checkpoint's
+GPU-resident 36.96 GiB splits to about 18.5 GiB per card. That is a little more
+in practice, because the vision tower and norms are replicated.
+
+| Cache format | Per card, bytes per token | Per card at 1M | Fits beside ~18.5 GiB of FP8 weights? |
+|---|---:|---:|---|
+| NVFP4 + FP8 indexer | 3,200 | 3.13 GiB | yes, with room for MTP |
+| FP8 + FP8 indexer | 5,440 | 5.31 GiB | yes |
+| BF16 + BF16 indexer | 10,880 | 10.63 GiB | arithmetically yes, about 2–3 GiB left per card; unmeasured |
+
+The official BF16 checkpoint (67.69 GiB) does not fit on two cards.
+
+Reports (second-hand, through search):
+
+- vLLM TP2 with the official FP8 weights and the NVFP4 cache runs (#72026).
+- An SGLang TP2 recipe with RadixArk weights serves 1M, with the pool capped at
+  2,293,760 tokens to avoid OOM.
+  - Speed: 373 / 1,194 / 1,875 / 2,695 tok/s at 1 / 4 / 8 / 16 concurrent
+    requests.
+  - No P2P ([aeternums/qwen4-35b-dual-rtx5090](https://github.com/aeternums/qwen4-35b-dual-rtx5090)).
+  - SGLang `main` cannot serve Qwen4 at all yet. This runs from the open day-0
+    PRs (#55182, #55674–#55676, #55684) or the `lmsysorg/sglang:qwen4` image.
+- Issue #72074: illegal memory access with TP2 on two SM 12.0 cards (5060 Ti).
+
+What the second card buys:
+
+- **Qwen's own FP8 weights** instead of a community 4-bit expert build;
+- MTP and the full 1M window together;
+- headroom for this repository's 15-image limit;
+- a real choice of FP8 or even BF16 cache.
+
+What it costs:
+
+- GeForce cards have no P2P, so every layer's all-reduce crosses host PCIe;
+- TP-specific bugs on SM 12.0 are still open;
+- the second card itself.
+
+Pipeline parallelism instead of TP removes the per-layer all-reduce, but
+HiSparse does not support it.
 
 ## 4. The future Qwen4-27B *(pending)*
 
