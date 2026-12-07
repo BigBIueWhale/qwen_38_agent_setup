@@ -530,8 +530,6 @@ BF16 (second-hand), cut by about 40% when the experts run weight-only.
 The model that exists, Qwen4-35B-A3B, on one card with about 23 GiB of 4-bit
 expert weights:
 
-| Cache format | Context on one 5090 | Source |
-|---|---:|---|
 | Cache format | **Vision on, 16.7 MP images (this repository's profile)** | Text only | Images capped at 4.2 MP | Source |
 |---|---:|---:|---:|---|
 | BF16 (full precision) | about 0.13–0.18M | about 220k | – | derived: half the FP8 figure (21,120 versus 10,560 B/token), less the vision reservation |
