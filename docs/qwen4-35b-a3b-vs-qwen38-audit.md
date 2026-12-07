@@ -942,3 +942,22 @@ carries over by argument.
      about 350k or about 700k per server, against the 35B's about 1M.
      - The case for it is dense-model behaviour and no n-gram table.
      - The case against it is context and speed.
+
+## 8. What we are waiting for
+
+Each item names what would settle it and what it would change here. Items are
+ordered by how much they move the plan for one RTX 5090 per server with an NVFP4
+cache.
+
+| # | Waiting for | What settles it | What it changes here |
+|---|---|---|---|
+| 1 | **Whether Qwen4-35B-A3B was trained for its 4-bit cache** (§2.2) | A statement from Qwen (model card, tech report, staff), or the §2.2 test on this repository's 5090: claimed 4-bit rounding against a different 4-bit rounding of equal error, scored against BF16 | If confirmed, NVFP4 is the native format and the ~1M plan stands as stated. If refuted, NVFP4 is a cruder post-training cache than today's K8V4, and the honest one-card figures drop to FP8 at 440k or BF16 at about 220k (§3.4). |
+| 2 | **Qwen4-27B's release and config** (§4) | The checkpoint's `config.json`: `num_key_value_heads`, the attention-layer pattern, the indexer dims, `max_position_embeddings`. Also whether vLLM allows its NVFP4 cache, since vLLM's gate names the 35B's architecture class only. | The one-5090 NVFP4 context: about 350k with 4 KV heads, about 700k with 2. Whether NVFP4 is even offered for it. |
+| 3 | **Long-context quality of the 35B itself** | Qwen- or third-party RULER, MRCR or LongBench results at 256k–1M for this checkpoint (today: only needle tests) | Whether the ~1M window is usable for agent work, not just addressable. |
+| 4 | **vLLM's RTX 5090 path to mature** | NVFP4 QSA on SM 12.0 is one day old (`4f086f584`, 2026-12-06). Watch for a release tag containing it, the recipe listing a GeForce 5090, and fixes for #72239 (b12x MoE with MTP), #72161 (pinned host RAM at 1M), #72026 (FlashInfer wheels) and #72074 (TP2 on SM 12.0, which only matters for two cards in one machine). | A pin that this repository's reproducibility rules can accept. The re-port should start from that pin. |
+| 5 | **An official 4-bit checkpoint** | Qwen, NVIDIA or Red Hat publishing an expert-only NVFP4 build (none exists; Qwen ships BF16 and FP8 only) | Removes the dependence on a community or self-built quant for one card per server. |
+| 6 | **Safe tooling for a self-built export** | ModelOpt PR #2663 (scale folding into `(1 + w)` norms) and llm-compressor PR #3621 (Qwen4 AWQ) merging | Whether this repository can build its own 4-bit expert export with existing tools rather than hand-written packing. |
+| 7 | **One context across two separate servers** | vLLM (or another engine) adding context parallelism or KV-connector support for Qwen4's QSA attention. Today both are refused in code (§3.5). | Only then could two servers pool one conversation's cache: BF16 at about 0.7–0.8M, FP8 at 1M. With NVFP4 one server already reaches about 1M, so this matters only for a higher-precision cache. |
+| 8 | **Other engines** | SGLang's day-0 PRs merging (#55182, #55674–#55676, #55684); llama.cpp NVFP4 KV (#33826) and sparse quantized decode (#33682); transformers loading MTP weights (#51805) | Independent implementations to cross-check vLLM's numerics against, especially SGLang's 4-bit round-trip. |
+| 9 | **Upstream adoption of this repository's tool-call fixes** | Any of the XML-language, tool-result-correlation, final-budget or refusal fixes in §5 landing upstream (none has) | Shrinks the re-port in §6. Until then all of them carry over. |
+| 10 | **Checks this repository can run itself** | (a) whether Qwen Code 0.21.12 handles the Qwen4 protocol; (b) what fifteen 16.7 MP images cost vLLM's startup reservation on one 5090 (one such image costs 37% of the context) | (a) whether the agent client must change; (b) the real one-card context under this repository's image limit, which is estimated at 0.63–0.8M. |
