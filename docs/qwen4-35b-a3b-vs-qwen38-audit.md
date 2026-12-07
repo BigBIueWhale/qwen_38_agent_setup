@@ -338,7 +338,70 @@ BF16 (second-hand), cut by about 40% when the experts run weight-only.
   profiled bound) would have to be re-derived from scratch for the hybrid
   GDN + QSA + n-gram layout.
 
-### 3.4 Two RTX 5090s (derived, plus second-hand reports)
+### 3.4 Cache format versus context on one 5090
+
+The model that exists, Qwen4-35B-A3B, on one card with about 23 GiB of 4-bit
+expert weights:
+
+| Cache format | Context on one 5090 | Source |
+|---|---:|---|
+| BF16 (full precision) | about 220k | derived: half the measured FP8 figure (21,120 versus 10,560 B/token) |
+| FP8 | 440k | measured, TechPrototyper |
+| NVFP4 (the format vLLM and SGLang say it was trained for) | 992k text-only; 860k with images capped at 4.2 MP | measured, TechPrototyper |
+| *Today: Qwen3.8-27B, TurboQuant K8V4 (8-bit keys, 4-bit values)* | *262,144* | *this repository* |
+
+This repository's cache today is not full precision either: it is K8V4.
+
+### 3.5 Two RTX 5090s in two separate servers, over 1 GbE
+
+The setup: two computers, each with one 5090 and a complete copy of the weights,
+joined by 1 GbE. The question is whether one conversation's cache can grow across
+both machines.
+
+**Not in any engine for Qwen4 today.**
+
+- vLLM refuses to split one sequence's cache across GPUs for this attention
+  type: "Qwen4Exp QSA does not support context parallelism"
+  (`nvidia/qsa.py`, lines 772–777) and "… does not support decode context
+  parallelism" (line 434).
+- The KV-connector route, which ships cache between machines (LMCache, NIXL and
+  the like), is also declared unsupported for QSA:
+  `supports_kv_connector() → False`.
+- HiSparse spills the cache only to the same machine's RAM.
+- SGLang `main` does not serve Qwen4 at all, and llama.cpp has no
+  multi-machine context split for it.
+
+**If someone built it**, Qwen4 is about the best case for it, because each new
+token reads only 2,048 selected earlier tokens per attention layer.
+
+- Each machine would hold half the history.
+- Per decoded token, each of the 10 attention layers would need one exchange:
+  - scores from both halves, to choose the 2,048;
+  - then two partial attention results to merge.
+- That is a few kilobytes each, but 10 network round trips per token. On 1 GbE,
+  at roughly 0.1–0.3 ms each, that adds about 1–3 ms to a ~5.5 ms token.
+- Moving a whole cache in bulk is slow on 1 GbE (about 110 MB/s): about 55 s for
+  1M tokens in NVFP4 and about 3 minutes in BF16.
+
+That design is engineering nobody has done. It is not a configuration.
+
+**What it would buy.** Per machine, about 7–8 GiB is free for cache beside the
+weights, so about 15 GiB across both:
+
+- **BF16 at about 0.7–0.8M** instead of about 220k;
+- **FP8 at the full 1M** instead of 440k;
+- NVFP4 does not need it: one machine already holds about 1M.
+
+**What two separate servers can do today:** run two independent copies. That
+gives two agents, each with its own context of up to about 1M in NVFP4, not one
+shared 2M context.
+
+A single machine holding both cards would be different. There, vLLM's tensor
+parallelism splits weights and cache across them (§3.6). Over 1 GbE, tensor
+parallelism would need two network all-reduces per layer per token, which is
+far too slow.
+
+### 3.6 Two RTX 5090s in one machine (derived, plus second-hand reports)
 
 Under tensor parallelism of 2, each card holds one of the two KV heads, but the
 indexer's single key head is replicated on both. The official FP8 checkpoint's
@@ -383,6 +446,10 @@ HiSparse does not support it.
 
 ## 4. The future Qwen4-27B
 
+**Qwen4-27B does not exist as a released model.** Everything in §4.2 is a guess
+at a model nobody outside Qwen has seen, made by assuming it looks like
+Qwen3.8-27B. Treat it as an order of magnitude, not a plan.
+
 ### 4.1 What exists
 
 Qwen has published nothing about a Qwen4-27B. The 35B card says only that "the
@@ -416,31 +483,57 @@ whether it is trained for an NVFP4 cache are all unknown.
 
 ### 4.2 What it would cost, if it keeps Qwen3.8-27B's geometry (derived, speculative)
 
-Assume the 27B keeps Qwen3.8-27B's attention: 64 layers, 16 of them attention,
-4 KV heads of 256. Assume also that it adopts QSA and the NVFP4 cache like the
-35B, and an indexer of 128 or 256 dims.
+**This repository does not run a full-precision cache today.** Its cache is
+TurboQuant K8V4: FP8 keys and packed 4-bit values, 24,832 bytes per token. That
+is 2.6x smaller than BF16's 65,536. The full-precision BF16 cache for Qwen3.8-27B
+would be 16 GiB at 262,144 tokens, and it could never fit beside the weights. So
+"full quality" was never the baseline here; K8V4 was.
 
-| Quantity | Qwen3.8-27B today (this repo) | Hypothetical Qwen4-27B |
-|---|---:|---:|
-| Weights on the GPU | 21.34 GiB (loaded, NVFP4) | about the same, plus about 1 GiB of hyper-connections |
-| KV bytes per token | 24,832 (TurboQuant K8V4) | 18,432 main + 512–1,024 indexer ≈ 18,944–19,456 |
-| KV at 1M tokens | 23.1 GiB | 18.5–19.0 GiB |
-| Room on one 5090 after weights and ~1.5 GiB working memory | about 9 GiB | about 8 GiB → **about 0.45M tokens**, not 1M |
-| Per card under TP2 (2 KV heads each) at 1M | – | about 9.5–10 GiB KV (the indexer key head is replicated) + about 11 GiB weights: **fits on two 5090s** |
-| Weight bytes read per decoded token | 27B dense | 27B dense: about 9x the 35B-A3B's 3B active |
-| Host n-gram table | none | none |
+Assumptions:
 
-The direction is clear even with the speculation:
+- The 27B keeps Qwen3.8-27B's attention: 64 layers, 16 of them attention, 4 KV
+  heads of 256.
+- It adopts QSA with a 128-dim indexer.
+- The weights and non-KV residents on the card are as large as this
+  repository's are today, leaving the **6.45 GiB** KV pool this repository
+  measured on the 5090 (README: 21.34 GiB of weights, 6.45 GiB pool, 1 GiB
+  workspace).
 
-- A dense Qwen4-27B would remove the 35B's host-RAM table and its community-quant
-  dependence.
-- It would still not hold 1M tokens on one 32 GB card. Four KV heads over 16
-  attention layers cost three times the 35B's two heads over 10 layers.
-- It would decode at dense-27B speed.
-- On one card the gain over this repository is QSA's flat per-token attention
-  cost and a cache about 25% smaller per token than K8V4 — if it is trained for
-  NVFP4. That last condition must be checked against the actual checkpoint and
-  vLLM's gate, not assumed from the 35B.
+Hyper-connections would add weights. Scaled from the 35B's 0.343B, they come to
+about 1.4B parameters, or about 2.6 GiB in BF16. That would push the pool toward
+about 4.5 GiB, so the one-card figures are upper bounds.
+
+| Cache format | Bytes per token, main + indexer | One 5090, 6.45 GiB pool | One 5090, ~4.5 GiB pool | Two 5090s, TP2, ~16 GiB pool per card |
+|---|---:|---:|---:|---:|
+| BF16 (full precision) | 65,536 + 1,024 = 66,560 | **~104k** | ~73k | **~0.5M** |
+| FP8 | 32,768 + 512 = 33,280 | ~208k | ~145k | ~1.0M (just) |
+| NVFP4 | 18,432 + 512 = 18,944 | **~366k** | ~255k | **1M**, with room to spare |
+| Today: Qwen3.8-27B, TurboQuant K8V4 | 24,832 | 262,144 (the native cap; the pool would hold ~279k) | – | – |
+
+Under TP2 each card holds two of the four KV heads, and the indexer's single key
+head is replicated, so per-card bytes are half the main figure plus the full
+indexer. Per-card weights are about 11–12 GiB.
+
+What this means:
+
+- **Full-precision BF16 on one card gives about 100k tokens.** That is *less*
+  than the 262K this repository serves today. Four KV heads over 16 attention
+  layers cost three times the 35B's two heads over 10 layers, so a dense 27B is
+  cache-heavy whatever the format.
+- **NVFP4 is the only format that beats today on one card**: about 255k–366k.
+  It is not 1M.
+- **Two cards** give about 0.5M in BF16, or the full 1M in FP8 or NVFP4.
+- **Which of these is "full quality" depends on training.**
+  - If the 27B is trained for an NVFP4 cache, as the 35B is (§2.2), NVFP4 is
+    its native format. BF16 is then more precise, but not what it was trained
+    on.
+  - If it is not, NVFP4 is just another post-training quantizer, like
+    TurboQuant, and vLLM would refuse it anyway. Its gate names the 35B's
+    architecture class only.
+  - This must be read from the checkpoint and vLLM when it ships.
+- Other effects:
+  - No host n-gram table and no community-quant dependence.
+  - Decoding reads all 27B weights per token, about 9x the 35B-A3B's 3B active.
 
 ## 5. This repository's problems, one by one
 
@@ -571,20 +664,34 @@ carries over by argument.
      - 860k with images capped at 4.2 MP.
    - With this repository's 16.7 MP image limit, expect about 0.63–0.8M.
    - The official FP8 checkpoint does not fit on one card at all: 36.96 GiB.
+   - By cache format on one card: BF16 (full precision) about 220k, FP8 440k,
+     NVFP4 about 1M. Today's Qwen3.8 deployment is 262K with TurboQuant K8V4,
+     which is not full precision either (§3.4).
 
-4. **Two RTX 5090s: the clean configuration.**
-   - Qwen's own FP8 weights at about 18.5 GiB per card under TP2.
-   - The full 1M cache at 3.1 GiB per card in NVFP4.
-   - MTP and the full image limit both fit.
-   - Costs: no P2P on GeForce, and open TP bugs on SM 12.0.
-   - Reported working in vLLM and SGLang (second-hand), with 373 tok/s single
-     stream in an SGLang TP2 recipe.
+4. **Two RTX 5090s.**
+   - **In two separate servers over 1 GbE**, each with a full copy of the
+     weights: one conversation's cache cannot grow across both today. vLLM
+     refuses context parallelism and KV connectors for Qwen4's attention
+     (§3.5).
+   - Two servers give two independent agents, each with up to about 1M in
+     NVFP4.
+   - Building the split would be feasible in principle, at about 10 small
+     network round trips per token. It would only matter for a BF16 or FP8
+     cache, since NVFP4 already reaches about 1M on one card.
+   - **In one machine**, tensor parallelism works:
+     - Qwen's own FP8 weights at about 18.5 GiB per card;
+     - the full 1M cache at 3.1 GiB per card in NVFP4;
+     - reported running in vLLM and SGLang (second-hand) (§3.6).
 
 5. **Qwen4-27B: not released, but real inside Qwen.** transformers already
    carries a dense `qwen4` type whose docs load `Qwen/Qwen4-27B`, with no n-gram
    table and "Checkpoint not public". Its true dimensions are unknown.
-   - If it keeps Qwen3.8-27B's attention geometry, NVFP4 KV would be about
-     19 KB per token: **about 0.45M tokens on one 5090, 1M on two**.
+   - Suppose it keeps Qwen3.8-27B's attention geometry and this repository's
+     measured 6.45 GiB pool. Then one 5090 holds **about 100k tokens with a
+     full-precision BF16 cache**: less than today's 262K, which is TurboQuant
+     K8V4, not full precision. It holds about 210k with FP8 and **about 366k
+     with NVFP4**, all upper bounds.
+   - Two 5090s give about 0.5M in BF16, or 1M in FP8 or NVFP4 (§4.2).
    - It would decode at dense-27B speed.
    - Whether it is trained for the NVFP4 cache must be checked when it ships.
 
