@@ -652,6 +652,18 @@ whether it is trained for an NVFP4 cache are all unknown.
 
 ### 4.2 What it would cost, if it keeps Qwen3.8-27B's geometry (derived, speculative)
 
+**The answer under this report's planning assumption, an NVFP4 cache on one
+RTX 5090:**
+
+- **about 350k tokens** if Qwen4-27B keeps 4 KV heads per attention layer, like
+  Qwen3.8-27B (range about 255k–420k);
+- **about 700k tokens** if it has 2 KV heads, like the 35B (range about
+  500k–820k).
+
+That compares with 262K today and about 1M for Qwen4-35B-A3B on the same card.
+The released config's `num_key_value_heads` decides which of the two applies.
+The derivation follows.
+
 **This repository does not run a full-precision cache today.** Its cache is
 TurboQuant K8V4: FP8 keys and packed 4-bit values, 24,832 bytes per token. That
 is 2.6x smaller than BF16's 65,536. The full-precision BF16 cache for Qwen3.8-27B
@@ -672,12 +684,22 @@ Hyper-connections would add weights. Scaled from the 35B's 0.343B, they come to
 about 1.4B parameters, or about 2.6 GiB in BF16. That would push the pool toward
 about 4.5 GiB, so the one-card figures are upper bounds.
 
-| Cache format | Bytes per token, main + indexer | One 5090, 6.45 GiB pool | One 5090, ~4.5 GiB pool | Two 5090s, TP2, ~16 GiB pool per card |
+| Cache format | Bytes per token, main + indexer | One 5090, 6.45 GiB pool | One 5090, ~4.5 GiB pool | Two 5090s in one machine, TP2, ~16 GiB pool per card |
 |---|---:|---:|---:|---:|
 | BF16 (full precision) | 65,536 + 1,024 = 66,560 | **~104k** | ~73k | **~0.5M** |
 | FP8 | 32,768 + 512 = 33,280 | ~208k | ~145k | ~1.0M (just) |
-| NVFP4 | 18,432 + 512 = 18,944 | **~366k** | ~255k | **1M**, with room to spare |
+| **NVFP4, 4 KV heads** | 18,432 + 512 = 18,944 | **~366k** | ~255k | **1M**, with room to spare |
+| **NVFP4, if 2 KV heads** | 9,216 + 512 = 9,728 | **~712k** | ~497k | 1M |
 | Today: Qwen3.8-27B, TurboQuant K8V4 | 24,832 | 262,144 (the native cap; the pool would hold ~279k) | – | – |
+
+With a pool of about 7.45 GiB, if the 1 GiB TurboQuant workspace is freed,
+NVFP4 gives about 422k with 4 KV heads and about 822k with 2.
+
+**Two separate servers**, each with one 5090 and a full copy of the weights,
+give two independent agents with the one-card figure each. They do not give
+one context of twice the size: as for the 35B, no engine can split one
+sequence's cache across machines (§3.5). The TP2 column applies only when both
+cards sit in one machine.
 
 Under TP2 each card holds two of the four KV heads, and the indexer's single key
 head is replicated, so per-card bytes are half the main figure plus the full
@@ -862,12 +884,17 @@ carries over by argument.
 5. **Qwen4-27B: not released, but real inside Qwen.** transformers already
    carries a dense `qwen4` type whose docs load `Qwen/Qwen4-27B`, with no n-gram
    table and "Checkpoint not public". Its true dimensions are unknown.
-   - Suppose it keeps Qwen3.8-27B's attention geometry and this repository's
-     measured 6.45 GiB pool. Then one 5090 holds **about 100k tokens with a
-     full-precision BF16 cache**: less than today's 262K, which is TurboQuant
-     K8V4, not full precision. It holds about 210k with FP8 and **about 366k
-     with NVFP4**, all upper bounds.
-   - Two 5090s give about 0.5M in BF16, or 1M in FP8 or NVFP4 (§4.2).
+   - **With an NVFP4 cache on one 5090: about 350k tokens** if it keeps
+     Qwen3.8-27B's 4 KV heads per attention layer (range about 255k–420k).
+     **About 700k** if it has 2 KV heads like the 35B (range about
+     500k–820k). Today's deployment holds 262K. The released config decides
+     which case applies.
+   - Other caches, with 4 KV heads: about 210k in FP8, and about 100k in BF16,
+     which is less than today's 262K. Today's cache is TurboQuant K8V4, not
+     full precision.
+   - Two separate servers give two agents with that context each, not one
+     context twice the size. Two cards in one machine give 1M in NVFP4 or FP8
+     (§4.2).
    - It would decode at dense-27B speed.
    - Whether it is trained for the NVFP4 cache must be checked when it ships.
 
