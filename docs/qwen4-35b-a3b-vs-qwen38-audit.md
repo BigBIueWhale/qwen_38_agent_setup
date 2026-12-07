@@ -438,7 +438,34 @@ The direction is clear even with the speculation:
   NVFP4. That last condition must be checked against the actual checkpoint and
   vLLM's gate, not assumed from the 35B.
 
-## 5. This repository's problems, one by one *(pending)*
+## 5. This repository's problems, one by one
+
+Sources for the Qwen4 column:
+
+- the checkpoint's own `encoding_qwen4.py`, `tokenization_qwen4.py` and
+  `qwen4_detector.py`;
+- vLLM `main` at `a4301652`: `renderers/qwen4.py`, `parser/qwen4.py`,
+  `parser/qwen3.py`, `models/qwen4_exp/nvidia/qsa.py`.
+
+"Solved" means the problem cannot arise in the Qwen4 stack as shipped. It does
+not mean this repository's fix is upstream.
+
+| # | Problem this repository solved for Qwen3.8 | Qwen4-35B-A3B | Verdict |
+|---|---|---|---|
+| 1 | **Context**: native 262,144; 1M only by static YaRN, rejected | Native 1,048,576, no YaRN; flat per-query attention cost (§2) | **Solved by the architecture.** On one 5090 only with community 4-bit experts, about 0.63–1M depending on the image cap (§3). No published long-context benchmark for this checkpoint. |
+| 2 | **KV size and precision**: TurboQuant K8V4 needed to fit 262K beside the weights | NVFP4 cache, trained for per vLLM and SGLang's PR; 6,080 B/token; 1M in 5.94 GiB | **Solved.** TurboQuant is neither available nor wanted (§2.4). |
+| 3 | **Weight source and offset norms**: 161 offset-RMSNorm tensors restored into the Unsloth NVFP4 export | Norms are still `(1 + w)` everywhere. Official weights are BF16 and FP8, and FP8 does not fit one card. Community expert-only 4-bit builds leave norms untouched. ModelOpt #2663 and llm-compressor #3621 (Qwen4 AWQ) are open. | **Not solved; changed.** One card needs a community or self-built expert quant. The norm hazard applies to any export that folds scales into norms. |
+| 4 | **Control-token injection**: request text spelling `<tool_call>`, `</think>` or `<\|im_end\|>` became control tokens. The repository's template-authorship renderer fixed it. | The native encoder tokenizes every data segment with `allow_special=False`, so control tokens come only from scaffolding. vLLM's `Qwen4Renderer` uses it and refuses a Jinja template. `<tool_call>` and `<think>` are now real control tokens. `Qwen4Parser` opens a call only on the control token. | **Solved upstream, at the token-ID level.** Price: the encoder is Python shipped in the checkpoint repository, so it needs `trust_remote_code`, which this repository keeps false (README). |
+| 5 | **Tool-call XML**: schema-faithful values (#2/#18), text and whitespace fidelity, vLLM-owned grammar, canonical framing, refusal of repeated parameters, single-call grammar | Unchanged format: `<function=…>` / `<parameter=…>` is "ordinary data without protocol-level anti-injection" (encoder comment). A value containing `\n</parameter>\n` still cannot be framed. Qwen's reference `_parse_parameters` runs `json.loads` on every value, whatever the schema says, so the string `"123"` returns as `123`. The SGLang-style detector falls back to the raw string on a type mismatch. Duplicate keys: last wins. vLLM's `Qwen4Parser` is the Qwen3 parser engine plus the control-token gate, with the generic coercion and whitespace handling. | **Not solved.** Every fix in `docs/model-output-and-audit-fixes.md` on the XML language still applies and is not upstream. |
+| 6 | **Tool results**: carried in a user turn inside `<tool_response>`; this repository refuses results that do not correlate | Native `tool` role; the wrapper is gone. Association ids are **not rendered**: results are matched by position. A run of results with a missing or unknown id is passed through in client order, with no error, in both the encoder and vLLM's renderer. | **Format solved, correlation not.** The repository's refusal is still needed. |
+| 7 | **Thinking**: xhigh only, `preserve_thinking` forced true, one-way thinking boundary | Efforts `xhigh`, `high`, `low`, `off`, default `high`; `preserve_thinking` defaults to true; conflicting settings raise. The one-way boundary was not verified upstream. | **Mostly native.** xhigh must still be pinned (the default is high). |
+| 8 | **Separate final-answer budget** (`final_response_token_budget`) | vLLM has `thinking_token_budget` only | **Not solved.** The patch is still needed. |
+| 9 | **Refuse what cannot be honoured** | `Qwen4Renderer` silently drops any chat-template kwarg the encoder's signature lacks. This repository's own `add_vision_id: false` would vanish without an error. The tokenizer itself only logs a warning. | **New gap.** Needs a refusal patch. |
+| 10 | **Speed**: 27B dense | 3B active; 178–181 tok/s single stream on one 5090 without MTP, 225–244 with MTP (community, §3) | **Solved in kind.** This repository records no Qwen3.8 tok/s to compare against. |
+| 11 | **Host KV tier**: OffloadingConnector, one resident user in pinned `/dev/shm`, whole-agent eviction | QSA declares `supports_kv_connector() → False` (`nvidia/qsa.py:409`). Startup enforcement was not traced. HiSparse is QSA's own host tier, BF16 or FP8 only, not NVFP4. | **Not available as built.** With 1M resident on the GPU, the tier is needed only for multi-agent eviction. |
+| 12 | **Vision**: 15 PNGs at 16.7 MP, BF16 tower, raw-image transport | Same tower geometry and processor limits. The 16.7 MP worst-case reservation costs 37% of a one-card context. | **Unchanged.** The repository's admission patches need rebasing. |
+| 13 | **MTP**: disabled | 1 trained MTP layer: +24% single-stream speed at n=1 for −40% context (TechPrototyper); 244 tok/s at n=3 with 498K context (PR #72244) | **Optional.** Speed is traded against context. |
+| 14 | **Pinned, reproducible stack** | NVFP4 QSA cache on SM 12.0 only on vLLM `main` since 2026-12-06. Recipe image `vllm/vllm-openai:qwen4` is a tag, not a commit. SGLang `main` cannot serve Qwen4. llama.cpp has no NVFP4 cache and does not round K/V. | **Young.** Pin a vLLM commit ≥ `4f086f584`, by digest if an image is used. |
 
 ## 6. What a migration would cost *(pending)*
 
