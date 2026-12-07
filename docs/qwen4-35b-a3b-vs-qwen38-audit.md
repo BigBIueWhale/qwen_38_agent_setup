@@ -1,11 +1,77 @@
 # Qwen4-35B-A3B versus the Qwen3.8-27B deployment: what it solves, what it does not
 
-Status: complete as of 2026-12-07. The bottom lines are in §7.
+Status: current as of 2026-12-07. The bottom lines are in §7. What is still
+awaited, and what each answer would change, is in §8.
 
 Date of investigation: 2026-12-07. Every claim below cites the file or source it
 was read from. "Derived" means computed from shapes/config by arithmetic, not
 measured on a GPU. No GPU was available to this investigation; nothing here was
 run on an RTX 5090.
+
+## Where this stands
+
+Planning assumptions used throughout:
+
+- an NVFP4 (4-bit) KV cache;
+- one RTX 5090 per server;
+- where two 5090s are discussed for this deployment, two *separate* servers
+  joined by 1 GbE, each holding a full copy of the weights.
+
+### What we know (read from checkpoints and code)
+
+- **Qwen4-35B-A3B** is released (2026-12-03).
+  - 1,048,576-token context natively.
+  - 10 sparse-attention layers with 2 KV heads each. At 6,080 bytes per token
+    in NVFP4, the whole 1M window is 5.94 GiB by tensor shapes, or 8 GiB by
+    vLLM's figure (§2).
+- **Qwen's own FP8 checkpoint does not fit one 5090** (36.96 GiB on the GPU).
+  Community expert-only 4-bit checkpoints do, at about 23 GiB (§3).
+- **TurboQuant cannot run on Qwen4's attention in vLLM**, and is not needed
+  (§2.4).
+- **One conversation's cache cannot be split across two separate servers** in
+  any engine today. vLLM refuses context parallelism and KV connectors for
+  Qwen4's attention (§3.5).
+- **Qwen4-27B is not released.** transformers already contains a dense `qwen4`
+  model type whose docs load `Qwen/Qwen4-27B`, with no n-gram table and
+  "Checkpoint not public" (§4.1).
+- **The tool-call XML format is unchanged.** This repository's parser fixes are
+  still needed, and none are upstream (§5).
+
+### What we understand (derived, or measured by others)
+
+- **Qwen4-35B-A3B on one 5090, NVFP4 cache: about 1M tokens.**
+  - Measured by others: 992k text-only, 860k with images capped at 4.2 MP.
+  - Estimate for this repository's 16.7 MP image limit: about 0.63–0.8M.
+  - Other caches: FP8 440k (measured); BF16 about 220k (derived).
+  - Today's Qwen3.8 deployment: 262,144 with TurboQuant K8V4, which is not a
+    full-precision cache either (§3.4).
+- **Qwen4-27B on one 5090, NVFP4 cache** (estimate):
+  - **about 350k tokens** (range about 255k–420k) if it keeps Qwen3.8-27B's 4
+    KV heads per attention layer;
+  - **about 700k** (range about 500k–820k) if it has 2 KV heads like the 35B
+    (§4.2).
+- **Two separate servers** give two independent agents, each with the
+  one-server context above. They do not give one context of twice the size
+  (§3.5).
+- **The 4-bit training claim is likely, not proven.**
+  - vLLM and SGLang say Qwen4-35B-A3B was trained for a 4-bit cache, and both
+    act on it in code.
+  - Qwen has never said so.
+  - If the claim is true, NVFP4 is the model's native precision, not a
+    compromise (§2.2).
+
+### What we are waiting for
+
+In short:
+
+- Qwen4-27B and its config, especially the KV-head count;
+- Qwen's word on the 4-bit cache, or the §2.2 test run on the 5090;
+- long-context benchmarks for the 35B;
+- vLLM's RTX 5090 path to mature;
+- an official 4-bit checkpoint;
+- context parallelism for Qwen4's attention, which the two-server idea needs.
+
+§8 lists each item with what would settle it and what it would change here.
 
 ## Sources actually read
 
@@ -20,7 +86,10 @@ run on an RTX 5090.
 | `sgl-project/sglang` | `main` `cbf69f1`; day-0 PR #55182 head | `models/qwen4_exp.py`, `mem_cache/qsa_kv_pool.py`, the FP4 KV and Qwen4 parser PRs |
 | vLLM launch post | `vllm-project.github.io/_posts/2026-12-04-qwen4-35b-a3b.md` | full text |
 | TechPrototyper card | `huggingface.co/TechPrototyper/Qwen4-35B-A3B-NVFP4-W4A16-vllm` | full text: build, measurements, run command |
-| Reached through search or a research sub-agent (second-hand, marked where used) | 2026-12-07 | vLLM PRs/issues #72026, #72074, #72161, #72239, #72244, #72288; `aeternums/qwen4-35b-dual-rtx5090`; `B0dre/qwen4-35b-a3b-single-5090`; ModelOpt PR #2663; llm-compressor PR #3621; the Qwen3.8-Flash-Next tech report; TurboQuant (arXiv 2504.19874, vLLM PR #38479) |
+| SGLang FP4 reference | `main` `cbf69f1`: `python/sglang/kernels/ops/quantization/fp4_fake_quant.py`, `…/attention/dsv4/fp4_rope_fake_quant.py` | the exact 4-bit rounding SGLang applies to Qwen4's K/V (§2.2) |
+| vLLM commit authorship | `937ab3837e` (#71659), `4f086f584` (#72087), `67664d0bfc` (#71737) | authors and co-authors of the Qwen4 code and recipe (§2.2) |
+| `Qwen/Qwen4-35B-A3B` discussions | Hugging Face API, all 115 threads | titles; threads #59 and #81 in full (§2.2) |
+| Reached through search or a research sub-agent (second-hand, marked where used) | 2026-12-07 | vLLM PRs/issues #72026, #72074, #72161, #72239, #72244, #72288; `aeternums/qwen4-35b-dual-rtx5090`; `B0dre/qwen4-35b-a3b-single-5090`; ModelOpt PR #2663; llm-compressor PR #3621; the Qwen3.8-Flash-Next tech report; TurboQuant (arXiv 2504.19874, vLLM PR #38479); on the 4-bit training claim: the agihunt.info headline (body unreachable), inference.rs issue #1149, the `primitive-ai/Qwen4-35B-A3B-NVFP4` card, NVIDIA's NeMo-RL quantization-aware RL guide |
 
 ## 1. What Qwen4-35B-A3B actually is (from the checkpoint, not the press)
 
