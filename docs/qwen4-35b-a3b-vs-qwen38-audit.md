@@ -796,12 +796,15 @@ This is a re-port, not a rebase.
 
 **Weights.** Choose one of three:
 
-1. **The official FP8 checkpoint on two cards.** Qwen's own bytes, no export
-   risk.
+1. **The official FP8 checkpoint on two cards in one machine.** Qwen's own
+   bytes, no export risk. Not possible with one 5090 per server: the FP8
+   checkpoint does not fit one card, and tensor parallelism over 1 GbE is far too
+   slow.
 2. **A community expert-only 4-bit build on one card.** TechPrototyper's is
    deterministic from Qwen's revisions, uses no calibration data and keeps every
-   non-expert tensor byte-identical.
-3. **This repository's own expert-only export.**
+   non-expert tensor byte-identical. This is the path for one 5090 per server.
+3. **This repository's own expert-only export.** Also one card per server, with
+   this repository's own provenance.
 
 Each needs the provenance treatment the Qwen3.8 checkpoint received. The 20.48 GB
 FP8 n-gram table is a new artefact to pin and to place: host RAM or disk.
@@ -919,11 +922,23 @@ carries over by argument.
 7. **What I would do.**
    - Keep the Qwen3.8 deployment in service. The Qwen4 path on SM 12.0 is one
      day old, and the re-port is large.
-   - If 1M context or speed is the driver, plan the migration on **two 5090s
-     with Qwen's FP8 weights and the NVFP4 cache**. That configuration needs no
-     community weights and has the most headroom.
+   - First, run the §2.2 test on one 5090. It settles whether the NVFP4 cache
+     is this model's native precision, which every plan below assumes.
+   - With one 5090 per server, each server runs its own Qwen4-35B-A3B:
+     - an expert-only 4-bit weight build (TechPrototyper's, or this
+       repository's own);
+     - the NVFP4 cache;
+     - about 1M of context per agent, about 0.63–0.8M with this repository's
+       16.7 MP image limit.
+
+     The two servers serve two agents. They cannot pool one context.
+   - Qwen's own FP8 weights need two cards in one machine. Choose that only if
+     avoiding a community or self-built quant matters more than keeping the
+     servers separate.
    - Re-port the XML tool-language, budget and API-fidelity patches first.
      Qwen4 does not make those obsolete.
    - Vendor the native encoder instead of enabling `trust_remote_code`.
-   - Re-check when Qwen4-27B ships, or when an official 4-bit checkpoint
-     appears.
+   - Re-check when Qwen4-27B ships (§8). With an NVFP4 cache it would give
+     about 350k or about 700k per server, against the 35B's about 1M.
+     - The case for it is dense-model behaviour and no n-gram table.
+     - The case against it is context and speed.
